@@ -1,19 +1,26 @@
 // Surface coordinates in bowl radii. Fixed 120 Hz horizontal disc dynamics.
 // Vertical buoyancy is assumed at equilibrium. The finger entrains the water.
-enum { PIECES=16 };
+#include "materials.h"
+enum { PIECES=22 };
+static int beadCount=16,populated=0,mixStyle;
+static float sizeSpread=1,magnetChance;
 typedef struct {
  float x,y,r,angle,wake;
 } FloatPose;
 typedef struct {
  float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
  float slip,filmLoss,edgeGain,hardness;
- int release;
+ int release,material,polarity;
+ double flipAt;
  float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget;
  Mode body,edge,grain;
 } Timber;
 static FloatPose poses[PIECES];
 static Timber wood[PIECES];
-static Mode glass[2],wash[2];
+static Mode glass[2],wash[2],magnetModes[2];
+static float magneticClick,magneticPan;
+static double lastMagneticHit=-1;
+static U magneticLatch[PIECES];
 static U poolSeed;
 static double poolTick;
 static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
@@ -22,7 +29,7 @@ static float grabX,grabY;
 static float halfX=1,halfY=1;
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
- for(int i=0;i<PIECES;i++){
+ for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;
   p->x*=(x-p->r)/(halfX-p->r);
   p->y*=(y-p->r)/(halfY-p->r);
@@ -46,7 +53,9 @@ static float currentX,currentY,foamPan,waterPan;
 static float wake[PIECES],shear[PIECES];
 static Mode eddy[2];
 #ifdef CHECK
-static int emitted;
+static int emitted,magneticHits;
+int magnetContacts(void){return magneticHits;}
+int beadPolarity(int i){return wood[i].polarity;}
 int pocketsEmitted(void){return emitted;}
 #endif
 static float waterRand(void){return rand1(&waterSeed);}
@@ -148,9 +157,24 @@ static void wetWood(int i,float slip,float acceleration){
 static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
 static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
+static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0;
+
 
 static float bounded(float value,float low,float high){
  return value<low?low:value>high?high:value;
+}
+void bowlPopulation(int count,float spread,int style,float magnets){
+ beadCount=count<6?6:count>PIECES?PIECES:count;
+ sizeSpread=bounded(spread,0,1.5f);
+ mixStyle=style<0||style>2?0:style;
+ magnetChance=bounded(magnets,0,.45f);
+ populated=1;
+}
+int beadMaterial(int i){return wood[i].material;}
+void bowlFluid(float thickness,float floorRelief){
+ viscosityTarget=bounded(thickness,.55f,2.6f);
+ reliefTarget=bounded(floorRelief,-1,1);
+ if(!wet){viscosity=viscosityTarget;relief=reliefTarget;}
 }
 static void tuneWood(Timber *b,float pitch){
  b->pitch=pitch;
@@ -183,7 +207,7 @@ void waterBed(float level,float pitch,float width,float texture){
 }
 static float poolRand(void){return rand1(&poolSeed);}
 FloatPose *floats(void){return poses;}
-int poseLength(void){return PIECES * sizeof(FloatPose) / sizeof(float);}
+int poseLength(void){return beadCount * sizeof(FloatPose) / sizeof(float);}
 void bowl(int on){targetWet=on?1:0;if(!on){held=0;grabbed=-1;}}
 void stir(float x,float y,int down){
  if(!down){held=0;grabbed=-1;return;}
@@ -194,7 +218,7 @@ void stir(float x,float y,int down){
 }
 // Preserve where the pointer met the bead instead of snapping its center.
 void grabBead(int i,float x,float y){
- if(!held||!targetWet||i<0||i>=PIECES)return;
+ if(!held||!targetWet||i<0||i>=beadCount)return;
  FloatPose *p=poses+i;
  grabbed=i;
  grabX=bounded(p->x-x,-p->r,p->r);
@@ -205,11 +229,27 @@ static float followGrab(float position,float speed,float target,float bound){
  float error=bounded(bounded(target,-bound,bound)-position,-.24f,.24f);
  return speed+(omega*omega*error-2*damping*omega*speed)/120;
 }
+static int pickMaterial(U *rng){
+ static const unsigned char weights[3][MAGNET]={
+  {19,14,12,8,9,13,3,11,4,7},
+  {24,17,16,13,15,4,1,3,2,5},
+  {7,5,6,3,4,21,10,18,12,14}
+ };
+ if(rand1(rng)<magnetChance)return MAGNET;
+ float draw=100*rand1(rng);
+ for(int i=0;i<MAGNET-1;i++){
+  draw-=weights[mixStyle][i];
+  if(draw<0)return i;
+ }
+ return FACETED_GLASS;
+}
 static void bowlInit(U key){
  waterSeed=(key^0x5415b23u)|1;
  poolSeed=key^0xbead51;if(!poolSeed)poolSeed=17;
- for(int i=0;i<=PIECES;i++)patches[i].remaining=.1f+.9f*waterRand();
- for(int i=0;i<PIECES;i++){
+ U materialSeed=(key^0x795261bdu)|1;
+ for(int i=0;i<beadCount;i++)patches[i].remaining=.1f+.9f*waterRand();
+ patches[PIECES].remaining=.1f+.9f*waterRand();
+ for(int i=0;i<beadCount;i++){
   float a=i*.381966f,d=.226f*__builtin_sqrtf(i+.35f);
   FloatPose *p=poses+i;Timber *b=wood+i;
   p->x=d*sine(a);p->y=d*sine(a+.25);
@@ -221,21 +261,36 @@ static void bowlInit(U key){
   if(i==11)p->r=.221f;
   if(i==14){p->r=.269f;p->x=-.54f;p->y=.30f;}
   if(i==15){p->r=.301f;p->x=.53f;p->y=-.31f;}
+  if(populated){
+   float radius=.104f+.071f*rand1(&materialSeed);
+   if(rand1(&materialSeed)<.19f)radius+=.03f+.095f*rand1(&materialSeed);
+   p->r=bounded(mix(.146f,radius,sizeSpread),.074f,.31f);
+   double az=a+.065*(rand1(&materialSeed)-.5);
+   float distance=.88f*__builtin_sqrtf((i+.28f)/beadCount);
+   p->x=distance*sine(az);p->y=distance*sine(az+.25);
+   b->material=pickMaterial(&materialSeed);
+   if(b->material==MAGNET){
+    b->polarity=rand1(&materialSeed)<.5f?-1:1;
+    b->flipAt=t+2+7*rand1(&materialSeed);
+   }
+  }
+  const BeadMaterial *m=materials+b->material;
   float depth=s((p->r-.16f)/.06f);
   float large=s((p->r-.22f)/.08f);
-  b->mass=p->r*p->r*(1+.85f*depth);
-  b->drag=1-.50f*depth-.14f*large;
-  b->drift=1-.61f*depth-.15f*large;
+  b->mass=p->r*p->r*(1+.85f*depth)*m->mass;
+  b->drag=(1-.50f*depth-.14f*large)*m->mobility;
+  b->drift=(1-.61f*depth-.15f*large)*m->mobility;
   b->softness=depth+.14f*large;
-  float f=(76+17*poolRand())/p->r*(1-.24f*depth);
-  b->bodyHz=f*1.35f;b->bodyWidth=(49+21*poolRand())*(1-.46f*depth);
-  b->edgeHz=f*(1.92+.38*poolRand());b->edgeWidth=79-22*depth;
+  float f=(76+17*poolRand())/p->r*(1-.24f*depth)*m->pitch;
+  b->bodyHz=f*1.35f;b->bodyWidth=(49+21*poolRand())*(1-.46f*depth)*m->bandwidth;
+  b->edgeHz=f*(1.92+.38*poolRand());b->edgeWidth=(79-22*depth)*m->bandwidth;
   b->grainHz=3.6f*f;b->pitchTarget=1;
   tuneWood(b,1);
   b->last=-1;
  }
  tune(glass,879,12);tune(glass+1,2037,22);
  tuneBed(1,1);
+ tune(magnetModes,1730,210);tune(magnetModes+1,3280,660);
 }
 static void knock(int i,float v,float tangent,int wall){
  Timber *b=wood+i;FloatPose *p=poses+i;
@@ -259,7 +314,7 @@ static void knock(int i,float v,float tangent,int wall){
  // Grain orientation and immersion vary at every contact.
  float grain=lfo(p->angle*.31831f+.17f*i);
  b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
- b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness;
+ b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge;
  b->force+=soft*(.90f+.16f*waterRand())*(1-.18f*glance);
  // Rolling contact only re-excites the edge when it has slipped.
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
@@ -269,13 +324,16 @@ static void knock(int i,float v,float tangent,int wall){
 }
 static void poolStep(void){
  // Coefficients glide on the physics clock, with resonator state intact.
- for(int i=0;i<PIECES;i++){
+ for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
   if(b->pitch!=b->pitchTarget)tuneWood(b,approach(b->pitch,b->pitchTarget,.08f));
  }
  if(bedPitch!=bedPitchTarget||bedWidth!=bedWidthTarget)
   tuneBed(approach(bedPitch,bedPitchTarget,.06f),approach(bedWidth,bedWidthTarget,.06f));
- float ux=curve(37*dragX),uy=curve(37*dragY);
+ viscosity=approach(viscosity,viscosityTarget,.025f);
+ relief=approach(relief,reliefTarget,.025f);
+ float fluidRate=1/(.35f+.65f*viscosity);
+ float ux=curve(37*dragX)*fluidRate,uy=curve(37*dragY)*fluidRate;
  dragX=dragY=0;
  float speed=__builtin_sqrtf(ux*ux+uy*uy);
  swirl=.992f*swirl+.087f*(px*uy-py*ux);
@@ -296,7 +354,7 @@ static void poolStep(void){
  pressure*=.86f;
  float current=.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl);
  float energy=0,spread=0,where=0;
- for(int i=0;i<PIECES;i++){
+ for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
   float x=p->x-px,y=p->y-py,d2=x*x+y*y;
   float catchment=1/(1+10*d2);
@@ -304,12 +362,15 @@ static void poolStep(void){
   float vx=.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
   float vy=.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
   float oldX=b->dx,oldY=b->dy;
+  float shoal=relief*(.55f*sine(.34f*p->x+.19f*p->y)+.45f*sine(.16f*p->x-.52f*p->y+.12f));
+  float floorDrag=bounded(.3f+.7f*viscosity+.45f*shoal,.25f,3.6f);
+  if(b->polarity&&t>=b->flipAt){b->polarity=-b->polarity;b->flipAt=t+2.5f+6*poolRand();}
   if(i==grabbed){
    b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r);
    b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r);
   }else{
-   b->dx+=b->drag*(.018f*(b->drift*vx-b->dx+push*x)+.185f*b->drift*catchment*ux);
-   b->dy+=b->drag*(.018f*(b->drift*vy-b->dy+push*y)+.185f*b->drift*catchment*uy);
+   b->dx+=b->drag*(.018f*(b->drift*vx-b->dx*floorDrag+push*x)+.185f*b->drift*catchment*ux);
+   b->dy+=b->drag*(.018f*(b->drift*vy-b->dy*floorDrag+push*y)+.185f*b->drift*catchment*uy);
   }
   b->spin+=b->drag*(.018f*(b->drift*current-b->spin)+b->drift*catchment*(y*ux-x*uy));
   p->angle+=b->spin/120;p->wake*=.974f;
@@ -317,21 +378,31 @@ static void poolStep(void){
   // Flow relative to the wood, weighted by the width that cuts it.
   float rx=b->dx-vx-catchment*currentX,ry=b->dy-vy-catchment*currentY;
   float slip=__builtin_sqrtf(rx*rx+ry*ry)+p->r*absf(b->spin-current);
-  wetWood(i,slip,absf(b->dx-oldX)+absf(b->dy-oldY));
+  wetWood(i,slip*fluidRate,absf(b->dx-oldX)+absf(b->dy-oldY));
   shear[i]+=.11f*(curve(slip)-shear[i]);
   wake[i]*=1-.0045f/p->r;
   float displaced=p->r*(shear[i]*shear[i]+wake[i]);
   energy+=displaced;where+=p->x*displaced;
   spread+=displaced*shear[i];
  }
- for(int i=0;i<PIECES;i++){
+ for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
-  for(int j=i+1;j<PIECES;j++){
+  for(int j=i+1;j<beadCount;j++){
    FloatPose *q=poses+j;Timber *c=wood+j;
    float x=q->x-p->x,y=q->y-p->y,d=__builtin_sqrtf(x*x+y*y),r=p->r+q->r;
-   if(d>=r||d==0)continue;
+   if(d==0)continue;
+   int polarity=b->polarity*c->polarity;
+   U contact=1u<<j;
+   if(polarity>=0||d>r+.055f)magneticLatch[i]&=~contact;
+   if(d>=r&&(!polarity||d>r+.27f))continue;
    x/=d;y/=d;
    float w=c->mass/(c->mass+b->mass);
+   if(polarity){
+    float pull=-polarity*.13f*s(1-(d-r)/.27f);
+    b->dx+=w*pull*x;b->dy+=w*pull*y;
+    c->dx-=(1-w)*pull*x;c->dy-=(1-w)*pull*y;
+   }
+   if(d>=r)continue;
    p->x-=w*(r-d)*x;p->y-=w*(r-d)*y;
    q->x+=(1-w)*(r-d)*x;q->y+=(1-w)*(r-d)*y;
    float v=(b->dx-c->dx)*x+(b->dy-c->dy)*y;
@@ -339,8 +410,22 @@ static void poolStep(void){
    float tangent=absf((b->dy-c->dy)*x-(b->dx-c->dx)*y+b->spin*p->r+c->spin*q->r);
    displace(i,j,v,tangent,(p->x+p->r*x)/halfX);
    knock(i,v,tangent,0);knock(j,v,tangent,0);
-   b->dx-=1.46f*w*v*x;b->dy-=1.46f*w*v*y;
-   c->dx+=1.46f*(1-w)*v*x;c->dy+=1.46f*(1-w)*v*y;
+   float bounce=1+.5f*(materials[b->material].bounce+materials[c->material].bounce);
+   if(polarity<0){
+    bounce=1.12f;
+    if(!(magneticLatch[i]&contact)){
+     magneticLatch[i]|=contact;
+     if(v>.16f&&t-lastMagneticHit>.095){
+      magneticClick+=.16f*curve(1.6f*v);
+      magneticPan=(p->x+q->x)*.5f/halfX;lastMagneticHit=t;
+#ifdef CHECK
+      magneticHits++;
+#endif
+     }
+    }
+   }
+   b->dx-=bounce*w*v*x;b->dy-=bounce*w*v*y;
+   c->dx+=bounce*(1-w)*v*x;c->dy+=bounce*(1-w)*v*y;
   }
   for(int axis=0;axis<2;axis++){
    float *coord=axis?&p->y:&p->x,*velocity=axis?&b->dy:&b->dx;
@@ -375,7 +460,7 @@ static void bowlFrame(float *sea){
  bedTexture=approach(bedTexture,bedTextureTarget,mixStep);
  float mono=0,side=0;
  float grit=2*poolRand()-1;
- for(int i=0;i<PIECES;i++){
+ for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
   if(b->release>0&& --b->release==0)b->force+=b->roll;
   float impact=b->force*(1+.38f*grit)+b->film*grit;
@@ -386,6 +471,12 @@ static void bowlFrame(float *sea){
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
   hit*=woodGain;
   mono+=hit;side+=hit*poses[i].x/halfX;
+ }
+ if(magneticClick>1e-7f||absf(magnetModes[0].a)+absf(magnetModes[0].b)+absf(magnetModes[1].a)+absf(magnetModes[1].b)>1e-7f){
+  float snap=magneticClick*(.8f+.2f*grit);
+  float pin=woodGain*(.094f*ring(magnetModes,snap)+.042f*ring(magnetModes+1,snap));
+  mono+=pin;side+=magneticPan*pin;
+  magneticClick*=1-3100/sr;
  }
  float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
  lip*=1-6200/sr;

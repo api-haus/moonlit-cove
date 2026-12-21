@@ -73,11 +73,13 @@ input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:va
 select{background:#18262f;border:1px solid var(--rule);border-radius:12px;padding:7px 10px;color:#dee6df}input{accent-color:var(--gold)}
 #bowl-controls{margin:13px 0;color:var(--fog)}
 #bowl-controls summary{cursor:pointer;font-size:15px}
+#bowl-world{margin:12px 0 16px}
+#bowl-world p{margin:0 0 8px;color:#c2aebf;font-size:12px}
 #awakeRow{display:flex;gap:6px;margin-top:19px;font-size:14px}#error{color:var(--gold);font-size:14px;max-width:380px}#error:empty{display:none}
 #error{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);padding:12px;background:#081527ed;border-radius:12px;width:min(360px,90vw)}
 @media (prefers-contrast:more){#action .ink,#action:is(:hover,:focus-visible) .ink,.playing #action:not(:hover,:focus-visible) .ink{opacity:1;fill:#fff}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-#sea #caustic{background:#000119ab}
+#sea #caustic{background:var(--bowl-water,#000119ab)}
 #sea :is(#caustic,#basin){opacity:0;transition:opacity 1.7s}
 .playing.pool #sea :is(#caustic,#basin){opacity:1}
 .playing.pool #depth canvas{animation-play-state:paused}
@@ -132,6 +134,24 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
 <label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag beads or stir the water</small></label>
 <details id="bowl-controls"><summary>Bowl tuning</summary>
+<fieldset id="bowl-world" style="border:0;padding:0">
+<div class="rangeHead"><label for="bowlMood">Mood</label><select id="bowlMood"><option value="auto">Surprise me</option><option value="0">Moonlit</option><option value="1">Lagoon</option><option value="2">Ember</option><option value="3">Orchid</option></select></div>
+<div class="rangeHead"><label for="bowlHarmony">Palette</label><select id="bowlHarmony"><option value="auto">Surprise me</option><option value="0">Monochromatic</option><option value="1">Analogous</option><option value="2">Complementary</option><option value="3">Triadic</option><option value="4">Polychromatic</option></select></div>
+<div class="rangeHead"><label for="viscosity">Water viscosity</label><output id="viscosityValue" for="viscosity"></output></div>
+<input type="range" id="viscosity" min="55" max="230" step="1" value="100">
+<div class="rangeHead"><label for="floorRelief">Floor relief</label><output id="floorReliefValue" for="floorRelief"></output></div>
+<input type="range" id="floorRelief" min="-100" max="100" step="1" value="32">
+<details><summary>Next bowl</summary>
+<p>Population changes apply the next time you start a session.</p>
+<div class="rangeHead"><label for="beadCount">Bead count</label><output id="beadCountValue" for="beadCount"></output></div>
+<input type="range" id="beadCount" min="6" max="22" step="1" value="16">
+<div class="rangeHead"><label for="sizeSpread">Size spread</label><output id="sizeSpreadValue" for="sizeSpread"></output></div>
+<input type="range" id="sizeSpread" min="0" max="150" step="1" value="100">
+<div class="rangeHead"><label for="magnetChance">Magnet chance</label><output id="magnetChanceValue" for="magnetChance"></output></div>
+<input type="range" id="magnetChance" min="0" max="45" step="1" value="17">
+<div class="rangeHead"><label for="materialMix">Material mix</label><select id="materialMix"><option value="0">Mixed</option><option value="1">Wood-rich</option><option value="2">Stone &amp; glass</option></select></div>
+</details>
+</fieldset>
 <div class="rangeHead"><label for="woodVolume">Wood volume</label><output id="woodVolumeValue" for="woodVolume"></output></div>
 <input type="range" id="woodVolume" min="0" max="150" step="1" value="100">
 <div class="rangeHead"><label for="waterVolume">Water volume</label><output id="waterVolumeValue" for="waterVolume"></output></div>
@@ -161,6 +181,8 @@ class NightWater extends AudioWorkletProcessor{
   super();
   try{
    const e=this.dsp=new WebAssembly.Instance(new WebAssembly.Module(p.bytes)).exports;
+   const settings=p.bowlSettings;
+   e.bowlPopulation(settings.beadCount,settings.sizeSpread/100,settings.materialMix,settings.magnetChance/100);
    e.init(sampleRate,p.seed,p.color,p.timer);
    e.shore(p.shore);
    e.drone(p.drone);
@@ -168,10 +190,11 @@ class NightWater extends AudioWorkletProcessor{
    e.bounds(...p.bounds);
    e.bowl(this.pool=p.pool);
    const centers=Array.from({length:e.poseLength()/5},(_,i)=>e.woodCenter(i));
-   const order=centers.slice().sort((a,b)=>a-b),mid=order.length/2;
-   const median=Math.sqrt(order[mid-1]*order[mid]);
+   const order=centers.slice().sort((a,b)=>a-b),mid=(order.length-1)/2;
+   const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]);
    const tuning=centers.map(hz=>hz/median);
    const tuneBowl=m=>{
+    e.bowlFluid(m.viscosity/100,m.floorRelief/100);
     e.bowlMix(m.woodVolume/100,m.waterVolume/100);
     const transpose=2**(m.woodPitch/12),spread=m.woodSpread/100-1;
     tuning.forEach((ratio,i)=>e.woodScale(i,transpose*ratio**spread));
@@ -195,7 +218,7 @@ class NightWater extends AudioWorkletProcessor{
     if('purr' in m)e.purrDepth(m.purr);
     if('color' in m)e.tint(m.color)
    };
-   this.port.postMessage('ready')
+   this.port.postMessage({ready:true,materials:centers.map((_,i)=>e.beadMaterial(i))})
   }catch(err){this.port.postMessage({error:String(err)});this.dsp=null}
  }
  process(inputs,outputs){

@@ -1,0 +1,21 @@
+// Relative coefficients for the reduced model. These are voiced by ear,
+// with the mass order and finish informed by the named materials.
+enum { MAPLE, BLACKWOOD, COCOBOLO, GOLDEN_BURL, REDWOOD, JADE,
+       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, MATERIAL_COUNT };
+typedef struct {
+ float mass, mobility, pitch, bandwidth, edge, bounce;
+} BeadMaterial;
+static const BeadMaterial materials[MATERIAL_COUNT]={
+ // Mass  Motion Pitch Width Edge Bounce
+ {1.00f, 1.00f, 1.00f, 1.00f, 1.00f,.46f}, // Maple
+ {1.53f,  .67f,  .79f,  .90f,  .82f,.36f}, // African blackwood
+ {1.31f,  .78f,  .90f,  .98f, 1.02f,.43f}, // Cocobolo
+ {1.15f,  .91f,  .95f,  .96f,  .89f,.43f}, // Golden burl
+ { .70f, 1.14f,  .83f, 1.24f,  .68f,.30f}, // Redwood
+ {1.92f,  .71f, 1.16f,  .62f, 1.08f,.55f}, // Jade
+ {1.46f,  .89f, 1.16f,  .79f, 1.39f,.57f}, // Ivory-look resin
+ {1.62f,  .85f, 1.41f,  .53f, 1.46f,.61f}, // Glazed ceramic
+ {1.70f,  .78f, 1.19f,  .98f, 1.32f,.50f}, // Obsidian
+ {1.48f,  .92f, 1.57f,  .48f, 1.45f,.64f}, // Faceted glass
+ {1.82f,  .73f, 1.22f,  .79f, 1.32f,.48f}, // Magnet
+};

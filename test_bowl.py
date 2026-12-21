@@ -24,6 +24,16 @@ with sync_playwright() as pw:
         ''')
         p.goto(url)
         assert p.is_checked('#pool')
+        expected_count=11 if w>500 else 16
+        if expected_count!=16:
+            p.click('#settings')
+            p.get_by_text('Bowl tuning', exact=True).click()
+            p.get_by_text('Next bowl', exact=True).click()
+            p.get_by_role('slider', name='Bead count').fill(str(expected_count))
+            p.get_by_label('Material mix').select_option('2')
+            p.get_by_text('Next bowl', exact=True).click()
+            p.get_by_text('Bowl tuning', exact=True).click()
+            p.click('#close')
         p.click('#action')
         p.wait_for_selector('body.playing',state='attached')
         p.wait_for_function('document.querySelector("#basin").width===innerWidth && document.querySelector("#basin").height===innerHeight')
@@ -44,7 +54,7 @@ with sync_playwright() as pw:
         }""")
         p.wait_for_timeout(2200)
         sizes=p.evaluate("window.radii")
-        assert len(sizes)==16 and sum(x>.25 for x in sizes)==2 and sum(x>.16 for x in sizes)==5
+        assert len(sizes)==expected_count and max(sizes)-min(sizes)>.015
         p.evaluate("""() => {
             window.strokes=[]
             const send=MessagePort.prototype.postMessage
@@ -67,12 +77,17 @@ with sync_playwright() as pw:
             p.mouse.up()
         assert p.evaluate("strokes.length>3 && strokes[0][2] && !strokes.at(-1)[2]")
         # Use the live pose of a large bead to grab it on screens of both sizes.
-        x,y=p.evaluate('''() => {
+        x,y,r,index=p.evaluate('''() => {
             const scale=Math.min(innerWidth,innerHeight)/2;
-            return [innerWidth/2+beadPoses[70]*scale,innerHeight/2+beadPoses[71]*scale];
+            let index=0;
+            for(let i=5;i<beadPoses.length;i+=5){
+                if(beadPoses[i+2]>beadPoses[index+2])index=i;
+            }
+            return [innerWidth/2+beadPoses[index]*scale,innerHeight/2+beadPoses[index+1]*scale,
+                    beadPoses[index+2]*scale,index];
         }''')
-        tx=x+(w*.15 if x<w/2 else -w*.15)
-        ty=y+(h*.12 if y<h/2 else -h*.12)
+        tx=max(r+4,min(w-r-4,x+(w*.17 if x<w/2 else -w*.17)))
+        ty=max(r+4,min(h-r-4,y+(h*.12 if y<h/2 else -h*.12)))
         if w<500:
             client.send("Input.dispatchTouchEvent",dict(type="touchStart",touchPoints=[dict(x=x,y=y)]))
             client.send("Input.dispatchTouchEvent",dict(type="touchMove",touchPoints=[dict(x=tx,y=ty)]))
@@ -81,11 +96,11 @@ with sync_playwright() as pw:
             p.mouse.down()
             p.mouse.move(tx,ty,steps=8)
         assert p.locator('body.holding-bead').count()==1
-        p.wait_for_function('''([x,y]) => {
+        p.wait_for_function('''([x,y,index]) => {
             const scale=Math.min(innerWidth,innerHeight)/2;
-            return Math.hypot(innerWidth/2+beadPoses[70]*scale-x,
-                              innerHeight/2+beadPoses[71]*scale-y) < .11*scale;
-        }''',arg=[tx,ty])
+            return Math.hypot(innerWidth/2+beadPoses[index]*scale-x,
+                              innerHeight/2+beadPoses[index+1]*scale-y) < .11*scale;
+        }''',arg=[tx,ty,index])
         if w<500:
             client.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
         else:
@@ -96,7 +111,10 @@ with sync_playwright() as pw:
         assert p.locator('body.pool.playing').count()==1
         p.click('#settings')
         p.get_by_text('Bowl tuning', exact=True).click()
+        p.get_by_label('Mood').select_option('1')
+        p.get_by_label('Palette').select_option('3')
         for label, value, readout in [
+            ('Water viscosity', '170', '170%'), ('Floor relief', '-42', '-42%'),
             ('Wood volume', '0', '0%'), ('Water volume', '137', '137%'),
             ('Wood median pitch', '-5.5', '-5.5 st'), ('Wood pitch spread', '0', '0%'),
             ('Bed volume', '66', '66%'), ('Bed tone', '5', '+5 st'),

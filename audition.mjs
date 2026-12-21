@@ -2,9 +2,10 @@
 import {readFileSync, writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const path=process.argv[2], rate=48000, seed=739451;
-function make(kind,rate,seed,timer=0){
+function make(kind,rate,seed,timer=0,population){
  const module=new WebAssembly.Module(readFileSync(path+'/'+kind+'.wasm'))
  const e=new WebAssembly.Instance(module).exports
+ if(population)e.bowlPopulation(...population)
  e.init(rate,seed,.64,timer)
  return e
 }
@@ -35,6 +36,55 @@ function take(e,duration,name,sr=rate,gesture){
  console.log(name,'peak/rms/quietest second/max sample step',peak,Math.sqrt(energy/(sr*duration*2)),lowest,step,'real time factor',duration*1000/(performance.now()-begin))
  assert(peak<.62&&step<.12&&lowest>.001)
  writeFileSync(path+'/'+name+'.wav',wav)
+}
+if(process.argv[3]==='materials-test'){
+ const seen=new Set(),palettes=new Set()
+ for(let k=0;k<30;k++){
+  const count=6+k%17, e=make('check',rate,seed+k*7919,0,[count,k%3===0?0:1,k%3,.20])
+  assert.equal(e.poseLength(),count*5)
+  const types=Array.from({length:count},(_,i)=>e.beadMaterial(i))
+  types.forEach(x=>seen.add(x));palettes.add(types.join(','))
+  const poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength())
+  if(k%3===0)assert(poses.every((r,i)=>i%5!==2||r===poses[2]))
+ }
+ assert.equal(seen.size,11)
+ assert(palettes.size>25)
+ for(const sr of [44100,48000,96000]){
+  const e=make('check',sr,739451,0,[22,1.4,2,.45])
+  const data=new Float32Array(e.memory.buffer,e.buffer(),256)
+  const poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength())
+  const poles=Array.from({length:22},(_,i)=>e.beadPolarity(i))
+  const left=poles.indexOf(1),right=poles.indexOf(-1)
+  assert(left>=0&&right>=0)
+  e.bounds(1.6,1);e.bowl(1);e.bowlFluid(.55,-1)
+  // A close, opposite pair should accelerate into contact before either flips.
+  poses[5*left]=-.06-poses[5*left+2];poses[5*left+1]=.65
+  poses[5*right]=.06+poses[5*right+2];poses[5*right+1]=.65
+  let flipped=false
+  for(let n=0;n<sr*15;n+=128){
+   const t=n/sr
+   if(n%768===0){
+    if(t>=1)e.stir(1.12*Math.sin(8*t),.68*Math.cos(8*t),+(t<13))
+    if(t>=7)e.bowlFluid(2.6,1)
+   }
+   e.render(128)
+   assert(data.every(x=>Number.isFinite(x)&&Math.abs(x)<.8))
+   flipped ||= poles.some((pole,i)=>pole!==e.beadPolarity(i))
+  }
+  assert(flipped&&e.magnetContacts()>0)
+  console.log(sr,'Hz: polarity changed; magnetic contacts',e.magnetContacts())
+ }
+ process.exit(0)
+}
+if(process.argv[3]==='materials'){
+ const e=make('live',rate,seed,0,[20,1.2,0,.24])
+ e.bounds(1.6,1);e.bowl(1);e.bowlFluid(.92,.35)
+ take(e,36,'materials',rate,(e,t,n)=>{
+  if(n%768)return
+  stirPreview(e,t)
+  if(t===33.008)e.stop(2.95)
+ })
+ process.exit(0)
 }
 const live=make('live',rate,seed)
 if(['water-test','water-counts'].includes(process.argv[3])){

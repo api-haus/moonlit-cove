@@ -14,7 +14,12 @@ const droneGain=()=>+id('drone').value/100;
 const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*id('purr').value/100))/1000;
 const tint=()=>+id('character').value/100;
 const bowlInputs=[...document.querySelectorAll('#bowl-controls input')];
-const bowlSettings=()=>Object.fromEntries(bowlInputs.map(el=>[el.id,+el.value]));
+const bowlSettings=()=>{
+ const settings=Object.fromEntries(bowlInputs.map(el=>[el.id,+el.value]));
+ settings.materialMix=+id('materialMix').value;
+ settings.viscosity*=session?.palette?.flow??1;
+ return settings
+};
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
  clearTimeout(blackTimer);
@@ -146,6 +151,7 @@ async function begin(){
   playbackSession(true);
   const ctx=new AudioContext({latencyHint:'playback'});
   s=session={ctx,seed:crypto.getRandomValues(new Uint32Array(1))[0]||37};
+  restyleBowl();
   const resume=unlock(s);
   const url='data:text/javascript;charset=utf-8,'+encodeURIComponent(code);
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
@@ -162,7 +168,7 @@ async function begin(){
     if(asleep)darken(true);
     return
    }
-   if(data==='ready'){state('live');return}
+   if(data.ready){s.materials=data.materials;state('live');return}
    if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
    if(!visualsOn)return;
    if(data.poses)paintBowl(data.poses);
@@ -265,13 +271,21 @@ for(const el of bowlInputs){
  el.oninput=()=>{
   const min=+el.min,max=+el.max,value=+el.value;
   el.style.setProperty('--fill',100*(value-min)/(max-min)+'%');
-  const display=min<0?(value>0?'+':'')+value+' st':value+'%';
+  const display=el.id==='beadCount'?String(value)
+      :el.id==='floorRelief'?(value===0?'Flat':(value>0?'+':'')+value+'%')
+      :min<0?(value>0?'+':'')+value+' st':value+'%';
+  if(el.id==='floorRelief'&&session)lastGlow=-Infinity;
   id(el.id+'Value').textContent=display;
   el.setAttribute('aria-valuetext',display);
   session?.node?.port.postMessage({bowlSettings:bowlSettings()});
  };
  el.oninput()
 }
+for(const field of ['bowlMood','bowlHarmony'])id(field).onchange=()=>{
+ if(!session)return;
+ restyleBowl();
+ session.node?.port.postMessage({bowlSettings:bowlSettings()})
+};
 document.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(['ArrowUp','ArrowDown'].includes(e.code)&&canStart()){e.preventDefault();play();return}
@@ -362,44 +376,6 @@ function tile(n,draw){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=n;
  const c=canvas.getContext('2d');c.translate(n/2,n/2);draw(c);return canvas
 }
-function timber(i,radius){
- return tile(256,c=>{
-  const deep=radius>.16;
-  const deepWood=radius>.29?'#62402d':radius>.25?'#874c35':radius>.21?'#583530':radius>.19?'#76402b':'#945c31';
-  const base=deep?deepWood:['#ae6541','#c38850','#8b4c34','#d89e5b','#945a3b'][i%5];
-  arc(c,0,0,122,base);c.clip();
-  // Bent growth lines and pores, painted once in local coordinates.
-  if(deep){
-   // Off-centre growth rings, with a little variation along each curve.
-   c.save();
-   if(radius>.25){c.translate(54,-32);c.scale(.94,1.24)}
-   else{c.translate(-35,23);c.scale(1.22,.87)}
-   for(let j=1;j<70;j++){
-    c.beginPath();
-    for(let k=0;k<=128;k++){
-     const a=k*Math.PI/64;
-     const r=(3*j+Math.sin(j*1.3))*(1+.045*Math.sin(a*3+i)+.02*Math.sin(a*7+j*.09));
-     c.lineTo(r*Math.cos(a),r*Math.sin(a))
-    }
-    c.strokeStyle=j%3?'#28111156':'#ffc07855';c.lineWidth=1+.6*Math.sin(j*1.8);c.stroke()
-   }
-   c.restore()
-  }else for(let j=0;j<148;j++){
-   const y=j*1.85-135,h=24*Math.sin(j*.071+i);
-   c.beginPath();c.moveTo(-130,y);
-   c.bezierCurveTo(-20,y+h,30,y-h*.6,130,y+14);
-   c.strokeStyle=j%3?'#48201442':'#ffdb9c52';c.lineWidth=1+Math.sin(j*3.4);c.stroke()
-  }
-  for(let j=0;j<1300;j++){
-   c.fillStyle=j%2?'#28110a2d':'#fff2bc29';
-   c.fillRect(118*Math.sin(j*312),120*Math.sin(j*43.17),3,1)
-  }
-  if(i%3===0){
-   arc(c,0,0,32,'#ffde9670',4);
-   arc(c,0,0,31,glaze(c,4,8,32,'#265568','#081426','#3f2419'))
-  }
- })
-}
 // Project light through a field of overlapping waves once. A folded
 // projection concentrates many samples in the same bright, curved line.
 function caustics(n,offset){
@@ -472,11 +448,11 @@ function lamp(field,n,x,y,r,rgb,phase){
  return {pool,soft,rim,x,y,r,phase}
 }
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
-function lights(){
- const n=256;
- return [lamp(caustics(n,8),n,-.19,.05,620,[4,112,255],0),
-         lamp(caustics(n,197),n,.24,-.22,495,[91,24,255],2.3),
-         lamp(caustics(n,441),n,.32,.28,402,[0,159,226],4)]
+function lights(palette,seed){
+ const n=256,offset=(seed>>>12)&1023;
+ return [lamp(caustics(n,8+offset),n,-.19,.05,620,palette.lampColors[0],0),
+         lamp(caustics(n,197+offset),n,.24,-.22,495,palette.lampColors[1],2.3),
+         lamp(caustics(n,441+offset),n,.32,.28,402,palette.lampColors[2],4)]
 }
 function illuminate(c,t,w,h,displayScale){
  c.globalCompositeOperation='lighter';
@@ -491,6 +467,14 @@ function illuminate(c,t,w,h,displayScale){
  c.globalCompositeOperation='source-over'
 }
 let view,goal,frame,cache,lastGlow=-Infinity,nextBowlFrame=0;
+function restyleBowl(){
+ session.palette=makeBowlPalette(session.seed,id('bowlHarmony').value,id('bowlMood').value);
+ const rgb=session.palette.colors[0].map(x=>Math.round(x*.087));
+ caustic.style.setProperty('--bowl-water','rgba('+rgb.join(',')+',.80)');
+ cancelAnimationFrame(frame);frame=0;
+ cache=null;lastGlow=-Infinity;
+ id('bowlMood').options[0].textContent='Surprise me · '+session.palette.name
+}
 const bowlInterval=1000/30,glowInterval=1000/12;
 let previousBowlFrame=0,slowBowlFrames=0,steadyBowlFrames=0,bowlScale=1;
 function fitBowlBudget(now){
@@ -521,6 +505,14 @@ function drawGlow(now){
  const c=caustic.getContext('2d'),{width,height}=caustic;
  const scale=Math.min(width,height)/900;
  c.resetTransform();c.clearRect(0,0,width,height);
+ const relief=+id('floorRelief').value/100;
+ if(resized)cache.floor=null;
+ if(relief){
+  if(!cache.floor)cache.floor=[reliefTile(width,height,-1),reliefTile(width,height,1)];
+  c.globalAlpha=Math.abs(relief);
+  c.drawImage(cache.floor[+(relief>0)],0,0,width,height);
+  c.globalAlpha=1
+ }
  c.setTransform(scale,0,0,scale,width/2,height/2);
  const displayScale=Math.min(innerWidth,innerHeight)*devicePixelRatio/900;
  illuminate(c,calm.matches?0:now*.001,width/scale,height/scale,displayScale)
@@ -529,8 +521,13 @@ calm.addEventListener('change',()=>{lastGlow=-Infinity});
 function paintBowl(data){
  goal=data;
  if(!cache){
-  cache=Array.from({length:data.length/5},(_,i)=>timber(i,data[5*i+2]));
-  cache.lamps=lights();
+  const {palette,materials,seed}=session;
+  cache=Array.from({length:data.length/5},(_,i)=>{
+   const type=materials?.[i]??0;
+   const accent=i%5===0?(i+type+1)%palette.colors.length:i%3===0?1:0;
+   return beadSprite(i+(seed&127),data[5*i+2],type,palette.colors[accent])
+  });
+  cache.lamps=lights(palette,seed);
   cache.shadow=tile(128,c=>arc(c,0,0,64,glaze(c,0,0,64,'#00021af0','#00021abc','#00021a00')));
   cache.light=tile(256,c=>{
    arc(c,0,0,123,glaze(c,-28,-41,170,'#49325660','#120c347b','#0b072a9a','#05041bea','#040719'));

@@ -7,6 +7,8 @@ These headless runs compile the same instrument as the webpage and exercise it t
 | `compare` | Builds this directory's earlier [sparse model](bowl-sparse.h) and the [current model](../bowl.h) against the same surrounding code, then counts audio pocket excitations for identical gesture paths and seeds. |
 | `water-test` | Checks the response to still, slow and fast water and compares the timing and energy envelopes of repeated, identical circles. |
 | `stir-test` | Isolates the optional layer with a synchronized dry run. Checks output and the silent tail after switch-off at 44.1, 48 and 96 kHz. |
+| `materials-test` | Checks seeded material coverage, uniform sizes, polarity changes and magnetic contact across three audio rates. |
+| `materials` | Renders a 36-second stereo audition of a mixed-material bowl with two stirs. |
 | `bowl` | Prints a 36-second stereo WAV with stirs from 6–12 and 17–24 seconds, wood switched off at 30 seconds, and a final fade. |
 | `night` | Prints the opening and three later excerpts. Also sweeps 72 hours of score control time and checks timer and stop behavior. |
 

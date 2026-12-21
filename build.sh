@@ -13,7 +13,7 @@ python3 - "$out/kernel.wasm" <<'PY'
 import base64,sys
 from pathlib import Path
 s=Path('page.html.in').read_text()
-for key,code in [('KERNEL',base64.b64encode(Path(sys.argv[1]).read_bytes()).decode()),('SURFACE',Path('surface.js').read_text()),('PLAYER',Path('player.js').read_text())]:
+for key,code in [('KERNEL',base64.b64encode(Path(sys.argv[1]).read_bytes()).decode()),('SURFACE',Path('surface.js').read_text()),('PLAYER',Path('bead-art.js').read_text()+'\n'+Path('player.js').read_text())]:
     s=s.replace('%%'+key+'%%',code)
 Path('Moonlit Cove.html').write_text(s)
 PY
