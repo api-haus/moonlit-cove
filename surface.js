@@ -615,7 +615,7 @@ function runCoveWorker(createRenderer){
  function tick(now){
   frame=0;
   if(!visualsOn)return;
-  const moving=!still.matches;
+  const moving=!still.matches&&!(mode==='live'&&pool.checked);
   if(moving&&previousTick!==undefined)seconds+=(now-previousTick)/1000;
   previousTick=moving?now:undefined;
   if(!inFlight&&(readySize||lastSize&&moving&&now>=nextFrameAt)){
@@ -659,6 +659,7 @@ function runCoveWorker(createRenderer){
   frame=0;previousTick=undefined;readySize=null;
   if(visualsOn)measure()
  });
+ window.addEventListener('cove-layer',()=>{previousTick=undefined;wake()});
  still.addEventListener('change',wake);
  window.addEventListener('resize',resize);
  measure()

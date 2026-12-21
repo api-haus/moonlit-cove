@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://moonlit.zori.is/"><img src="cover.jpg" width="720" alt="Azure shallows beneath a chalk moon"></a>
+  <a href="https://moonlit.zori.is/"><img src="cover.jpg" width="720" alt="Moonlit tropical cove with floating wooden beads in blue and violet shallows"></a>
 </p>
 
 <h1 align="center">Moonlit Cove</h1>

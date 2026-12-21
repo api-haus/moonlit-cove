@@ -26,7 +26,7 @@ page = page.replace('</title>', `</title>
 <meta property="og:image" content="https://moonlit.zori.is/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A moonlit tropical cove illustrated in azure and charcoal.">
+<meta property="og:image:alt" content="A moonlit tropical cove and floating wooden beads in blue and violet shallows.">
 <link rel="icon" href="data:,">`);
 
 const [player, surface] = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);

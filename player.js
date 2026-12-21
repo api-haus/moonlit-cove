@@ -67,6 +67,7 @@ function state(next){
  action.setAttribute('aria-label',({idle:'Play Moonlit Cove',blocked:'Tap anywhere to listen',loading:'Opening…',live:'Pause',paused:'Resume',stopping:'Fading…'})[mode]);
  action.disabled=mode==='loading'||mode==='stopping';
  document.body.classList.toggle('playing',mode==='live');
+ window.dispatchEvent(new Event('cove-layer'));
  id('stop').hidden=!['paused','live'].includes(mode);
  if(mode!=='live')freeScreen();
  else keep();
@@ -279,10 +280,11 @@ document.addEventListener('visibilitychange',visibility);
 window.addEventListener('pagehide',()=>{if(session)finish(session)});
 
 // A top-down view of the same floating bodies that excite the resonators.
-const basin=id('basin'),pool=id('pool');
+const basin=id('basin'),caustic=id('caustic'),pool=id('pool');
 let stirring=null;
 pool.onchange=()=>{
  document.body.classList.toggle('pool',pool.checked);
+ window.dispatchEvent(new Event('cove-layer'));
  session?.node?.port.postMessage({pool:pool.checked})
 };
 pool.onchange();
@@ -381,9 +383,26 @@ function caustics(n,offset){
  }
  return field
 }
-function lamp(field,n,x,y,r,rgb,phase){
- const [red,green,blue]=rgb,ink='rgb('+rgb.join(',')+')';
- const pool=tile(n,c=>{
+// Blur the scalar light field once. Separating the two five-tap passes
+// keeps both the cached texture and the per-frame composite small.
+function softened(field,n){
+ const across=new Float32Array(field.length),out=new Float32Array(field.length);
+ const weight=[1,4,6,4,1];
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  let total=0;
+  for(let d=-2;d<=2;d++)total+=weight[d+2]*field[y*n+Math.max(0,Math.min(n-1,x+d))];
+  across[y*n+x]=total/16;
+ }
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  let total=0;
+  for(let d=-2;d<=2;d++)total+=weight[d+2]*across[Math.max(0,Math.min(n-1,y+d))*n+x];
+  out[y*n+x]=total/16;
+ }
+ return out
+}
+function lampTexture(field,n,rgb){
+ const [red,green,blue]=rgb;
+ return tile(n,c=>{
   const image=c.createImageData(n,n),p=image.data;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
    const k=j*n+i,u=i*2/n-1,v=j*2/n-1,q=u*u+v*v;
@@ -397,7 +416,11 @@ function lamp(field,n,x,y,r,rgb,phase){
    p[4*k+3]=Math.min(255,240*strength)
   }
   c.putImageData(image,0,0)
- });
+ })
+}
+function lamp(field,n,x,y,r,rgb,phase){
+ const pool=lampTexture(field,n,rgb),soft=lampTexture(softened(field,n),n,rgb);
+ const ink='rgb('+rgb.join(',')+')';
  // A broad bounce on the wet wood, a narrower refracted edge and a
  // broken meniscus just outside the silhouette. +x faces the lamp.
  const rim=tile(256,c=>{
@@ -413,7 +436,7 @@ function lamp(field,n,x,y,r,rgb,phase){
   c.translate(99,-17);c.scale(.68,1.42);
   arc(c,0,0,18,glaze(c,0,0,18,'#e6fbffa8',ink,'transparent'))
  });
- return {pool,rim,x,y,r,phase}
+ return {pool,soft,rim,x,y,r,phase}
 }
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 function lights(){
@@ -422,18 +445,54 @@ function lights(){
          lamp(caustics(n,197),n,.24,-.22,495,[91,24,255],2.3),
          lamp(caustics(n,441),n,.32,.28,402,[0,159,226],4)]
 }
-function illuminate(c,t,w,h){
+function illuminate(c,t,w,h,displayScale){
  c.globalCompositeOperation='lighter';
  for(const l of cache.lamps){
   const a=t*.076+l.phase;
   l.cx=l.x*w+47*Math.cos(a);l.cy=l.y*h+41*Math.sin(a*1.39);
   c.save();c.translate(l.cx,l.cy);c.rotate(l.phase+.16*Math.sin(a));
   c.scale(1.18,.85);c.globalAlpha=.87+.09*Math.sin(a*1.31);
-  c.drawImage(l.pool,-l.r,-l.r,2*l.r,2*l.r);c.restore()
+  const texture=2*l.r*1.18*displayScale>2*l.pool.width?l.soft:l.pool;
+  c.drawImage(texture,-l.r,-l.r,2*l.r,2*l.r);c.restore()
  }
  c.globalCompositeOperation='source-over'
 }
-let view,goal,frame,cache;
+let view,goal,frame,cache,lastGlow=-Infinity,nextBowlFrame=0;
+const bowlInterval=1000/30,glowInterval=1000/12;
+let previousBowlFrame=0,slowBowlFrames=0,steadyBowlFrames=0,bowlScale=1;
+function fitBowlBudget(now){
+ const elapsed=now-previousBowlFrame;
+ previousBowlFrame=now;
+ // Treat inactive gaps as a restart. Require sustained misses before
+ // reducing the backing store, and recover more slowly than we drop.
+ slowBowlFrames=elapsed>48&&elapsed<180?slowBowlFrames+1:0;
+ steadyBowlFrames=elapsed<37?steadyBowlFrames+1:0;
+ if(slowBowlFrames===6)bowlScale=Math.max(.64,bowlScale*.8);
+ if(steadyBowlFrames===90){
+  bowlScale=Math.min(1,bowlScale/.8);
+  steadyBowlFrames=0
+ }
+}
+function resizeLayer(canvas,ratio){
+ const width=Math.max(1,Math.round(innerWidth*ratio));
+ const height=Math.max(1,Math.round(innerHeight*ratio));
+ if(canvas.width===width&&canvas.height===height)return false;
+ canvas.width=width;canvas.height=height;
+ return true
+}
+function drawGlow(now){
+ const ratio=Math.min(devicePixelRatio,840/Math.max(innerWidth,innerHeight));
+ const resized=resizeLayer(caustic,ratio);
+ if(!resized&&(calm.matches?lastGlow!==-Infinity:now-lastGlow<glowInterval))return;
+ lastGlow=now;
+ const c=caustic.getContext('2d'),{width,height}=caustic;
+ const scale=Math.min(width,height)/900;
+ c.resetTransform();c.clearRect(0,0,width,height);
+ c.setTransform(scale,0,0,scale,width/2,height/2);
+ const displayScale=Math.min(innerWidth,innerHeight)*devicePixelRatio/900;
+ illuminate(c,calm.matches?0:now*.001,width/scale,height/scale,displayScale)
+}
+calm.addEventListener('change',()=>{lastGlow=-Infinity});
 function paintBowl(data){
  goal=data;
  if(!cache){
@@ -453,15 +512,17 @@ function paintBowl(data){
 function drawBowl(now){
  frame=0;
  if(mode!=='live'||!pool.checked||document.hidden||document.body.classList.contains('dark')){view=null;return}
+ if(now+1<nextBowlFrame){frame=requestAnimationFrame(drawBowl);return}
+ nextBowlFrame=now+bowlInterval;
+ fitBowlBudget(now);
+ drawGlow(now);
  const c=basin.getContext('2d');
  if(!view)view=goal.slice();
- const ratio=Math.min(devicePixelRatio,2,1680/Math.max(innerWidth,innerHeight));
- const width=Math.round(innerWidth*ratio),height=Math.round(innerHeight*ratio);
- if(basin.width!==width||basin.height!==height){basin.width=width;basin.height=height}
- const scale=Math.min(width,height)/900;
+ const ratio=Math.min(devicePixelRatio,2,1680/Math.max(innerWidth,innerHeight),Math.sqrt(1250000/(innerWidth*innerHeight)));
+ resizeLayer(basin,ratio*bowlScale);
+ const {width,height}=basin,scale=Math.min(width,height)/900;
  c.resetTransform();c.clearRect(0,0,width,height);
  c.setTransform(scale,0,0,scale,width/2,height/2);
- illuminate(c,calm.matches?0:now*.001,width/scale,height/scale);
  let moving=false;
  for(let j=0;j<view.length;j+=5){
   const speed=Math.abs(goal[j]-view[j])+Math.abs(goal[j+1]-view[j+1]);
@@ -492,8 +553,8 @@ function drawBowl(now){
   }
   c.restore()
  }
- // Poses arrive at 30 Hz. Only interpolate at display rate while stirring
- // or while the current is still carrying the pieces quickly.
+ // Pose updates wake the renderer. Keep interpolating between updates only
+ // while stirring or while the current is carrying the pieces quickly.
  if(!calm.matches && (stirring!==null||moving))frame=requestAnimationFrame(drawBowl)
 }
 
