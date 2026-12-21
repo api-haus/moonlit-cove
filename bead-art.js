@@ -113,17 +113,35 @@ function beadSprite(i,radius,type,tint){
   }
  })
 }
-function reliefTile(w,h,sign){
+// Paint the same two waves that define bowl.h's floor into a small cached
+// texture. Optical depth colors the shelves, and their slope catches a broad
+// wash of light. The moving caustics are composited above this texture.
+function reliefTile(w,h,sign,tint){
  const canvas=document.createElement('canvas');
- canvas.width=112;canvas.height=Math.max(30,Math.min(148,Math.round(112*h/w)));
+ canvas.width=Math.max(36,Math.round(176*w/Math.max(w,h)));
+ canvas.height=Math.max(36,Math.round(176*h/Math.max(w,h)));
  const c=canvas.getContext('2d'),image=c.createImageData(canvas.width,canvas.height);
  const half=Math.min(w,h),tau=2*Math.PI;
+ const deep=[3,13,43],shallow=[26,191,210],haze=[35,96,162],shelfGlow=[19,117,119];
  for(let j=0;j<canvas.height;j++)for(let i=0;i<canvas.width;i++){
   const x=(2*i/(canvas.width-1)-1)*w/half,y=(2*j/(canvas.height-1)-1)*h/half;
-  const lift=sign*(.55*Math.sin(tau*(.34*x+.19*y))+.45*Math.sin(tau*(.16*x-.52*y+.12)));
-  const k=4*(j*canvas.width+i),lit=lift>0;
-  image.data[k]=lit?86:3;image.data[k+1]=lit?167:4;image.data[k+2]=lit?191:33;
-  image.data[k+3]=Math.abs(lift)**1.8*(lit?82:114);
+  const a=tau*(.34*x+.19*y),b=tau*(.16*x-.52*y+.12);
+  const lift=sign*(.55*Math.sin(a)+.45*Math.sin(b));
+  const slopeX=sign*(.187*Math.cos(a)+.072*Math.cos(b));
+  const slopeY=sign*(.1045*Math.cos(a)-.234*Math.cos(b));
+  const depth=.5*(1-lift);
+  const direction=.77-.48*slopeX-.62*slopeY;
+  const beam=.72+.28*Math.exp(-1.9*(.52*x+.61*y+.18)**2);
+  const light=Math.min(1,Math.exp(-2.4*depth)*direction*beam);
+  const scatter=(1-light)*.16*Math.exp(-(.9*depth+1.1*(.31*x-.24*y)**2));
+  // A wide, diffuse cyan shoulder lets the viewer read the shape of a shelf.
+  const shoulder=.24*Math.exp(-22*(lift-.48)**2)*direction*beam;
+  const k=4*(j*canvas.width+i);
+  for(let channel=0;channel<3;channel++){
+   const lit=shallow[channel]*.91+tint[channel]*.09;
+   image.data[k+channel]=deep[channel]+(lit-deep[channel])*light+haze[channel]*scatter+shelfGlow[channel]*shoulder
+  }
+  image.data[k+3]=145+96*light
  }
  c.putImageData(image,0,0);
  return canvas

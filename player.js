@@ -508,9 +508,11 @@ function drawGlow(now){
  const relief=+id('floorRelief').value/100;
  if(resized)cache.floor=null;
  if(relief){
-  if(!cache.floor)cache.floor=[reliefTile(width,height,-1),reliefTile(width,height,1)];
-  c.globalAlpha=Math.abs(relief);
-  c.drawImage(cache.floor[+(relief>0)],0,0,width,height);
+  const side=+(relief>0);
+  cache.floor??=[];
+  const tile=cache.floor[side]??=reliefTile(width,height,Math.sign(relief),session.palette.colors[0]);
+  c.globalAlpha=Math.abs(relief)**.4;
+  c.drawImage(tile,0,0,width,height);
   c.globalAlpha=1
  }
  c.setTransform(scale,0,0,scale,width/2,height/2);
