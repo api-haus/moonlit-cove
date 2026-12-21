@@ -3,6 +3,7 @@
 // Independent random streams keep the drone and its tape transport unchanged.
 #include "purr.h"
 static PurrState sandPurr;
+static float purrLevel,purrTarget;
 typedef struct {float crest,scale,energy,slant,fold;} Break;
 typedef struct {
  Mode curl;
@@ -20,7 +21,12 @@ void shore(float amount){
  shoreTarget=amount<0?0:amount>1?1:amount;
  if(!t)shoreLevel=shoreTarget;
 }
+void purrDepth(float amount){
+ purrTarget=amount<0?0:amount>1.1f?1.1f:amount;
+ if(!t)purrLevel=purrTarget;
+}
 static void beachInit(U key){
+ purrLevel=purrTarget=1;
  // Independent of the tide and spray. The low wash carries the breath.
  purr_init(&sandPurr,sr,key^0xd1cb5693u,purr_rocky,purr_natural);
  tideSeed=key^0x85c319du;if(!tideSeed)tideSeed=139;
@@ -67,6 +73,7 @@ static void beachScore(void){
 static void beachFrame(float *sea){
  if(t>=210)return;
  PurrFrame fur=purr_tick(&sandPurr);
+ purrLevel=approach(purrLevel,purrTarget,mixStep);
  waterGain+=waterStep;bedGain+=bedStep;
  float k=48000/sr;
  for(int j=0;j<3;j++){
@@ -97,7 +104,7 @@ static void beachFrame(float *sea){
              (p->rush-p->back)*.22f*p->drain;
   // Only the low turbulence moves with the breath. No separate animal voice.
   float ebb=s(p->drain)*(1-s(p->body));
-  surf=surf*waterGain+purr_apply(bed,fur,.08f+.12f*ebb,0)*bedGain;
+  surf=surf*waterGain+purr_apply(bed,fur,purrLevel*(.08f+.12f*ebb),0)*bedGain;
   float pan=(j-1)*.64f;
   sea[0]+=surf*(1-pan);sea[1]+=surf*(1+pan);
  }

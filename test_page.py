@@ -35,6 +35,21 @@ with sync_playwright() as pw:
     # Wake the controls after they recede into the underwater view.
     p.mouse.move(22,42)
     click('settings')
+    purr = p.get_by_role('slider', name='Purr depth')
+    assert purr.get_attribute('aria-valuetext') == '1.000'
+    run("""()=> {
+      const port = session.node.port;
+      const post = port.postMessage.bind(port);
+      window.purrMessages = [];
+      port.postMessage = message => {
+        if ('purr' in message) purrMessages.push(message.purr);
+        post(message);
+      };
+    }""")
+    for position, depth in [('0', '0.000'), ('50', '0.456'), ('100', '1.100'), ('93.3', '1.000')]:
+        purr.fill(position)
+        assert purr.get_attribute('aria-valuetext') == depth
+    assert run('purrMessages') == [0, .456, 1.1, 1]
     # Isolate the drone, then check its live mute and restore.
     drone = p.get_by_role('slider', name='Drone volume')
     assert drone.input_value() == '100'

@@ -19,7 +19,7 @@ static int voices,left;
 static float table[4097],output[4096],color,request,shade,focus;
 static double releaseAt,fadeTime,limit,hold,changed;
 static float flutter,slip,lo,mid,hi,body,air,volume,ceiling;
-static float droneGain,droneTarget,droneStep;
+static float droneGain,droneTarget,mixStep;
 static float absf(float x){return __builtin_fabsf(x);}
 static float s(float x){return x<0?0:x>1?1:x*x*(3-2*x);}
 static float mix(float a,float b,float u){return a+u*(b-a);}
@@ -33,6 +33,13 @@ static float sine(double p){
 }
 static float lfo(double phase){return .5f+.5f*sine(phase);}
 static float curve(float x){return x/(1+absf(x));}
+// Slew live controls at 25 units per second, with exact endpoints.
+static float approach(float current,float target,float step){
+ float delta=target-current;
+ if(delta>step)return current+step;
+ if(delta< -step)return current-step;
+ return target;
+}
 #include "rim.h"
 #include "shore.h"
 #include "bowl.h"
@@ -210,7 +217,7 @@ void init(double rate,U key,float tint,double timer){
  sr=rate;seed=key?key:1;noise=seed^0x7b32ab31u;if(!noise)noise=17;
  hold=1;changed=-20;color=request=tint;releaseAt=1e18;fadeTime=1;limit=timer;
  lo=545/sr;mid=3300/sr;hi=9700/sr;
- droneGain=droneTarget=1;droneStep=25/sr;
+ droneGain=droneTarget=1;mixStep=25/sr;
  for(int i=0;i<4096;i++){
   double x=i*(6.283185307179586/4096);
   if(x>3.141592653589793)x-=6.283185307179586;
@@ -292,9 +299,7 @@ void render(int frames){
   float env=s(t/6)*(1-s((t-releaseAt)/fadeTime));
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
-  // Limit a full-scale fader movement to about 40 ms on the sample clock.
-  float delta=droneTarget-droneGain;
-  droneGain+=delta>droneStep?droneStep:delta< -droneStep?-droneStep:delta;
+  droneGain=approach(droneGain,droneTarget,mixStep);
   float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;

@@ -10,6 +10,8 @@ const seconds=()=>+id('length').value*60;
 const gain=()=>Math.pow(+id('level').value/100,1.28);
 const surf=()=>+id('shore').value/100;
 const droneGain=()=>+id('drone').value/100;
+// Map linear travel to an exponential depth with an exact zero endpoint.
+const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*id('purr').value/100))/1000;
 const tint=()=>+id('character').value/100;
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
@@ -146,7 +148,7 @@ async function begin(){
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
   if(s!==session)return;
   s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
-   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),timer:seconds()}});
+   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds()}});
   s.output=ctx.createGain();s.output.gain.value=gain();
   s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
   s.node.port.onmessage=({data})=>{
@@ -237,10 +239,17 @@ id('awake').onchange=()=>id('awake').checked?keep():freeScreen();
 id('length').onchange=()=>{
  session?.node?.port.postMessage({timer:seconds()})
 };
-for(const field of ['level','drone','character','shore']){
+for(const field of ['level','drone','character','shore','purr']){
  const el=id(field);
  el.oninput=()=>{
   el.style.setProperty('--fill',el.value+'%');
+  if(field==='purr'){
+   const depth=purrDepth().toFixed(3);
+   id('purrValue').textContent=depth;
+   el.setAttribute('aria-valuetext',depth);
+   session?.node?.port.postMessage({purr:+depth});
+   return
+  }
   id(field+'Value').textContent=el.value+'%';
   if(field==='level'&&mode==='live'&&session?.output)session.output.gain.setTargetAtTime(gain(),session.ctx.currentTime,.09);
   if(field==='drone')session?.node?.port.postMessage({drone:droneGain()});
