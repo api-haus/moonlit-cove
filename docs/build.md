@@ -8,7 +8,7 @@ npm run build
 npm run preview
 ```
 
-Open the localhost URL printed by Wrangler. `npm run build:standalone` builds `Moonlit Cove.html` for offline playback. `build.sh` cross-compiles the freestanding C kernel and embeds it in the HTML alongside the worklet source. `release.mjs` then bundles and minifies the scripts, styles and HTML, verifies the embedded Wasm byte for byte, and writes the page, preview image and headers to `dist/`. It prints the bundle sizes and the SHA-256 of the embedded kernel. Toolchain changes can change the compiled bytes.
+Open the localhost URL printed by Wrangler. `npm run build:standalone` builds `Moonlit Cove.html` for offline playback. `build.sh` cross-compiles the freestanding C kernel and embeds it in the HTML alongside the worklet source. `release.mjs` then bundles and minifies the scripts, styles and HTML, verifies the embedded Wasm byte for byte, and writes the page, offline service worker, preview image and headers to `dist/`. It prints the bundle sizes and the SHA-256 of the embedded kernel. Toolchain changes can change the compiled bytes.
 
 ## Manual Cloudflare deployment
 
@@ -18,6 +18,10 @@ npm run deploy
 ```
 
 Deploy from the Cloudflare account that manages `zori.is`. The checked-in configuration targets the `moonlit-cove` Worker and the `moonlit.zori.is` custom domain. For a separate domain, edit the Worker name and route in `wrangler.toml` before deploying. The deploy command rebuilds the assets before handing them to Wrangler. [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+
+## Offline playback
+
+Open the site on HTTPS or localhost while online and give the service worker a moment to save the page. Future refreshes revalidate through the network first and use the saved instrument on connection failure or a server error. The page contains everything needed for playback. The cache stores one complete release and refreshes on navigation, with no polling. Each browser retains its own copy until its site data is cleared or evicted. The standalone HTML also opens from disk. [MDN, Using Service Workers](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers)
 
 ## Local browser checks
 

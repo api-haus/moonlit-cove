@@ -38,7 +38,13 @@ const compactSurface = surface.replace(shaderBlocks, (_, shader) => {
         .replace(/\s*([{}(),;=])\s*/g, '$1');
     return '`' + version + '\n' + body + '`';
 });
-const bundle = await transform(player + '\n' + compactSurface, {...buildOptions, format: 'iife'});
+const offline = `
+if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
+    }, {once: true});
+}`;
+const bundle = await transform([player, compactSurface, offline].join('\n'), {...buildOptions, format: 'iife'});
 page = page.replace(/<script>[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,
     () => '<script>' + bundle.code.trim() + '</script>');
 
@@ -59,12 +65,17 @@ const dist = new URL('dist/', root);
 await mkdir(dist, {recursive: true});
 await writeFile(new URL('index.html', dist), html);
 await copyFile(new URL('cover.jpg', root), new URL('cover.jpg', dist));
+await copyFile(new URL('sw.js', root), new URL('sw.js', dist));
 await writeFile(new URL('_headers', dist), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
 /
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
 /cover.jpg
   Cache-Control: public, max-age=86400
 `);
