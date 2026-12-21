@@ -13,6 +13,8 @@ const droneGain=()=>+id('drone').value/100;
 // Map linear travel to an exponential depth with an exact zero endpoint.
 const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*id('purr').value/100))/1000;
 const tint=()=>+id('character').value/100;
+const bowlInputs=[...document.querySelectorAll('#bowl-controls input')];
+const bowlSettings=()=>Object.fromEntries(bowlInputs.map(el=>[el.id,+el.value]));
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
  clearTimeout(blackTimer);
@@ -149,7 +151,7 @@ async function begin(){
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
   if(s!==session)return;
   s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
-   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds()}});
+   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),bowlSettings:bowlSettings()}});
   s.output=ctx.createGain();s.output.gain.value=gain();
   s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
   s.node.port.onmessage=({data})=>{
@@ -256,6 +258,17 @@ for(const field of ['level','drone','character','shore','purr']){
   if(field==='drone')session?.node?.port.postMessage({drone:droneGain()});
   if(field==='shore')session?.node?.port.postMessage({shore:surf()});
   if(field==='character')session?.node?.port.postMessage({color:tint()})
+ };
+ el.oninput()
+}
+for(const el of bowlInputs){
+ el.oninput=()=>{
+  const min=+el.min,max=+el.max,value=+el.value;
+  el.style.setProperty('--fill',100*(value-min)/(max-min)+'%');
+  const display=min<0?(value>0?'+':'')+value+' st':value+'%';
+  id(el.id+'Value').textContent=display;
+  el.setAttribute('aria-valuetext',display);
+  session?.node?.port.postMessage({bowlSettings:bowlSettings()});
  };
  el.oninput()
 }

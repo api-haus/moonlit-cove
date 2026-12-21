@@ -8,6 +8,7 @@ typedef struct {
  float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
  float slip,filmLoss,edgeGain,hardness;
  int release;
+ float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget;
  Mode body,edge,grain;
 } Timber;
 static FloatPose poses[PIECES];
@@ -143,6 +144,42 @@ static void wetWood(int i,float slip,float acceleration){
  float pan=mix(p->x/halfX,a->pan,impact);
  shed(a,flux,radius,power,rough,pan);
 }
+static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
+static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
+static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
+
+static float bounded(float value,float low,float high){
+ return value<low?low:value>high?high:value;
+}
+static void tuneWood(Timber *b,float pitch){
+ b->pitch=pitch;
+ tune(&b->body,bounded(b->bodyHz*pitch,20,.42*sr),b->bodyWidth);
+ tune(&b->edge,bounded(b->edgeHz*pitch,20,.42*sr),b->edgeWidth);
+ tune(&b->grain,bounded(b->grainHz*pitch,20,.42*sr),350);
+}
+static void tuneBed(float pitch,float width){
+ bedPitch=pitch;bedWidth=width;
+ tune(wash,340*pitch,380*width);tune(wash+1,1190*pitch,860*width);
+ tune(eddy,680*pitch,470*width);tune(eddy+1,bounded(2670*pitch,20,.42*sr),1750*width);
+}
+float woodCenter(int i){return wood[i].bodyHz;}
+void woodScale(int i,float ratio){
+ Timber *b=wood+i;
+ b->pitchTarget=bounded(ratio,.15f,6);
+ if(!wet)tuneWood(b,b->pitchTarget);
+}
+void bowlMix(float timber,float water){
+ woodGainTarget=bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,1.5f);
+ if(!wet){woodGain=woodGainTarget;waterGainBowl=waterGainTarget;}
+}
+void waterBed(float level,float pitch,float width,float texture){
+ bedLevelTarget=bounded(level,0,1.5f);bedTextureTarget=bounded(texture,0,2);
+ bedPitchTarget=bounded(pitch,.5f,2);bedWidthTarget=bounded(width,.25f,2);
+ if(!wet){
+  bedLevel=bedLevelTarget;bedTexture=bedTextureTarget;
+  tuneBed(bedPitchTarget,bedWidthTarget);
+ }
+}
 static float poolRand(void){return rand1(&poolSeed);}
 FloatPose *floats(void){return poses;}
 int poseLength(void){return PIECES * sizeof(FloatPose) / sizeof(float);}
@@ -177,14 +214,14 @@ static void bowlInit(U key){
   b->drift=1-.61f*depth-.15f*large;
   b->softness=depth+.14f*large;
   float f=(76+17*poolRand())/p->r*(1-.24f*depth);
-  tune(&b->body,f*1.35f,(49+21*poolRand())*(1-.46f*depth));
-  tune(&b->edge,f*(1.92+.38*poolRand()),79-22*depth);
-  tune(&b->grain,3.6f*f,350);
+  b->bodyHz=f*1.35f;b->bodyWidth=(49+21*poolRand())*(1-.46f*depth);
+  b->edgeHz=f*(1.92+.38*poolRand());b->edgeWidth=79-22*depth;
+  b->grainHz=3.6f*f;b->pitchTarget=1;
+  tuneWood(b,1);
   b->last=-1;
  }
  tune(glass,879,12);tune(glass+1,2037,22);
- tune(wash,340,380);tune(wash+1,1190,860);
- tune(eddy,680,470);tune(eddy+1,2670,1750);
+ tuneBed(1,1);
 }
 static void knock(int i,float v,float tangent,int wall){
  Timber *b=wood+i;FloatPose *p=poses+i;
@@ -217,6 +254,13 @@ static void knock(int i,float v,float tangent,int wall){
  if(wall){lip+=soft;lipPan=p->x/halfX;}
 }
 static void poolStep(void){
+ // Coefficients glide on the physics clock, with resonator state intact.
+ for(int i=0;i<PIECES;i++){
+  Timber *b=wood+i;
+  if(b->pitch!=b->pitchTarget)tuneWood(b,approach(b->pitch,b->pitchTarget,.08f));
+ }
+ if(bedPitch!=bedPitchTarget||bedWidth!=bedWidthTarget)
+  tuneBed(approach(bedPitch,bedPitchTarget,.06f),approach(bedWidth,bedWidthTarget,.06f));
  float ux=curve(37*dragX),uy=curve(37*dragY);
  dragX=dragY=0;
  float speed=__builtin_sqrtf(ux*ux+uy*uy);
@@ -306,6 +350,10 @@ static void bowlFrame(float *sea){
  if(!targetWet&&wet<.00001f)wet=0;
  if(poolTick<=0){poolStep();poolTick+=sr/120;}
  poolTick--;
+ woodGain=approach(woodGain,woodGainTarget,mixStep);
+ waterGainBowl=approach(waterGainBowl,waterGainTarget,mixStep);
+ bedLevel=approach(bedLevel,bedLevelTarget,mixStep);
+ bedTexture=approach(bedTexture,bedTextureTarget,mixStep);
  float mono=0,side=0;
  float grit=2*poolRand()-1;
  for(int i=0;i<PIECES;i++){
@@ -317,6 +365,7 @@ static void bowlFrame(float *sea){
   float hit=.126f*ring(&b->body,impact)
            +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
+  hit*=woodGain;
   mono+=hit;side+=hit*poses[i].x/halfX;
  }
  float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
@@ -336,6 +385,7 @@ static void bowlFrame(float *sea){
   p->step+=p->step*p->sweep;
   p->sweep*=1-p->decay;
   p->attack*=1-p->rise;p->level*=1-p->decay;
+  drop*=waterGainBowl;
   mono+=drop;side+=p->pan*drop;
  }
  surface+=(.61f*flow+.54f*activity-surface)*(24/sr);
@@ -343,6 +393,9 @@ static void bowlFrame(float *sea){
  float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*ring(wash+1,grit));
  float rush=activity*(__builtin_sqrt(sr/48000)*surface);
  float texture=rush*(.0037f*ring(eddy,grit)+.00115f*ring(eddy+1,grit));
+ float bedGainBowl=waterGainBowl*bedLevel;
+ water*=bedGainBowl;
+ texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
  float reflected=0;
  for(int k=0;k<2;k++){

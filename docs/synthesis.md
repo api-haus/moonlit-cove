@@ -18,6 +18,16 @@ The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](..
 
 **Drone volume** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The control defaults to the original mix at 100% and reaches silence at 0%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Opening surf** controls the distant beach.
 
+### Bowl tuning
+
+| Control | Effect |
+| --- | --- |
+| Wood volume / Water volume | Separate gains before the bowl's shared reflections and output curve. Water volume affects the interactive bubbles, spray and bed. **Opening surf** controls the distant beach. |
+| Wood median pitch | Transposes the wood modes by up to an octave in either direction, relative to their seed-specific median pitch. |
+| Wood pitch spread | Widens or narrows the differences between the pieces in semitones. At 0%, all body modes meet at the selected median. Each piece retains its own internal mode ratios. |
+| Bed volume / Bed tone | Set the continuous wash level and transpose its resonances by up to an octave. |
+| Bed bandwidth / Bed texture | Set the width of those resonances and the amount of motion-driven eddy texture mixed into the wash. |
+
 ## How a gesture becomes liquid sound
 
 The hand entrains a current. Relative motion across each disc draws up a film and creates a continuous wash. At impact, a shared impulse is split according to the inertias of the two bodies. Each local patch has a damped vertical return model, with larger pieces bobbing more slowly. Sliding, spin and resurfacing feed different parts of the resulting sound.

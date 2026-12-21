@@ -71,6 +71,8 @@ aside .rangeHead{margin:15px 0 8px}aside .rangeHead:first-child{margin:0 0 15px;
 input[type=range]{width:100%;appearance:none;height:3px;margin:10px 0 14px;background:linear-gradient(90deg,var(--gold) var(--fill),#41535d var(--fill));accent-color:var(--gold)}
 input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--gold);border-radius:50%}
 select{background:#18262f;border:1px solid var(--rule);border-radius:12px;padding:7px 10px;color:#dee6df}input{accent-color:var(--gold)}
+#bowl-controls{margin:13px 0;color:var(--fog)}
+#bowl-controls summary{cursor:pointer;font-size:15px}
 #awakeRow{display:flex;gap:6px;margin-top:19px;font-size:14px}#error{color:var(--gold);font-size:14px;max-width:380px}#error:empty{display:none}
 #error{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);padding:12px;background:#081527ed;border-radius:12px;width:min(360px,90vw)}
 @media (prefers-contrast:more){#action .ink,#action:is(:hover,:focus-visible) .ink,.playing #action:not(:hover,:focus-visible) .ink{opacity:1;fill:#fff}}
@@ -129,6 +131,24 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 
 <div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
 <label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag to stir</small></label>
+<details id="bowl-controls"><summary>Bowl tuning</summary>
+<div class="rangeHead"><label for="woodVolume">Wood volume</label><output id="woodVolumeValue" for="woodVolume"></output></div>
+<input type="range" id="woodVolume" min="0" max="150" step="1" value="100">
+<div class="rangeHead"><label for="waterVolume">Water volume</label><output id="waterVolumeValue" for="waterVolume"></output></div>
+<input type="range" id="waterVolume" min="0" max="150" step="1" value="100">
+<div class="rangeHead"><label for="woodPitch">Wood median pitch</label><output id="woodPitchValue" for="woodPitch"></output></div>
+<input type="range" id="woodPitch" min="-12" max="12" step="0.5" value="0">
+<div class="rangeHead"><label for="woodSpread">Wood pitch spread</label><output id="woodSpreadValue" for="woodSpread"></output></div>
+<input type="range" id="woodSpread" min="0" max="200" step="1" value="100">
+<div class="rangeHead"><label for="bedVolume">Bed volume</label><output id="bedVolumeValue" for="bedVolume"></output></div>
+<input type="range" id="bedVolume" min="0" max="150" step="1" value="100">
+<div class="rangeHead"><label for="bedTone">Bed tone</label><output id="bedToneValue" for="bedTone"></output></div>
+<input type="range" id="bedTone" min="-12" max="12" step="0.5" value="0">
+<div class="rangeHead"><label for="bedWidth">Bed bandwidth</label><output id="bedWidthValue" for="bedWidth"></output></div>
+<input type="range" id="bedWidth" min="25" max="200" step="1" value="100">
+<div class="rangeHead"><label for="bedTexture">Bed texture</label><output id="bedTextureValue" for="bedTexture"></output></div>
+<input type="range" id="bedTexture" min="0" max="200" step="1" value="100">
+</details>
 <label id="awakeRow"><input type="checkbox" id="awake">Keep the display awake</label>
 <button id="stop" hidden>End playback</button>
 </aside>
@@ -147,12 +167,24 @@ class NightWater extends AudioWorkletProcessor{
    e.purrDepth(p.purr);
    e.bounds(...p.bounds);
    e.bowl(this.pool=p.pool);
+   const centers=Array.from({length:e.poseLength()/5},(_,i)=>e.woodCenter(i));
+   const order=centers.slice().sort((a,b)=>a-b),mid=order.length/2;
+   const median=Math.sqrt(order[mid-1]*order[mid]);
+   const tuning=centers.map(hz=>hz/median);
+   const tuneBowl=m=>{
+    e.bowlMix(m.woodVolume/100,m.waterVolume/100);
+    const transpose=2**(m.woodPitch/12),spread=m.woodSpread/100-1;
+    tuning.forEach((ratio,i)=>e.woodScale(i,transpose*ratio**spread));
+    e.waterBed(m.bedVolume/100,2**(m.bedTone/12),m.bedWidth/100,m.bedTexture/100)
+   };
+   tuneBowl(p.bowlSettings);
    this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
    this.visuals=p.visuals;this.until=0;
    this.port.onmessage=({data:m})=>{
     if('visuals' in m){this.visuals=m.visuals;this.until=0}
     if('pool' in m){e.bowl(this.pool=m.pool);this.until=0}
+    if(m.bowlSettings)tuneBowl(m.bowlSettings);
     if(m.bounds)e.bounds(...m.bounds);
     if(m.stir)e.stir(...m.stir);
     if('stop' in m)e.stop(m.stop);

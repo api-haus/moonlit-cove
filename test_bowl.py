@@ -55,6 +55,19 @@ with sync_playwright() as pw:
         assert p.evaluate("strokes.length>3 && strokes[0][2] && !strokes.at(-1)[2]")
         p.wait_for_timeout(900)
         assert p.locator('body.pool.playing').count()==1
+        p.click('#settings')
+        p.get_by_text('Bowl tuning', exact=True).click()
+        for label, value, readout in [
+            ('Wood volume', '0', '0%'), ('Water volume', '137', '137%'),
+            ('Wood median pitch', '-5.5', '-5.5 st'), ('Wood pitch spread', '0', '0%'),
+            ('Bed volume', '66', '66%'), ('Bed tone', '5', '+5 st'),
+            ('Bed bandwidth', '52', '52%'), ('Bed texture', '180', '180%'),
+        ]:
+            slider = p.get_by_role('slider', name=label, exact=True)
+            slider.fill(value)
+            assert slider.get_attribute('aria-valuetext') == readout
+        p.get_by_text('Bowl tuning', exact=True).click()
+        p.click('#close')
         p.screenshot(path=f'/tmp/bowl{w}.jpg')
         p.click('#action')
         p.wait_for_selector('body:not(.playing)',state='attached')
