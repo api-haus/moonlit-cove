@@ -114,6 +114,8 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><span class="small">Listening</span><button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div class="rangeHead"><label for="level">Volume</label><output id="levelValue"></output></div>
 <input type="range" id="level" min="0" max="100" value="21">
+<div class="rangeHead"><label for="drone">Drone volume</label><output id="droneValue" for="drone"></output></div>
+<input type="range" id="drone" min="0" max="100" value="100">
 <div class="rangeHead"><label for="character">Grain &amp; flutter</label><output id="characterValue"></output></div>
 <input type="range" id="character" min="0" max="100" value="64">
 <div class="rangeHead"><label for="shore">Opening surf</label><output id="shoreValue"></output></div>
@@ -137,6 +139,7 @@ class NightWater extends AudioWorkletProcessor{
    const e=this.dsp=new WebAssembly.Instance(new WebAssembly.Module(p.bytes)).exports;
    e.init(sampleRate,p.seed,p.color,p.timer);
    e.shore(p.shore);
+   e.drone(p.drone);
    e.bounds(...p.bounds);
    e.bowl(this.pool=p.pool);
    this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
@@ -150,6 +153,7 @@ class NightWater extends AudioWorkletProcessor{
     if('stop' in m)e.stop(m.stop);
     if('timer' in m)e.timer(m.timer);
     if('shore' in m)e.shore(m.shore);
+    if('drone' in m)e.drone(m.drone);
     if('color' in m)e.tint(m.color)
    };
    this.port.postMessage('ready')

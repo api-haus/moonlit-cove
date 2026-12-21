@@ -19,6 +19,7 @@ static int voices,left;
 static float table[4097],output[4096],color,request,shade,focus;
 static double releaseAt,fadeTime,limit,hold,changed;
 static float flutter,slip,lo,mid,hi,body,air,volume,ceiling;
+static float droneGain,droneTarget,droneStep;
 static float absf(float x){return __builtin_fabsf(x);}
 static float s(float x){return x<0?0:x>1?1:x*x*(3-2*x);}
 static float mix(float a,float b,float u){return a+u*(b-a);}
@@ -209,6 +210,7 @@ void init(double rate,U key,float tint,double timer){
  sr=rate;seed=key?key:1;noise=seed^0x7b32ab31u;if(!noise)noise=17;
  hold=1;changed=-20;color=request=tint;releaseAt=1e18;fadeTime=1;limit=timer;
  lo=545/sr;mid=3300/sr;hi=9700/sr;
+ droneGain=droneTarget=1;droneStep=25/sr;
  for(int i=0;i<4096;i++){
   double x=i*(6.283185307179586/4096);
   if(x>3.141592653589793)x-=6.283185307179586;
@@ -227,6 +229,10 @@ void init(double rate,U key,float tint,double timer){
  cycle();turn();
 }
 void tint(float value){request=value<0?0:value>1?1:value;}
+void drone(float value){
+ droneTarget=value<0?0:value>1?1:value;
+ if(!t)droneGain=droneTarget;
+}
 void stop(double seconds){releaseAt=t;fadeTime=seconds>.1?seconds:.1;}
 static float timerGain(void){
  float tail=limit>0?s((limit-t)/90):1;
@@ -286,6 +292,9 @@ void render(int frames){
   float env=s(t/6)*(1-s((t-releaseAt)/fadeTime));
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
+  // Limit a full-scale fader movement to about 40 ms on the sample clock.
+  float delta=droneTarget-droneGain;
+  droneGain+=delta>droneStep?droneStep:delta< -droneStep?-droneStep:delta;
   float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
@@ -295,7 +304,8 @@ void render(int frames){
    // A separate pink band prevents tape hiss from turning into a bright wash.
    static float lows[2],band[2];
    lows[k]+=lo*(breath-lows[k]);band[k]+=mid*(breath-lows[k]-band[k]);
-   output[i*2+k]=master(volume*env*((.19f+.105f*s(t/200))*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h)+sea[k]+.32f*clean[k]));
+   float taped=(.19f+.105f*s(t/200))*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h);
+   output[i*2+k]=master(volume*env*(droneGain*taped+sea[k]+droneGain*(.32f*clean[k])));
   }
   t+=1/sr;
  }

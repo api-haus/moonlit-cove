@@ -35,6 +35,19 @@ with sync_playwright() as pw:
     # Wake the controls after they recede into the underwater view.
     p.mouse.move(22,42)
     click('settings')
+    # Isolate the drone, then check its live mute and restore.
+    drone = p.get_by_role('slider', name='Drone volume')
+    assert drone.input_value() == '100'
+    p.locator('#pool').uncheck()
+    run("id('shore').value=0;id('shore').oninput()")
+    drone.fill('0')
+    assert p.locator('#droneValue').inner_text() == '0%'
+    # The opening surf control eases toward zero independently.
+    p.wait_for_function('peak()<1e-6')
+    drone.fill('100')
+    p.wait_for_function('peak()>.001')
+    p.locator('#pool').check()
+    run("id('shore').value=57;id('shore').oninput()")
     p.select_option('#length','90')
     assert run('seconds()===5400')
     p.select_option('#length','0')
