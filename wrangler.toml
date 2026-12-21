@@ -1,0 +1,8 @@
+name = "moonlit-cove"
+compatibility_date = "2026-12-20"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "moonlit.zori.is", custom_domain = true }]
+
+[assets]
+directory = "./dist"

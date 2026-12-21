@@ -1,0 +1,490 @@
+'use strict';
+// Audio lives on its own render thread. Closing the panel or hiding the canvas
+// neither schedules notes nor advances the sound clock.
+const id=x=>document.getElementById(x);
+const code=id('processor').textContent;
+const bytes=Uint8Array.from(atob(id('instrument').textContent.trim()),v=>v.charCodeAt(0));
+let session=null,mode='idle',hush,hideControls,remember=0,wakeLock=null;
+const action=id('action'),prefs=id('prefs');
+const seconds=()=>+id('length').value*60;
+const gain=()=>Math.pow(+id('level').value/100,1.28);
+const surf=()=>+id('shore').value/100;
+const tint=()=>+id('character').value/100;
+let visualsOn=true,blackTimer,restorePicture=false;
+function picture(on){
+ clearTimeout(blackTimer);
+ if(visualsOn===on)return;
+ visualsOn=on;
+ document.body.classList.toggle('blackout',!on);
+ cancelAnimationFrame(frame);frame=0;view=null;
+ if(!on){
+  freeScreen();releaseLift();releaseHand()
+ }else{
+  if(mode==='live')paintDepth();
+  keep()
+ }
+ session?.node?.port.postMessage(on?{visuals:true,bounds:waterSize()}:{visuals:false});
+ window.dispatchEvent(new Event('cove-picture'))
+}
+function darken(immediate){
+ clearTimeout(hush);clearTimeout(hideControls);
+ document.body.classList.add('dark');
+ if(immediate||calm.matches)picture(false);
+ else blackTimer=setTimeout(()=>picture(false),4100)
+}
+id('sea').addEventListener('transitionend',e=>{
+ if(e.target===id('sea')&&e.propertyName==='opacity'&&document.body.classList.contains('dark'))picture(false)
+});
+
+// Ask WebKit to treat this user-started graph as ongoing media playback.
+// The system may also control the AudioContext directly during interruptions.
+let previousType;
+function playbackSession(active){
+ try{
+  const audio=navigator.audioSession;
+  if(audio&&active){previousType=audio.type;audio.type='playback'}
+  else if(audio&&previousType!==undefined&&audio.type==='playback')audio.type=previousType
+ }catch{}
+ const media=navigator.mediaSession;
+ if(!media)return;
+ try{media.metadata=active?new MediaMetadata({title:'Moonlit Cove'}):null}catch{}
+ const handlers={play:()=>{if(mode==='paused'||mode==='blocked')play()},
+  pause:()=>{if(mode==='live')play()},stop:end};
+ for(const [key,fn] of Object.entries(handlers)){
+  try{media.setActionHandler(key,active?fn:null)}catch{}
+ }
+}
+function state(next){
+ mode=next;
+ if(navigator.mediaSession){
+  try{navigator.mediaSession.playbackState=next==='live'?'playing':next==='paused'?'paused':'none'}catch{}
+ }
+ document.body.classList.toggle('blocked',next==='blocked');
+ if(next==='live')paintDepth();
+ action.setAttribute('aria-label',({idle:'Play Moonlit Cove',blocked:'Tap anywhere to listen',loading:'Opening…',live:'Pause',paused:'Resume',stopping:'Fading…'})[mode]);
+ action.disabled=mode==='loading'||mode==='stopping';
+ document.body.classList.toggle('playing',mode==='live');
+ id('stop').hidden=!['paused','live'].includes(mode);
+ if(mode!=='live')freeScreen();
+ else keep();
+ if(visualsOn)reveal()
+}
+function reveal(){
+ if(document.hidden)return;
+ picture(true);
+ clearTimeout(hush);clearTimeout(hideControls);document.body.classList.remove('dim','dark','quiet');
+ if(mode==='live'&&prefs.hidden){
+  const delay=+id('screen').value;
+  if(delay!==1)hideControls=setTimeout(()=>{
+   document.activeElement?.blur();
+   document.body.classList.add('quiet')
+  },3000);
+  if(delay)hush=setTimeout(()=>{
+   if(mode!=='live'||!prefs.hidden)return;
+   document.activeElement?.blur();
+   if(delay===1)document.body.classList.add('dim');else darken(false)
+  },delay===1?7200:delay*1000)
+ }
+}
+function togglePanel(show){
+ prefs.hidden=!show;
+ action.inert=show;
+ id('settings').setAttribute('aria-expanded',String(show));
+ if(show)id('close').focus();else id('settings').focus({preventScroll:true});
+ reveal()
+}
+function report(msg){id('error').textContent=msg}
+function freeScreen(){const old=wakeLock;wakeLock=null;old?.release().catch(()=>{})}
+async function keep(){
+ if(!navigator.wakeLock||!id('awake').checked||mode!=='live'||!visualsOn||document.hidden||wakeLock)return;
+ try{
+  const w=await navigator.wakeLock.request('screen');
+  if(!visualsOn||document.hidden||mode!=='live'||!id('awake').checked||wakeLock){await w.release();return}
+  wakeLock=w;w.addEventListener('release',()=>{if(wakeLock===w)wakeLock=null})
+ }catch{ id('awake').checked=false; report('The browser declined to keep the display awake. Playback can still continue.') }
+}
+function finish(s,warning=''){
+ if(s!==session)return;
+ playbackSession(false);
+ session=null;s.node?.disconnect();s.ctx.close().catch(()=>{});
+ state('idle');report(warning);remember=0
+}
+// Wheel input can express intent without granting audio activation. Keep
+// one context and retry synchronously on the next trusted release or key.
+function unlock(s){
+ const ctx=s.ctx;
+ const check=()=>{
+  if(session!==s||!s.unlocked)return;
+  if(ctx.state==='running'){
+   const ready=s.unlocked;s.unlocked=null;
+   ctx.removeEventListener('statechange',check);
+   state('loading');ready()
+  }else if(ctx.state==='closed')finish(s,'Playback stopped. Tap to try again.');
+  else state('blocked')
+ };
+ s.retry=()=>{
+  try{ctx.resume().then(check,check)}catch{check()}
+ };
+ return new Promise(resolve=>{
+  s.unlocked=resolve;
+  ctx.addEventListener('statechange',check);
+  s.retry();
+  if(ctx.state!=='running')check()
+ })
+}
+async function begin(){
+ if(mode!=='idle')return;
+ report('');state('loading');
+ let s;
+ try{
+  playbackSession(true);
+  const ctx=new AudioContext({latencyHint:'playback'});
+  s=session={ctx,seed:crypto.getRandomValues(new Uint32Array(1))[0]||37};
+  const resume=unlock(s);
+  const url='data:text/javascript;charset=utf-8,'+encodeURIComponent(code);
+  await Promise.all([resume,ctx.audioWorklet.addModule(url)])
+  if(s!==session)return;
+  s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
+   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),timer:seconds()}});
+  s.output=ctx.createGain();s.output.gain.value=gain();
+  s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
+  s.node.port.onmessage=({data})=>{
+   if(s!==session)return;
+   if(data==='end'){
+    const asleep=mode==='live'&&(document.body.classList.contains('dark')||document.body.classList.contains('dim'));
+    finish(s);
+    if(asleep)darken(true);
+    return
+   }
+   if(data==='ready'){state('live');return}
+   if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
+   if(!visualsOn)return;
+   if(data.poses)paintBowl(data.poses);
+   s.played=data.t;remember=data.wave;window.nightShade=data.shade
+  };
+  s.node.connect(s.output).connect(ctx.destination);
+  ctx.onstatechange=()=>{
+   if(session!==s||action.disabled)return;
+   if(mode==='live'&&['suspended','interrupted'].includes(ctx.state))state('paused');
+   else if(mode==='paused'&&ctx.state==='running')state('live')
+  }
+ }catch{
+  const msg='Open the complete file in a recent Chrome or Safari browser with Web Audio enabled.';
+  if(s)finish(s,msg);else{playbackSession(false);state('idle');report(msg)}
+ }
+}
+async function play(){
+ const s=session;
+ if(mode==='idle'){await begin();return}
+ if(mode==='blocked'){s.retry();return}
+ if(!s||action.disabled)return;
+ if(mode==='live'){
+  action.disabled=true;
+  s.output.gain.setTargetAtTime(0,s.ctx.currentTime,.043);
+  if(!document.hidden)await new Promise(resolve=>setTimeout(resolve,245));
+  if(s!==session||mode!=='live')return;
+  try{await s.ctx.suspend();if(s===session)state('paused')}catch{finish(s)}
+ }else if(mode==='paused'){
+  action.disabled=true;
+  try{await unlock(s);if(s!==session)return;
+   s.output.gain.setTargetAtTime(gain(),s.ctx.currentTime,.32);state('live')
+  }catch{finish(s,'This browser stopped the audio. Begin again when ready.')}
+ }
+}
+function end(){
+ if(!session)return;
+ if(mode==='paused'||mode==='loading'||mode==='blocked'){finish(session);return}
+ if(mode==='live'){state('stopping');session.node.port.postMessage({stop:3})}
+}
+let gesture=null,consumed=false;
+const canStart=()=>prefs.hidden&&['idle','paused','blocked'].includes(mode);
+function releaseLift(){
+ gesture=null;document.body.classList.remove('dragging');action.style.removeProperty('--pull')
+}
+document.addEventListener('wheel',e=>{
+ if(e.ctrlKey||!e.deltaY||!prefs.hidden||!['idle','paused'].includes(mode))return;
+ e.preventDefault();play()
+},{passive:false});
+document.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary){releaseLift();return}
+ consumed=false;
+ if(!canStart()||e.button||e.target.closest('#settings,#prefs'))return;
+ gesture={id:e.pointerId,y:e.clientY};
+ document.body.classList.add('dragging')
+});
+document.addEventListener('pointermove',e=>{
+ if(gesture?.id===e.pointerId)action.style.setProperty('--pull',Math.min(52,Math.max(0,gesture.y-e.clientY)*.5)+'px')
+});
+document.addEventListener('pointercancel',releaseLift);
+window.addEventListener('blur',releaseLift);
+document.addEventListener('pointerup',e=>{
+ if(gesture?.id!==e.pointerId)return;
+ releaseLift();
+ if(!canStart())return;
+ consumed=true;
+ play()
+});
+// A subsequent physical press clears consumed. Keyboard and assistive clicks
+// have detail zero and do not require a preceding pointer event.
+action.onclick=e=>{if(!e.detail||!consumed)play()};
+id('stop').onclick=()=>{togglePanel(false);end()};
+id('settings').onclick=()=>togglePanel(prefs.hidden);
+id('close').onclick=()=>togglePanel(false);
+id('screen').onchange=reveal;
+id('awakeRow').hidden=!navigator.wakeLock;
+id('awake').onchange=()=>id('awake').checked?keep():freeScreen();
+id('length').onchange=()=>{
+ session?.node?.port.postMessage({timer:seconds()})
+};
+for(const field of ['level','character','shore']){
+ const el=id(field);
+ el.oninput=()=>{
+  el.style.setProperty('--fill',el.value+'%');
+  id(field+'Value').textContent=el.value+'%';
+  if(field==='level'&&mode==='live'&&session?.output)session.output.gain.setTargetAtTime(gain(),session.ctx.currentTime,.09);
+  if(field==='shore')session?.node?.port.postMessage({shore:surf()});
+  if(field==='character')session?.node?.port.postMessage({color:tint()})
+ };
+ el.oninput()
+}
+document.addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ if(['ArrowUp','ArrowDown'].includes(e.code)&&canStart()){e.preventDefault();play();return}
+ if(e.key==='Escape'){if(!prefs.hidden)togglePanel(false);else end()}
+ if(e.code==='Space'&&e.target===document.body){e.preventDefault();play()}
+});
+for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,reveal,{passive:true});
+document.addEventListener('click',e=>{if(!prefs.hidden&&!e.target.closest('#prefs,#settings'))togglePanel(false)});
+function visibility(){
+ if(document.hidden){
+  restorePicture=visualsOn;
+  darken(true)
+ }else if(restorePicture){
+  restorePicture=false;
+  reveal()
+ }
+}
+document.addEventListener('visibilitychange',visibility);
+window.addEventListener('pagehide',()=>{if(session)finish(session)});
+
+// A top-down view of the same floating bodies that excite the resonators.
+const basin=id('basin'),pool=id('pool');
+let stirring=null;
+pool.onchange=()=>{
+ document.body.classList.toggle('pool',pool.checked);
+ session?.node?.port.postMessage({pool:pool.checked})
+};
+pool.onchange();
+function waterSize(){
+ const r=Math.max(1,Math.min(innerWidth,innerHeight));
+ return [innerWidth/r,innerHeight/r]
+}
+window.addEventListener('resize',()=>{
+ if(!visualsOn)return;
+ stirring=null;view=null;
+ session?.node?.port.postMessage({bounds:waterSize()})
+});
+function paddle(e){
+ const [w,h]=waterSize();
+ const x=w*Math.max(-1,Math.min(1,2*e.clientX/innerWidth-1));
+ const y=h*Math.max(-1,Math.min(1,2*e.clientY/innerHeight-1));
+ if(e.type==='pointerdown'){
+  if(!pool.checked||mode!=='live'||!prefs.hidden||e.button||!e.isPrimary||e.target.closest('button,#prefs'))return;
+  stirring=e.pointerId
+ }
+ if(e.pointerId!==stirring)return;
+ if(e.type==='pointerup'||e.type==='pointercancel')stirring=null;
+ session?.node?.port.postMessage({stir:[x,y,+(stirring!==null)]})
+}
+for(const event of ['pointerdown','pointermove','pointerup','pointercancel'])document.addEventListener(event,paddle);
+function releaseHand(){
+ stirring=null;session?.node?.port.postMessage({stir:[0,0,0]})
+}
+window.addEventListener('blur',releaseHand);
+
+function arc(c,x,y,r,color,line=0,a=0,b=2*Math.PI){
+ c.beginPath();c.arc(x,y,r,a,b);
+ if(line){c.strokeStyle=color;c.lineWidth=line;c.stroke()}
+ else{c.fillStyle=color;c.fill()}
+}
+function glaze(c,x,y,r,...colors){
+ const g=c.createRadialGradient(x,y,0,x,y,r);
+ colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+ return g
+}
+function tile(n,draw){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+ const c=canvas.getContext('2d');c.translate(n/2,n/2);draw(c);return canvas
+}
+function timber(i,radius){
+ return tile(256,c=>{
+  const deep=radius>.16;
+  const deepWood=radius>.29?'#62402d':radius>.25?'#874c35':radius>.21?'#583530':radius>.19?'#76402b':'#945c31';
+  const base=deep?deepWood:['#ae6541','#c38850','#8b4c34','#d89e5b','#945a3b'][i%5];
+  arc(c,0,0,122,base);c.clip();
+  // Bent growth lines and pores, painted once in local coordinates.
+  if(deep){
+   // Off-centre growth rings, with a little variation along each curve.
+   c.save();
+   if(radius>.25){c.translate(54,-32);c.scale(.94,1.24)}
+   else{c.translate(-35,23);c.scale(1.22,.87)}
+   for(let j=1;j<70;j++){
+    c.beginPath();
+    for(let k=0;k<=128;k++){
+     const a=k*Math.PI/64;
+     const r=(3*j+Math.sin(j*1.3))*(1+.045*Math.sin(a*3+i)+.02*Math.sin(a*7+j*.09));
+     c.lineTo(r*Math.cos(a),r*Math.sin(a))
+    }
+    c.strokeStyle=j%3?'#28111156':'#ffc07855';c.lineWidth=1+.6*Math.sin(j*1.8);c.stroke()
+   }
+   c.restore()
+  }else for(let j=0;j<148;j++){
+   const y=j*1.85-135,h=24*Math.sin(j*.071+i);
+   c.beginPath();c.moveTo(-130,y);
+   c.bezierCurveTo(-20,y+h,30,y-h*.6,130,y+14);
+   c.strokeStyle=j%3?'#48201442':'#ffdb9c52';c.lineWidth=1+Math.sin(j*3.4);c.stroke()
+  }
+  for(let j=0;j<1300;j++){
+   c.fillStyle=j%2?'#28110a2d':'#fff2bc29';
+   c.fillRect(118*Math.sin(j*312),120*Math.sin(j*43.17),3,1)
+  }
+  if(i%3===0){
+   arc(c,0,0,32,'#ffde9670',4);
+   arc(c,0,0,31,glaze(c,4,8,32,'#265568','#081426','#3f2419'))
+  }
+ })
+}
+// Project light through a field of overlapping waves once. A folded
+// projection concentrates many samples in the same bright, curved line.
+function caustics(n,offset){
+ const field=new Float32Array(n*n),wave=new Float32Array(1024);
+ for(let i=0;i<1024;i++)wave[i]=Math.sin(i*Math.PI/512);
+ const put=(i,w)=>{field[i]+=w};
+ for(let j=0;j<2*n;j++)for(let i=0;i<2*n;i++){
+  const a=wave[(i*11+j*5+offset)&1023],b=wave[(i*3-j*15-offset)&1023];
+  const d=wave[(i*19-j*11+322+offset*2)&1023],e=wave[(i*7+j*24+56-offset)&1023];
+  const x=i*.5+7*a+1.45*b+3.8*d+e,y=j*.5+3*a-7*b-2*d+3.6*e;
+  if(x<0||y<0||x>=n-1||y>=n-1)continue;
+  const k=(y|0)*n+(x|0),u=x%1,v=y%1;
+  put(k,(1-u)*(1-v));put(k+1,u*(1-v));put(k+n,(1-u)*v);put(k+n+1,u*v)
+ }
+ return field
+}
+function lamp(field,n,x,y,r,rgb,phase){
+ const [red,green,blue]=rgb,ink='rgb('+rgb.join(',')+')';
+ const pool=tile(n,c=>{
+  const image=c.createImageData(n,n),p=image.data;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const k=j*n+i,u=i*2/n-1,v=j*2/n-1,q=u*u+v*v;
+   if(q>=1)continue;
+   const focus=Math.min(2.6,.042*field[k]+.01*((field[k-1]||0)+(field[k+1]||0)+(field[k-n]||0)+(field[k+n]||0)));
+   const scatter=(1-q)**3/(1+6*q);
+   const strength=scatter*(.98+focus*.48);
+   p[4*k]=red+55*strength*strength;
+   p[4*k+1]=green+68*strength*strength;
+   p[4*k+2]=blue;
+   p[4*k+3]=Math.min(255,240*strength)
+  }
+  c.putImageData(image,0,0)
+ });
+ // A broad bounce on the wet wood, a narrower refracted edge and a
+ // broken meniscus just outside the silhouette. +x faces the lamp.
+ const rim=tile(256,c=>{
+  c.save();arc(c,0,0,122,'transparent');c.clip();
+  arc(c,0,0,123,glaze(c,133,0,147,ink,'rgba('+rgb.join(',')+',.33)','transparent'));
+  c.restore();
+  c.lineCap='round';
+  const edge=c.createLinearGradient(58,0,121,0);
+  edge.addColorStop(0,'transparent');edge.addColorStop(1,ink);
+  arc(c,0,0,120,edge,5,-1.1,1.1);
+  arc(c,0,0,121,'#d9faff9e',1.8,-.36,.19);
+  arc(c,0,0,127,edge,1,-.6,.72);
+  c.translate(99,-17);c.scale(.68,1.42);
+  arc(c,0,0,18,glaze(c,0,0,18,'#e6fbffa8',ink,'transparent'))
+ });
+ return {pool,rim,x,y,r,phase}
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+function lights(){
+ const n=256;
+ return [lamp(caustics(n,8),n,-.19,.05,620,[4,112,255],0),
+         lamp(caustics(n,197),n,.24,-.22,495,[91,24,255],2.3),
+         lamp(caustics(n,441),n,.32,.28,402,[0,159,226],4)]
+}
+function illuminate(c,t,w,h){
+ c.globalCompositeOperation='lighter';
+ for(const l of cache.lamps){
+  const a=t*.076+l.phase;
+  l.cx=l.x*w+47*Math.cos(a);l.cy=l.y*h+41*Math.sin(a*1.39);
+  c.save();c.translate(l.cx,l.cy);c.rotate(l.phase+.16*Math.sin(a));
+  c.scale(1.18,.85);c.globalAlpha=.87+.09*Math.sin(a*1.31);
+  c.drawImage(l.pool,-l.r,-l.r,2*l.r,2*l.r);c.restore()
+ }
+ c.globalCompositeOperation='source-over'
+}
+let view,goal,frame,cache;
+function paintBowl(data){
+ goal=data;
+ if(!cache){
+  cache=Array.from({length:data.length/5},(_,i)=>timber(i,data[5*i+2]));
+  cache.lamps=lights();
+  cache.shadow=tile(128,c=>arc(c,0,0,64,glaze(c,0,0,64,'#00021af0','#00021abc','#00021a00')));
+  cache.light=tile(256,c=>{
+   arc(c,0,0,123,glaze(c,-28,-41,170,'#49325660','#120c347b','#0b072a9a','#05041bea','#040719'));
+   arc(c,0,0,118,'#ffc78455',3,3.5,5.3);
+
+   arc(c,-45,-80,28,glaze(c,-45,-80,28,'#fff2d88c','#fff2d800'));
+   arc(c,-56,-82,6,'#ffdcb994')
+  })
+ }
+ if(!frame)frame=requestAnimationFrame(drawBowl)
+}
+function drawBowl(now){
+ frame=0;
+ if(mode!=='live'||!pool.checked||document.hidden||document.body.classList.contains('dark')){view=null;return}
+ const c=basin.getContext('2d');
+ if(!view)view=goal.slice();
+ const ratio=Math.min(devicePixelRatio,2,1680/Math.max(innerWidth,innerHeight));
+ const width=Math.round(innerWidth*ratio),height=Math.round(innerHeight*ratio);
+ if(basin.width!==width||basin.height!==height){basin.width=width;basin.height=height}
+ const scale=Math.min(width,height)/900;
+ c.resetTransform();c.clearRect(0,0,width,height);
+ c.setTransform(scale,0,0,scale,width/2,height/2);
+ illuminate(c,calm.matches?0:now*.001,width/scale,height/scale);
+ let moving=false;
+ for(let j=0;j<view.length;j+=5){
+  const speed=Math.abs(goal[j]-view[j])+Math.abs(goal[j+1]-view[j+1]);
+  if(speed>.012)moving=true;
+  for(let k=j;k<j+5;k++)view[k]+=.58*(goal[k]-view[k]);
+  const x=view[j]*450,y=view[j+1]*450,r=view[j+2]*450,w=view[j+4];
+  c.drawImage(cache.shadow,x-1.47*r,y-1.36*r,3*r,3*r);
+  if(w>.015&&!calm.matches){
+   const wave=r+18-45*Math.log(w);
+   c.globalAlpha=w*.56;
+   arc(c,x,y,wave,'#a8dcff',1.6);
+   c.globalAlpha=1
+  }
+ }
+ for(let j=0;j<view.length;j+=5){
+  const r=view[j+2]*450;
+  c.save();c.translate(view[j]*450,view[j+1]*450);
+  c.save();c.rotate(view[j+3]);c.drawImage(cache[j/5],-r,-r,2*r,2*r);c.restore();
+  c.drawImage(cache.light,-r,-r,2*r,2*r);
+  c.globalCompositeOperation='lighter';
+  for(const l of cache.lamps){
+   const dx=l.cx-view[j]*450,dy=l.cy-view[j+1]*450;
+   const distance=Math.hypot(dx,dy);
+   const fade=Math.max(0,1-distance/(l.r*1.52));
+   if(fade<.06)continue;
+   c.save();c.globalAlpha=Math.min(1,fade*fade*1.65+view[j+4]*fade*.32);
+   c.rotate(Math.atan2(dy,dx));c.drawImage(l.rim,-r,-r,2*r,2*r);c.restore()
+  }
+  c.restore()
+ }
+ // Poses arrive at 30 Hz. Only interpolate at display rate while stirring
+ // or while the current is still carrying the pieces quickly.
+ if(!calm.matches && (stirring!==null||moving))frame=requestAnimationFrame(drawBowl)
+}
+
+state('idle');
+if(document.hidden)visibility();

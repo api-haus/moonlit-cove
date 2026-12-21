@@ -1,0 +1,20 @@
+{
+  "name": "moonlit-cove",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "npm run build:release",
+    "build:standalone": "bash build.sh",
+    "build:release": "npm run build:standalone && node release.mjs",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "simulate": "bash simulations/run.sh"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "html-minifier-terser": "7.2.0",
+    "wrangler": "4.176.2"
+  }
+}

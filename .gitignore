@@ -1,0 +1,24 @@
+# Compiled page and local experiments
+/dist/
+/Moonlit Cove.html
+/.scratch/
+/simulations/out/
+*.wasm
+*.o
+*.wav
+
+# Dependencies and browser tooling
+/node_modules/
+/.venv/
+__pycache__/
+.pytest_cache/
+
+# Local Cloudflare state and credentials
+/.wrangler/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Workstation metadata
+.DS_Store

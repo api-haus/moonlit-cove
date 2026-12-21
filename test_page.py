@@ -1,0 +1,87 @@
+"""Open the actual local HTML. Check real-time sound, pause, dark mode and stop."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import sys
+with sync_playwright() as pw:
+    exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'),None)
+    b=pw.chromium.launch(executable_path=str(exe) if exe else None,headless=True,args=['--mute-audio'])
+    p=b.new_page(viewport=dict(width=1280,height=790))
+    p.set_default_timeout(12000)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('console',lambda m:print(m.text[:180]) if m.type=='error' else None)
+    p.on('request',lambda r:errors.append(r.url[:55]) if r.url.startswith(('http:','https:')) else None)
+    p.goto((Path(__file__).parent/'Night Water.html').resolve().as_uri())
+    p.wait_for_url("**/Moonlit%20Cove.html")
+    assert p.title()=="Moonlit Cove"
+    assert p.locator("body").inner_text().strip()==""
+    assert p.get_by_role("button",name="Play Moonlit Cove").count()==1
+    click=lambda k:p.locator('#'+k).click()
+    run=p.evaluate
+    # Tap away from the glyph on the far side of the water.
+    p.mouse.click(120,round(790*.70))
+    p.wait_for_function("mode==='live'||id('error').textContent")
+    assert run("mode==='live'"),p.inner_text('#error')
+    assert run("id('level').value==='21' && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
+    assert run("seconds()===0 && surf()===.57 && session.node.channelCount===2")
+    first=run("session.seed")
+    run("""()=>{
+     const tap=window.tap=session.ctx.createAnalyser();tap.fftSize=4096;
+     session.output.connect(tap);
+     window.peak=()=>{let a=new Float32Array(tap.fftSize);tap.getFloatTimeDomainData(a);return Math.max(...a.map(Math.abs))}
+    }""")
+    p.wait_for_function('session.played>3&&peak()>.002')
+    print('live signal',run('[session.played,peak(),session.ctx.sampleRate]'),flush=True)
+    # Wake the controls after they recede into the underwater view.
+    p.mouse.move(22,42)
+    click('settings')
+    p.select_option('#length','90')
+    assert run('seconds()===5400')
+    p.select_option('#length','0')
+    for field,value in [('level',32),('character',83),('shore',0),('shore',61)]:
+        run("id('%s').value=%d;id('%s').oninput()"%(field,value,field))
+    assert run("surf()===.61 && id('shoreValue').textContent==='61%'")
+    p.select_option('#screen','1')
+    click('close')
+    p.wait_for_function("document.body.classList.contains('dim')")
+    assert run("getComputedStyle(id('sea')).opacity==='1' && peak()>.001")
+    p.mouse.move(12,12)
+    click('settings')
+    p.select_option('#screen','20')
+    click('close');click('action')
+    p.wait_for_function("mode==='paused'")
+    at=run("session.ctx.currentTime")
+    p.wait_for_timeout(350)
+    assert run("session.ctx.currentTime")==at
+    click('action')
+    p.wait_for_function("mode==='live'")
+    assert run('session.seed')==first
+    p.wait_for_function("document.body.classList.contains('dark')",timeout=26000)
+    p.wait_for_timeout(4200)
+    assert run("getComputedStyle(id('sea')).opacity==='0' && !visualsOn && session.ctx.currentTime>25 && peak()>.001")
+    p.mouse.move(25,27)
+    assert run("!document.body.classList.contains('dark')")
+    p.keyboard.press('Escape')
+    p.wait_for_function("mode==='idle'")
+    p.set_viewport_size(dict(width=390,height=844))
+    p.emulate_media(reduced_motion='reduce')
+    assert run('document.body.scrollWidth<=innerWidth')
+    click('action');p.wait_for_function("mode==='live'")
+    assert run("session.seed")!=first
+    # Shorten the deadline only for end-of-playback coverage in this test.
+    run("document.body.classList.add('dark'); session.node.port.postMessage({timer:1.2})")
+    p.wait_for_function("mode==='idle'")
+    assert run("document.body.classList.contains('dark')")
+    assert not errors,errors
+    print('Local audio, gain, timers, pause, darkness, restart and fade passed.')
+    p.goto((Path(__file__).parent/'Moonlit Cove.html').resolve().as_uri())
+    assert p.title()=="Moonlit Cove"
+    assert not errors,errors
+    p.focus('#action')
+    p.keyboard.press('Enter')
+    p.wait_for_function("mode==='live'")
+    click('settings')
+    click('stop')
+    p.wait_for_function("mode==='idle' && prefs.hidden")
+    assert not errors,errors
+    b.close()

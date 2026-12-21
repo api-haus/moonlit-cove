@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060d1e">
+<title>Moonlit Cove</title>
+<style>
+:root{color-scheme:dark;--gold:#ffdbac;--fog:#d4e0ea;--rule:#c6dbe22b;--paper:#fff5e3}
+*{box-sizing:border-box}body{margin:0;background:black;color:var(--paper);font:16px/1.55 -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif}
+button,select,input{color:inherit;font:inherit;cursor:pointer}button{border:0;padding:10px 0;background:none;transition:color .3s}button:hover,button:focus-visible{color:var(--gold)}
+button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--gold);outline-offset:6px}[hidden]{display:none!important}
+html,body{overscroll-behavior:none}
+main{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none}
+body:not(.playing) main{cursor:pointer}#prefs{cursor:auto}
+#prefs{touch-action:pan-y pinch-zoom}
+#sea{overflow:hidden;position:fixed;width:100%;height:100%;inset:0;pointer-events:none;transition:opacity 4s;background:#060d1e}
+#sea canvas{position:absolute;inset:0;width:100%;height:100%}
+#depth{position:absolute;inset:-14% 0 0;opacity:0;transform:translateY(11%);transition:opacity 1.5s,transform 1.5s;background:radial-gradient(ellipse at 64% 32%,#01365975,transparent 49%),linear-gradient(#000412d9,#020421db 45%,#000915e8 85%,#00030b)}
+.playing #depth{opacity:1;transform:none;transition:opacity 5s ease,transform 4.5s cubic-bezier(.18,.7,.18,1)}
+#depth .veil{width:130%;height:128%;inset:-14% -15%}
+#depth .dust{width:110%;height:120%;inset:-10% -5%}
+.playing .veil{animation:drift 17s ease-in-out infinite alternate}
+.playing .dust{animation:rise 26s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(-7%,6%) rotate(-3deg);opacity:.74}to{transform:translate(7%,-7%) rotate(4deg);opacity:.94}}
+@keyframes rise{from{transform:translate(-2%,7%)}to{transform:translate(2%,-7%)}}
+.dark #depth canvas{animation-play-state:paused}
+.playing main{transition:opacity 2.6s}
+.playing.quiet main{opacity:0;pointer-events:none}
+.playing #settings,.playing #action{opacity:.4;transition:opacity 1.8s}
+.playing #settings:is(:hover,:focus-visible),.playing #action:focus-visible{opacity:1}
+main{position:fixed;inset:0;transition:opacity 2.6s;--edge:clamp(12px,3vw,42px)}
+.dark #sea,.dark main,.dim main{opacity:0}.dark,.dim,.dim button,.dark button{cursor:none}.dim main,.dark main{pointer-events:none}
+body:not(.dark,.dim,.quiet) main,body:not(.dark) #sea{transition:opacity .55s}
+svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
+#settings,#close,#action{display:grid;place-items:center;padding:0;width:44px;height:44px}
+#settings{position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:max(var(--edge),env(safe-area-inset-top));color:#fff5e3cc;filter:drop-shadow(0 1px 3px #05101c)}
+#settings:hover,#settings:focus-visible{color:var(--gold)}
+/* The whole water band is tappable. Its small reflection moves at display rate. */
+#action{position:absolute;left:0;top:70%;transform:translateY(calc(-50% - var(--pull,0px)));width:100%;height:clamp(104px,28%,380px);touch-action:pinch-zoom;-webkit-tap-highlight-color:transparent;--mark:clamp(100px,16vmin,152px)}
+@media (orientation:portrait){#action{top:56%;height:32%}}
+#action svg{position:absolute;inset:0;margin:auto;width:var(--mark);height:var(--mark);overflow:visible;pointer-events:none;transition:transform .6s cubic-bezier(.2,.75,.25,1),opacity .4s}
+#action .ink{fill:url(#wash);stroke:none;opacity:.88;filter:drop-shadow(0 2px 4px #092547ab)}
+#action .ripples{color:#ffe9bf;stroke-width:1;opacity:.76;transition-duration:.9s,.35s}
+#action .glow{inset:-100%;background:radial-gradient(closest-side,#05173277,transparent);width:calc(2 * var(--mark));height:calc(1.45 * var(--mark))}
+#action:focus-visible{outline:none}
+#action:focus-visible .ink{outline:2px solid var(--gold);outline-offset:2px;border-radius:50%}
+#action:is(:hover,:focus-visible) .ripples{transform:scale(1.16,1.22);opacity:1}
+#action:is(:hover,:focus-visible) .ink{transform:translateY(-3px) scale(1.05);opacity:1}
+#action:enabled:active .ink{transform:scale(.91);transition-duration:.1s}
+#action:enabled:active .ripples{transform:scale(.9);transition-duration:.12s}
+#action:disabled .ink{opacity:.3}
+.playing #up,body:not(.playing) #bars,.blocked #up,body:not(.blocked) #tap{display:none}
+#tap{position:absolute;top:65%;font-size:14px;color:#ffefcede;text-shadow:0 1px 6px #00132a;animation:invite .6s .18s both}
+@keyframes invite{from{opacity:0;translate:0 3px}to{opacity:1;translate:0 0}}
+#up{fill:none;stroke:#ffedc9;stroke-width:2.1}
+#action .ink{animation:beckon 4.8s ease-in-out infinite}
+@keyframes beckon{0%,100%{translate:0 1px}50%{translate:0 -7px}}
+.playing #action .ink,.blocked #action .ink{animation:none}
+.playing #action .ripples{display:none}
+#action{transition:transform .5s ease-out}
+.dragging #action{transition:none}
+.playing #action:not(:hover,:focus-visible) .ink{opacity:.58}
+.playing #action:not(:hover,:focus-visible) .ripples{opacity:.36}
+.rangeHead{display:flex;align-items:center;justify-content:space-between}
+.small{font-size:17px}
+#stop{width:100%;border-top:1px solid var(--rule);margin-top:14px;padding-bottom:0;color:var(--gold)}
+aside{position:absolute;z-index:4;top:max(var(--edge),env(safe-area-inset-top));right:max(var(--edge),env(safe-area-inset-right));width:min(360px,92vw);padding:21px 25px 25px;background:#081527f9;box-shadow:0 18px 85px #000a;border:1px solid var(--rule);border-radius:22px;max-height:calc(100dvh - max(var(--edge),env(safe-area-inset-top)) - max(var(--edge),env(safe-area-inset-bottom)));overflow:auto}
+aside label,aside select{font-size:15px}aside p{margin:6px 0 12px;color:var(--fog);font-size:13px}
+aside .rangeHead{margin:15px 0 8px}aside .rangeHead:first-child{margin:0 0 15px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+#close{padding:6px}output{font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;appearance:none;height:3px;margin:10px 0 14px;background:linear-gradient(90deg,var(--gold) var(--fill),#41535d var(--fill));accent-color:var(--gold)}
+input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--gold);border-radius:50%}
+select{background:#18262f;border:1px solid var(--rule);border-radius:12px;padding:7px 10px;color:#dee6df}input{accent-color:var(--gold)}
+#awakeRow{display:flex;gap:6px;margin-top:19px;font-size:14px}#error{color:var(--gold);font-size:14px;max-width:380px}#error:empty{display:none}
+#error{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);padding:12px;background:#081527ed;border-radius:12px;width:min(360px,90vw)}
+@media (prefers-contrast:more){#action .ink,#action:is(:hover,:focus-visible) .ink,.playing #action:not(:hover,:focus-visible) .ink{opacity:1;fill:#fff}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#sea #basin{background:#000119ab;opacity:0;transition:opacity 1.7s}
+.playing.pool #sea #basin{opacity:1}
+.playing.pool #action{top:92%;height:clamp(44px,11%,100px);width:72px;left:calc(50% - 36px);--mark:clamp(64px,10vmin,96px)}
+.playing.pool main{touch-action:none}
+#poolRow{display:flex;align-items:center;gap:7px;margin:14px 0;cursor:pointer}
+#poolRow small{color:var(--fog);margin-left:auto}
+.blackout *{transition:none!important;animation:none!important}
+.blackout #sea,.blackout main{visibility:hidden}
+</style>
+<body>
+<div id="sea" aria-hidden="true"><canvas id="shore-mesh"></canvas><canvas id="shore-art"></canvas>
+<div id="depth"><canvas class="veil"></canvas><canvas class="dust"></canvas></div><canvas id="basin"></canvas></div>
+<main>
+<button id="action" aria-label="Play Moonlit Cove">
+<svg aria-hidden="true" class="glow" viewBox="0 0 100 100"></svg>
+<svg aria-hidden="true" class="ripples" viewBox="0 0 100 100">
+ <path d="M26 63C4 64 2 69 20 71M28 72Q44 74 59 73M66 73C93 71 100 65 74 63"/>
+ <path opacity=".7" stroke-width=".65" d="M11 61C-21 65 -16 75 17 77M24 78Q43 81 62 79M76 78C119 73 119 64 94 62"/>
+ <path opacity=".55" stroke-width=".65" stroke-dasharray="8 3 2 4 14 2" d="M-16 65C-34 75 3 83 40 84M55 84Q113 82 121 70"/>
+ <path stroke-width="1.4" d="M39 77L52 77M48 81L58 81M45 85L49 85M52 89L54 89"/>
+</svg>
+<svg aria-hidden="true" class="ink" viewBox="0 0 100 100">
+ <defs><linearGradient id="wash" x2=".28" y2="1"><stop stop-color="#fff6d9"/><stop offset=".68" stop-color="#f8d8a5"/><stop offset="1" stop-color="#efbc83"/></linearGradient></defs>
+ <g id="up">
+  <path d="M36 48Q43 43 50 35Q56 42 64 48"/>
+  <path opacity=".55" d="M41 56L50 48L59 56"/>
+ </g>
+ <g id="bars">
+  <path d="M37 34Q40 32 45 34L44 64L43 67L36 66L37 50ZM55 34L62 33L63 45L62 66Q60 67 55 66L56 52Z"/>
+  <path fill="none" stroke="#ffe6bc" stroke-width=".95" d="M34 62L35 39M65 37L64 57"/>
+ </g>
+</svg>
+<span id="tap" role="status">Tap anywhere to listen</span>
+</button>
+<button id="settings" aria-label="Settings" aria-controls="prefs" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+<aside id="prefs" hidden aria-label="Playback settings">
+<div class="rangeHead"><span class="small">Listening</span><button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="rangeHead"><label for="level">Volume</label><output id="levelValue"></output></div>
+<input type="range" id="level" min="0" max="100" value="21">
+<div class="rangeHead"><label for="character">Grain &amp; flutter</label><output id="characterValue"></output></div>
+<input type="range" id="character" min="0" max="100" value="64">
+<div class="rangeHead"><label for="shore">Opening surf</label><output id="shoreValue"></output></div>
+<input type="range" id="shore" min="0" max="100" value="57">
+
+<div class="rangeHead"><label for="length">Play for</label><select id="length"><option value="0">Endless</option><option value="45">45 min</option><option value="90">90 min</option><option value="180">3 hours</option><option value="480">8 hours</option></select></div>
+
+<div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
+<label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag to stir</small></label>
+<label id="awakeRow"><input type="checkbox" id="awake">Keep the display awake</label>
+<button id="stop" hidden>End playback</button>
+</aside>
+<p id="error" role="alert"></p>
+</main>
+<script id="instrument" type="application/octet-stream">%%KERNEL%%</script>
+<script type="text/plain" id="processor">
+class NightWater extends AudioWorkletProcessor{
+ constructor({processorOptions:p}){
+  super();
+  try{
+   const e=this.dsp=new WebAssembly.Instance(new WebAssembly.Module(p.bytes)).exports;
+   e.init(sampleRate,p.seed,p.color,p.timer);
+   e.shore(p.shore);
+   e.bounds(...p.bounds);
+   e.bowl(this.pool=p.pool);
+   this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
+   this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
+   this.visuals=p.visuals;this.until=0;
+   this.port.onmessage=({data:m})=>{
+    if('visuals' in m){this.visuals=m.visuals;this.until=0}
+    if('pool' in m){e.bowl(this.pool=m.pool);this.until=0}
+    if(m.bounds)e.bounds(...m.bounds);
+    if(m.stir)e.stir(...m.stir);
+    if('stop' in m)e.stop(m.stop);
+    if('timer' in m)e.timer(m.timer);
+    if('shore' in m)e.shore(m.shore);
+    if('color' in m)e.tint(m.color)
+   };
+   this.port.postMessage('ready')
+  }catch(err){this.port.postMessage({error:String(err)});this.dsp=null}
+ }
+ process(inputs,outputs){
+  const e=this.dsp;if(!e)return false;
+  const [a,b]=outputs[0],n=a.length;
+  for(let pos=0;pos<n;pos+=2048){
+   const len=Math.min(2048,n-pos);
+   e.render(len);
+   for(let i=0;i<len;i++){a[i+pos]=this.out[2*i];b[i+pos]=this.out[2*i+1]}
+  }
+  if(this.visuals&&(this.until-=n)<=0){
+   this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
+  }
+  if(e.finished()){this.port.postMessage('end');return false}
+  return true
+ }
+}
+registerProcessor('night-water',NightWater)
+</script>
+<script>%%PLAYER%%</script>
+<script>%%SURFACE%%</script>
+</body></html>

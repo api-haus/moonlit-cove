@@ -1,0 +1,357 @@
+// Surface coordinates in bowl radii. Fixed 120 Hz horizontal disc dynamics.
+// Vertical buoyancy is assumed at equilibrium. The finger entrains the water.
+enum { PIECES=16 };
+typedef struct {
+ float x,y,r,angle,wake;
+} FloatPose;
+typedef struct {
+ float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
+ float slip,filmLoss,edgeGain,hardness;
+ int release;
+ Mode body,edge,grain;
+} Timber;
+static FloatPose poses[PIECES];
+static Timber wood[PIECES];
+static Mode glass[2],wash[2];
+static U poolSeed;
+static double poolTick;
+static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
+static int held;
+static float halfX=1,halfY=1;
+// Preserve relative position on rotation without imparting velocity.
+void bounds(float x,float y){
+ for(int i=0;i<PIECES;i++){
+  FloatPose *p=poses+i;
+  p->x*=(x-p->r)/(halfX-p->r);
+  p->y*=(y-p->r)/(halfY-p->r);
+ }
+ halfX=x;halfY=y;held=0;dragX=dragY=0;
+}
+// A stroke entrains air. Small pockets detach in groups as the film
+// breaks. Schedule them on the sample clock, between the physics ticks.
+enum { POCKETS=40 };
+typedef struct {
+ float phase,step,sweep,level,decay,attack,pan,shape,rough,rise;
+ float tone,jet,decayJet;
+ Mode spray;
+ U seed;
+ int wait;
+} Pocket;
+static Pocket bubbles[POCKETS];
+static U waterSeed;
+static float carried,draining,trail,activity,surface,pressure;
+static float currentX,currentY,foamPan,waterPan;
+static float wake[PIECES],shear[PIECES];
+static Mode eddy[2];
+#ifdef CHECK
+static int emitted;
+int pocketsEmitted(void){return emitted;}
+#endif
+static float waterRand(void){return rand1(&waterSeed);}
+// Local surface motion. A patch retains the energy of a closing gap,
+// the width of the submerged wood and the film drawn up by rotation.
+// The final patch follows the hand. Units are relative except for seconds,
+// the effective air radius (mm) and resonance frequency (Hz).
+typedef struct {
+ float heave,velocity,compression,film,remaining,pan;
+} Patch;
+static Patch patches[PIECES+1];
+
+static void detach(float pan,float radius,float power,float rough,float flight){
+ Pocket *p=bubbles;
+ for(int i=1;i<POCKETS;i++)if(bubbles[i].level+bubbles[i].jet<p->level+p->jet)p=bubbles+i;
+ if(p->level>.00002f||p->jet>.00002f)return;
+ // Minnaert scale at atmospheric pressure in water. Faster shear
+ // fragments the film. Smaller pockets ring higher and die sooner.
+ float hz=3260/radius;
+ p->phase=0;p->step=hz/sr;
+ // The fraction of the jet that traps a coherent pocket changes with
+ // shear. More broken sheets excite a wider, shorter resonance and a
+ // longer noisy tail. Each jet has its own excitation and filter state.
+ float mist=curve(rough*(1.5f+4*waterRand())+.65f/radius);
+ p->tone=1-.87f*mist;
+ p->decay=(76+hz*(.028f+.092f*mist)+205*rough*rough)/sr;
+ p->spray.a=p->spray.b=0;
+ tune(&p->spray,hz*(.68f+.66f*waterRand()),hz*(.24f+.78f*mist));
+ p->decayJet=(60+184*rough+65/radius)/sr;
+ p->jet=mist;
+ p->sweep=(.003f+.042f*rough)*p->tone*p->decay;
+ p->attack=1;p->rise=(2300+hz*(.35f+rough))/sr;
+ p->shape=(.08f+.42f*rough)*waterRand();
+ p->rough=.8f+1.4f*mist;
+ p->level=.0052f*power*(.33f+.85f*waterRand());
+ p->jet*=p->level;
+ p->pan=pan;p->seed=waterSeed;
+ p->wait=(flight+waterRand()/120)*sr;
+#ifdef CHECK
+ emitted++;
+#endif
+}
+
+// Integrate displaced water until a fragment pinches off. A variable
+// threshold accounts for unresolved surface roughness. Subsequent sizes
+// and launch times depend on the changing local state rather than a burst.
+static void shed(Patch *a,float flux,float size,float power,float rough,float pan){
+ a->remaining-=flux;
+ while(a->remaining<0){
+  float radius=.43f+size*(.19f+1.39f*waterRand())/(1+1.4f*rough);
+  float vertical=(.015f+.48f*power*rough)*waterRand();
+  float flight=2*vertical/9.81f;
+  float side=pan+flight*(waterRand()-.5f)*rough;
+  detach(side,radius,power*(.64f+.29f*radius),rough,flight);
+  a->remaining+=.28f+.48f*waterRand()+.29f*radius*radius*radius;
+ }
+}
+static void displace(int i,int j,float normal,float tangent,float pan){
+ float width=poses[i].r+poses[j].r;
+ float shove=curve(normal*width*2.8f);
+ float slide=curve(tangent*1.9f);
+ float force=shove*(1-.52f*slide);
+ wake[i]+=force*(1-wake[i]);
+ if(i!=j)wake[j]+=force*(1-wake[j]);
+ // Split the collision impulse according to the two inertias.
+ float share=wood[j].mass/(wood[i].mass+wood[j].mass);
+ for(int k=0;k<(i==j?1:2);k++){
+  int n=k?j:i;Patch *a=patches+n;
+  float part=force*(i==j?1:k?1-share:share);
+  a->velocity-=part*11;
+  a->compression+=part*(1-a->compression);
+  a->film+=slide*part*(1-a->film);
+  a->pan=pan;
+ }
+}
+static void wetWood(int i,float slip,float acceleration){
+ Patch *a=patches+i;
+ FloatPose *p=poses+i;
+ // Damped buoyant return. Larger pieces take longer to resurface.
+ float omega=8/__builtin_sqrtf(p->r);
+ float shove=curve(acceleration*7);
+ a->velocity+=(shove*13-.48f*omega*a->velocity-omega*omega*a->heave)/120;
+ a->heave+=a->velocity/120;
+ float bob=curve(absf(a->velocity)*.47f);
+ float roll=curve(p->r*absf(wood[i].spin));
+ float agitation=curve(slip+roll+.7f*bob+shove);
+ a->film+=.084f*agitation*(1-a->film);
+ float drain=a->film*(.018f+.042f*bob+.024f*roll);
+ a->film-=drain;
+ float impact=a->compression;
+ a->compression*=1-.018f/p->r;
+ float rough=curve(1.6f*agitation+roll+.3f*shove);
+ float flux=p->r*(2.1f*impact+1.1f*bob*bob+.52f*agitation*agitation+5.6f*drain);
+ float power=curve(2.4f*impact+.85f*bob+.59f*agitation+.32f*roll);
+ float radius=.48f+4.6f*p->r+1.3f*impact+.45f*bob;
+ float pan=mix(p->x/halfX,a->pan,impact);
+ shed(a,flux,radius,power,rough,pan);
+}
+static float poolRand(void){return rand1(&poolSeed);}
+FloatPose *floats(void){return poses;}
+int poseLength(void){return PIECES * sizeof(FloatPose) / sizeof(float);}
+void bowl(int on){targetWet=on?1:0;if(!on)held=0;}
+void stir(float x,float y,int down){
+ if(!down){held=0;return;}
+ if(held){
+  dragX+=x-px;dragY+=y-py;
+ }else foam+=.12f;
+ px=x;py=y;held=1;
+}
+static void bowlInit(U key){
+ waterSeed=(key^0x5415b23u)|1;
+ poolSeed=key^0xbead51;if(!poolSeed)poolSeed=17;
+ for(int i=0;i<=PIECES;i++)patches[i].remaining=.1f+.9f*waterRand();
+ for(int i=0;i<PIECES;i++){
+  float a=i*.381966f,d=.226f*__builtin_sqrtf(i+.35f);
+  FloatPose *p=poses+i;Timber *b=wood+i;
+  p->x=d*sine(a);p->y=d*sine(a+.25);
+  p->angle=6*poolRand();p->r=.103f+.057f*poolRand();
+  // Five wider, deeper-drafted pieces. Their size is also sent to
+  // the canvas, where the wider pieces show figured end grain.
+  if(i==2)p->r=.181f;
+  if(i==7)p->r=.201f;
+  if(i==11)p->r=.221f;
+  if(i==14){p->r=.269f;p->x=-.54f;p->y=.30f;}
+  if(i==15){p->r=.301f;p->x=.53f;p->y=-.31f;}
+  float depth=s((p->r-.16f)/.06f);
+  float large=s((p->r-.22f)/.08f);
+  b->mass=p->r*p->r*(1+.85f*depth);
+  b->drag=1-.50f*depth-.14f*large;
+  b->drift=1-.61f*depth-.15f*large;
+  b->softness=depth+.14f*large;
+  float f=(76+17*poolRand())/p->r*(1-.24f*depth);
+  tune(&b->body,f*1.35f,(49+21*poolRand())*(1-.46f*depth));
+  tune(&b->edge,f*(1.92+.38*poolRand()),79-22*depth);
+  tune(&b->grain,3.6f*f,350);
+  b->last=-1;
+ }
+ tune(glass,879,12);tune(glass+1,2037,22);
+ tune(wash,340,380);tune(wash+1,1190,860);
+ tune(eddy,680,470);tune(eddy+1,2670,1750);
+}
+static void knock(int i,float v,float tangent,int wall){
+ Timber *b=wood+i;FloatPose *p=poses+i;
+ // Resting pressure and repeated constraint corrections are one contact.
+ float gap=t-b->last;
+ b->last=t;
+ if(v<.046f||gap<.082f)return;
+ float power=curve(3.6f*v)*(.73f+.27f*poolRand());
+ p->wake=power;
+ // Water cushions the contact. Simultaneous hits share a small crest budget.
+ float soft=power/(1+.75f*pressure);
+ pressure+=.48f*power;
+ // Tangential slip draws a film along the grain. A rolling edge can
+ // glance a second time before the two surfaces separate.
+ float slipSpeed=curve(tangent*2.2f);
+ float glance=tangent/(.025f+v+tangent);
+ float depth=wake[i];
+ b->slip=glance;
+ b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
+ b->filmLoss=(83-49*glance)/(1+.64f*b->softness);
+ // Grain orientation and immersion vary at every contact.
+ float grain=lfo(p->angle*.31831f+.17f*i);
+ b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
+ b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness;
+ b->force+=soft*(.90f+.16f*waterRand())*(1-.18f*glance);
+ // Rolling contact only re-excites the edge when it has slipped.
+ b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
+ b->release=(.004f+.013f*p->r/(.07f+tangent))*sr;
+ foam+=.045f*power;
+ if(wall){lip+=soft;lipPan=p->x/halfX;}
+}
+static void poolStep(void){
+ float ux=curve(37*dragX),uy=curve(37*dragY);
+ dragX=dragY=0;
+ float speed=__builtin_sqrtf(ux*ux+uy*uy);
+ swirl=.992f*swirl+.087f*(px*uy-py*ux);
+ foam=curve(.14f*(foam+.12f*speed))/.14f;
+ // Smooth pointer velocity across input reports. A change of direction
+ // shears the wake. A lift drains only water actually gathered in motion.
+ currentX+=.14f*(ux-currentX);currentY+=.14f*(uy-currentY);
+ float travel=__builtin_sqrtf(currentX*currentX+currentY*currentY);
+ float turn=absf(currentX*uy-currentY*ux);
+ carried+=.058f*travel*(1-carried);
+ float spill=carried*(held?.004f+.055f*turn:.029f+.042f*carried);
+ carried-=spill;
+ draining=.961f*draining+spill;
+ if(speed>0)trail+=.19f*(px/halfX-trail);
+ float spray=curve(3*travel+5*turn+draining);
+ shed(patches+PIECES,travel*.33f+turn*.9f+spill*15,
+      .52f+carried+.75f*draining,curve(1.4f*travel+draining+spill*15),spray,trail);
+ pressure*=.86f;
+ float current=.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl);
+ float energy=0,spread=0,where=0;
+ for(int i=0;i<PIECES;i++){
+  FloatPose *p=poses+i;Timber *b=wood+i;
+  float x=p->x-px,y=p->y-py,d2=x*x+y*y;
+  float catchment=1/(1+10*d2);
+  float push=held?5*s(1-d2/.065f):0;
+  float vx=.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
+  float vy=.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
+  float oldX=b->dx,oldY=b->dy;
+  b->dx+=b->drag*(.018f*(b->drift*vx-b->dx+push*x)+.185f*b->drift*catchment*ux);
+  b->dy+=b->drag*(.018f*(b->drift*vy-b->dy+push*y)+.185f*b->drift*catchment*uy);
+  b->spin+=b->drag*(.018f*(b->drift*current-b->spin)+b->drift*catchment*(y*ux-x*uy));
+  p->angle+=b->spin/120;p->wake*=.974f;
+  p->x+=b->dx/120;p->y+=b->dy/120;
+  // Flow relative to the wood, weighted by the width that cuts it.
+  float rx=b->dx-vx-catchment*currentX,ry=b->dy-vy-catchment*currentY;
+  float slip=__builtin_sqrtf(rx*rx+ry*ry)+p->r*absf(b->spin-current);
+  wetWood(i,slip,absf(b->dx-oldX)+absf(b->dy-oldY));
+  shear[i]+=.11f*(curve(slip)-shear[i]);
+  wake[i]*=1-.0045f/p->r;
+  float displaced=p->r*(shear[i]*shear[i]+wake[i]);
+  energy+=displaced;where+=p->x*displaced;
+  spread+=displaced*shear[i];
+ }
+ for(int i=0;i<PIECES;i++){
+  FloatPose *p=poses+i;Timber *b=wood+i;
+  for(int j=i+1;j<PIECES;j++){
+   FloatPose *q=poses+j;Timber *c=wood+j;
+   float x=q->x-p->x,y=q->y-p->y,d=__builtin_sqrtf(x*x+y*y),r=p->r+q->r;
+   if(d>=r||d==0)continue;
+   x/=d;y/=d;
+   float w=c->mass/(c->mass+b->mass);
+   p->x-=w*(r-d)*x;p->y-=w*(r-d)*y;
+   q->x+=(1-w)*(r-d)*x;q->y+=(1-w)*(r-d)*y;
+   float v=(b->dx-c->dx)*x+(b->dy-c->dy)*y;
+   if(v<=0)continue;
+   float tangent=absf((b->dy-c->dy)*x-(b->dx-c->dx)*y+b->spin*p->r+c->spin*q->r);
+   displace(i,j,v,tangent,(p->x+p->r*x)/halfX);
+   knock(i,v,tangent,0);knock(j,v,tangent,0);
+   b->dx-=1.46f*w*v*x;b->dy-=1.46f*w*v*y;
+   c->dx+=1.46f*(1-w)*v*x;c->dy+=1.46f*(1-w)*v*y;
+  }
+  for(int axis=0;axis<2;axis++){
+   float *coord=axis?&p->y:&p->x,*velocity=axis?&b->dy:&b->dx;
+   float sign=*coord<0?-1:1,limit=(axis?halfY:halfX)-p->r;
+   if(*coord*sign<=limit)continue;
+   *coord=sign*limit;
+   float v=sign * (*velocity);
+   if(v>0){
+    float tangent=absf(axis?b->dx-sign*b->spin*p->r:b->dy+sign*b->spin*p->r);
+    displace(i,i,.64f*v,tangent,p->x/halfX);
+    knock(i,v,tangent,1);*velocity*=-.52f;
+   }
+  }
+ }
+ flow=curve(1.5f*energy+.75f*travel+.45f*foam);
+ activity=curve(2*spread+1.5f*draining+turn);
+ foamPan=(where/halfX+trail*draining)/(.01f+energy+draining);
+}
+// A few diffuse returns from the water and the surroundings. Keep these
+// on the bowl bus so the rest of the cove is unchanged when it is off.
+static float reflections[8192],returnTone[2];
+static U cursor;
+static void bowlFrame(float *sea){
+ if(!targetWet&&!wet)return;
+ wet+=(targetWet-wet)*(2.8/sr);
+ if(!targetWet&&wet<.00001f)wet=0;
+ if(poolTick<=0){poolStep();poolTick+=sr/120;}
+ poolTick--;
+ float mono=0,side=0;
+ float grit=2*poolRand()-1;
+ for(int i=0;i<PIECES;i++){
+  Timber *b=wood+i;
+  if(b->release>0&& --b->release==0)b->force+=b->roll;
+  float impact=b->force*(1+.38f*grit)+b->film*grit;
+  b->film*=1-b->filmLoss/sr;
+  b->force*=1-(5500-2850*b->softness)/sr;
+  float hit=.126f*ring(&b->body,impact)
+           +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
+           +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
+  mono+=hit;side+=hit*poses[i].x/halfX;
+ }
+ float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
+ lip*=1-6200/sr;
+ for(int i=0;i<POCKETS;i++){
+  Pocket *p=bubbles+i;
+  if(p->level+p->jet<.000001f)continue;
+  if(p->wait>0){p->wait--;continue;}
+  // Distorted air cavities contribute a brief lower mode at entry.
+  float entry=p->shape*sine(.51*p->phase);
+  float fluid=ring(&p->spray,2*rand1(&p->seed)-1);
+  float drop=(1-p->attack)*(p->level*(p->tone*sine(p->phase)+entry)
+                 +p->jet*p->rough*fluid*__builtin_sqrt(sr/48000));
+  p->jet*=1-p->decayJet;
+  p->shape*=1-3*p->decay;
+  p->phase+=p->step;
+  p->step+=p->step*p->sweep;
+  p->sweep*=1-p->decay;
+  p->attack*=1-p->rise;p->level*=1-p->decay;
+  mono+=drop;side+=p->pan*drop;
+ }
+ surface+=(.61f*flow+.54f*activity-surface)*(24/sr);
+ waterPan+=(foamPan-waterPan)*(14/sr);
+ float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*ring(wash+1,grit));
+ float rush=activity*(__builtin_sqrt(sr/48000)*surface);
+ float texture=rush*(.0037f*ring(eddy,grit)+.00115f*ring(eddy+1,grit));
+ mono+=texture;side+=waterPan*(texture+.55f*water);
+ float reflected=0;
+ for(int k=0;k<2;k++){
+  float tap=reflections[(cursor-(U)(sr*(k?.0131:.0087)))&8191]
+           +.67f*reflections[(cursor-(U)(sr*(k?.0277:.0323)))&8191];
+  returnTone[k]+=(tap-returnTone[k])*(17800/sr);
+  reflected+=returnTone[k];
+  float near=water+mono+(k?.59f:-.59f)*side+.24f*returnTone[k];
+  sea[k]+=.013f*wet*curve(near/.016f);
+ }
+ reflections[cursor++&8191]=mono+.16f*reflected;
+}
