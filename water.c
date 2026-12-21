@@ -43,6 +43,7 @@ static float approach(float current,float target,float step){
 #include "rim.h"
 #include "shore.h"
 #include "bowl.h"
+#include "ambience.h"
 // Long arcs share a dark, quiet seam. High colour returns over a larger
 // fraction of later arcs. The night never starts over after a fixed count.
 static void cycle(void){span=60*(80+20*rnd());}
@@ -232,7 +233,7 @@ void init(double rate,U key,float tint,double timer){
  // Independent phase initialisation preserves the old sequence of waves.
  U other=seed^0x19c027;
  for(int i=32;i<PIPES;i++)pipes[i].phase=rand1(&other);
- beachInit(key);rimInit(key);
+ beachInit(key);rimInit(key);ambienceInit(key);
  cycle();turn();
 }
 void tint(float value){request=value<0?0:value>1?1:value;}
@@ -300,7 +301,7 @@ void render(int frames){
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);
+  float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);lapFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
    float h=k?c:b;
@@ -310,12 +311,18 @@ void render(int frames){
    static float lows[2],band[2];
    lows[k]+=lo*(breath-lows[k]);band[k]+=mid*(breath-lows[k]-band[k]);
    float taped=(.19f+.105f*s(t/200))*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h);
-   output[i*2+k]=master(volume*env*(droneGain*taped+sea[k]+droneGain*(.32f*clean[k])));
+   sea[k]+=droneGain*(taped+.32f*clean[k]);
   }
+  enclose(sea);
+  for(int k=0;k<2;k++)output[i*2+k]=master(volume*env*sea[k]);
   t+=1/sr;
  }
 }
 #ifdef CHECK
+// Wet-only impulse, using the same preallocated room as playback.
+void roomProbe(int frames,int strike){
+ for(int i=0;i<frames;i++)roomFrame(strike&&i==0,output+2*i);
+}
 // Control-only traversal for unattended timing tests and long-distance auditions.
 void travel(double seconds){while(t+1<seconds){t+=1;orbit();}t=seconds;orbit();}
 #endif

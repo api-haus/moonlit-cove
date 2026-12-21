@@ -114,6 +114,7 @@ with sync_playwright() as pw:
         p.get_by_label('Mood').select_option('1')
         p.get_by_label('Palette').select_option('3')
         for label, value, readout in [
+            ('Room reverb', '0', '0%'), ('Water rustle', '36', '36%'),
             ('Water viscosity', '170', '170%'), ('Floor relief', '-42', '-42%'),
             ('Wood volume', '0', '0%'), ('Water volume', '137', '137%'),
             ('Wood median pitch', '-5.5', '-5.5 st'), ('Wood pitch spread', '0', '0%'),

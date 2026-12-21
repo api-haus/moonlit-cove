@@ -292,6 +292,12 @@ static void bowlInit(U key){
  tuneBed(1,1);
  tune(magnetModes,1730,210);tune(magnetModes+1,3280,660);
 }
+// Vary excitation without consuming any physics or splash randomness.
+static float articulation(float speed,float glance,float depth,float grain,float strike){
+ float strength=.32f+1.16f*curve(3.1f*speed);
+ float face=.73f+.46f*grain;
+ return strength*face*(1-.45f*glance)*(1-.27f*depth)*(.71f+.58f*strike);
+}
 static void knock(int i,float v,float tangent,int wall){
  Timber *b=wood+i;FloatPose *p=poses+i;
  // Resting pressure and repeated constraint corrections are one contact.
@@ -308,20 +314,28 @@ static void knock(int i,float v,float tangent,int wall){
  float slipSpeed=curve(tangent*2.2f);
  float glance=tangent/(.025f+v+tangent);
  float depth=wake[i];
+ float grain=lfo(p->angle*.31831f+.17f*i);
+ float strike=waterRand();
+ soft*=articulation(v,glance,depth,grain,strike);
  b->slip=glance;
  b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
  b->filmLoss=(83-49*glance)/(1+.64f*b->softness);
  // Grain orientation and immersion vary at every contact.
- float grain=lfo(p->angle*.31831f+.17f*i);
  b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
  b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge;
- b->force+=soft*(.90f+.16f*waterRand())*(1-.18f*glance);
+ b->force+=soft*(1-.18f*glance);
  // Rolling contact only re-excites the edge when it has slipped.
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
  b->release=(.004f+.013f*p->r/(.07f+tangent))*sr;
  foam+=.045f*power;
  if(wall){lip+=soft;lipPan=p->x/halfX;}
 }
+#ifdef CHECK
+float probeKnock(float speed,float tangent){
+ knock(0,speed,tangent,0);
+ return wood[0].force;
+}
+#endif
 static void poolStep(void){
  // Coefficients glide on the physics clock, with resonator state intact.
  for(int i=0;i<beadCount;i++){
@@ -444,10 +458,6 @@ static void poolStep(void){
  activity=curve(2*spread+1.5f*draining+turn);
  foamPan=(where/halfX+trail*draining)/(.01f+energy+draining);
 }
-// A few diffuse returns from the water and the surroundings. Keep these
-// on the bowl bus so the rest of the cove is unchanged when it is off.
-static float reflections[8192],returnTone[2];
-static U cursor;
 static void bowlFrame(float *sea){
  if(!targetWet&&!wet)return;
  wet+=(targetWet-wet)*(2.8/sr);
@@ -480,6 +490,8 @@ static void bowlFrame(float *sea){
  }
  float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
  lip*=1-6200/sr;
+ ping*=.52f*woodGain;
+ mono+=ping;side+=lipPan*ping;
  for(int i=0;i<POCKETS;i++){
   Pocket *p=bubbles+i;
   if(p->level+p->jet<.000001f)continue;
@@ -507,14 +519,8 @@ static void bowlFrame(float *sea){
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
- float reflected=0;
  for(int k=0;k<2;k++){
-  float tap=reflections[(cursor-(U)(sr*(k?.0131:.0087)))&8191]
-           +.67f*reflections[(cursor-(U)(sr*(k?.0277:.0323)))&8191];
-  returnTone[k]+=(tap-returnTone[k])*(17800/sr);
-  reflected+=returnTone[k];
-  float near=water+mono+(k?.59f:-.59f)*side+.24f*returnTone[k];
-  sea[k]+=.013f*wet*curve(near/.016f);
+  float near=water+mono+(k?.59f:-.59f)*side;
+  sea[k]+=.022f*wet*curve(near/.016f);
  }
- reflections[cursor++&8191]=mono+.16f*reflected;
 }

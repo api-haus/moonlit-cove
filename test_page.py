@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p.wait_for_function("mode==='live'||id('error').textContent")
     assert run("mode==='live'"),p.inner_text('#error')
     assert run("id('level').value==='21' && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
-    assert run("seconds()===0 && surf()===.57 && session.node.channelCount===2")
+    assert run("seconds()===0 && surf()===0 && session.node.channelCount===2")
     first=run("session.seed")
     run("""()=>{
      const tap=window.tap=session.ctx.createAnalyser();tap.fftSize=4096;
@@ -52,7 +52,9 @@ with sync_playwright() as pw:
     assert run('purrMessages') == [0, .456, 1.1, 1]
     # Isolate the drone, then check its live mute and restore.
     drone = p.get_by_role('slider', name='Drone volume')
-    assert drone.input_value() == '100'
+    assert drone.input_value() == '0'
+    drone.fill('100')
+    p.wait_for_function('peak()>.001')
     p.locator('#pool').uncheck()
     run("id('shore').value=0;id('shore').oninput()")
     drone.fill('0')

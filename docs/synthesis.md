@@ -1,6 +1,6 @@
 # The sound of the cove
 
-The instrument has three layers. A slow-moving chord hangs over distant surf. When you drag across the water, floating wood excites a separate layer of knocks, wake and spray. Every layer is synthesized as the browser plays.
+The bowl opens on its own. Listen for the soft rustle along the rim, then draw a slow circle and let the pieces drift back together. Raise **Drone volume** and **Opening surf** to bring the island back into the room. Every layer is synthesized as the browser plays.
 
 ## The recipe
 
@@ -16,13 +16,21 @@ The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](..
 
 **Purr depth** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default depth of 1.0 keeps the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
 
-**Drone volume** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The control defaults to the original mix at 100% and reaches silence at 0%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Opening surf** controls the distant beach.
+**Drone volume** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone and surf start at 0%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Opening surf** controls the distant beach.
+
+### One room
+
+The [fixed room kernel](../room.h) places the bowl about a metre from the listener in a 4.6 × 3.8 × 2.75 m enclosure. Six first reflections arrive 3.8–11.7 ms after the direct sound. The diffuse return loses high frequencies faster than low ones. The geometry, reflection strengths and decay are design choices for this scene.
+
+Each sound keeps its direct stereo image. The [room send](../ambience.h) takes the sum of both channels after the individual volume controls. The return joins the direct sound before sleep and stop fades. Both the optional surf and the drone share the bowl's space. The room has no external audio files.
 
 ### Bowl tuning
 
 | Control | Effect |
 | --- | --- |
-| Wood volume / Water volume | Separate gains before the bowl's shared reflections and output curve. Water volume affects the interactive bubbles, spray and bed. **Opening surf** controls the distant beach. |
+| Room reverb | Adjust the reflected sound across the whole mix. At zero only the direct signals remain. |
+| Water rustle | Two independently moving patches of filtered friction along the rim. This layer follows the bowl switch and has its own level. |
+| Wood volume / Water volume | Separate gains before the bowl's output curve and the shared room. Water volume affects the interactive bubbles, spray and bed. **Opening surf** controls the distant beach. |
 | Wood median pitch | Transposes the wood modes by up to an octave in either direction, relative to their seed-specific median pitch. |
 | Wood pitch spread | Widens or narrows the differences between the pieces in semitones. At 0%, all body modes meet at the selected median. Each piece retains its own internal mode ratios. |
 | Bed volume / Bed tone | Set the continuous wash level and transpose its resonances by up to an octave. |

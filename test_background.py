@@ -29,7 +29,9 @@ with sync_playwright() as pw:
       constructor(opts){
         window.initialType=navigator.audioSession.type;
         super(opts);window.audioClock=this;
-        window.tap=this.createAnalyser()
+        window.tap=this.createAnalyser();
+        // A single short window can land between two quiet taps.
+        tap.fftSize=16384
       }
       createGain(){const gain=super.createGain();gain.connect(tap);return gain}
     };
@@ -41,7 +43,7 @@ with sync_playwright() as pw:
     };
     window.signal=()=>{
       const a=new Float32Array(tap.fftSize);tap.getFloatTimeDomainData(a);
-      return Math.max(...a)
+      return Math.max(...a.map(Math.abs))
     };
     """)
     page.goto(target.resolve().as_uri())
@@ -56,7 +58,8 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=844,height=390))
     page.wait_for_timeout(1250)
     assert run('counts')==before,(before,run('counts'))
-    assert run("audioClock.currentTime")>t+.7 and run("signal()>.0001")
+    assert run("audioClock.currentTime")>t+.7
+    page.wait_for_function("signal()>.0001",polling=50,timeout=2000)
     assert run("document.body.classList.contains('blackout') && !document.getAnimations().length")
     run('remote.pause()')
     page.wait_for_function("audioClock.state==='suspended' && navigator.mediaSession.playbackState==='paused'",polling=50)
@@ -66,7 +69,8 @@ with sync_playwright() as pw:
     assert run('counts')==before
     run('setHidden(false)')
     page.wait_for_function(f"counts.poses>{before['poses']+3} && counts.frames>{before['frames']}")
-    assert run("!document.body.classList.contains('dark') && signal()>.0001")
+    assert run("!document.body.classList.contains('dark')")
+    page.wait_for_function("signal()>.0001",polling=50,timeout=2000)
     run("setHidden(true); node.port.postMessage({timer:1.2})")
     page.wait_for_function("audioClock.state==='closed'",polling=100,timeout=7000)
     assert run("navigator.audioSession.type==='auto' && !remote.play && document.body.classList.contains('blackout')")

@@ -121,11 +121,11 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><label for="level">Volume</label><output id="levelValue"></output></div>
 <input type="range" id="level" min="0" max="100" value="21">
 <div class="rangeHead"><label for="drone">Drone volume</label><output id="droneValue" for="drone"></output></div>
-<input type="range" id="drone" min="0" max="100" value="100">
+<input type="range" id="drone" min="0" max="100" value="0">
 <div class="rangeHead"><label for="character">Grain &amp; flutter</label><output id="characterValue"></output></div>
 <input type="range" id="character" min="0" max="100" value="64">
 <div class="rangeHead"><label for="shore">Opening surf</label><output id="shoreValue"></output></div>
-<input type="range" id="shore" min="0" max="100" value="57">
+<input type="range" id="shore" min="0" max="100" value="0">
 <div class="rangeHead"><label for="purr">Purr depth</label><output id="purrValue" for="purr"></output></div>
 <input type="range" id="purr" min="0" max="100" step="0.1" value="93.3">
 
@@ -134,6 +134,10 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
 <label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag beads or stir the water</small></label>
 <details id="bowl-controls"><summary>Bowl tuning</summary>
+<div class="rangeHead"><label for="room">Room reverb</label><output id="roomValue" for="room"></output></div>
+<input type="range" id="room" min="0" max="100" value="76">
+<div class="rangeHead"><label for="foley">Water rustle</label><output id="foleyValue" for="foley"></output></div>
+<input type="range" id="foley" min="0" max="100" value="24">
 <fieldset id="bowl-world" style="border:0;padding:0">
 <div class="rangeHead"><label for="bowlMood">Mood</label><select id="bowlMood"><option value="auto">Surprise me</option><option value="0">Moonlit</option><option value="1">Lagoon</option><option value="2">Ember</option><option value="3">Orchid</option></select></div>
 <div class="rangeHead"><label for="bowlHarmony">Palette</label><select id="bowlHarmony"><option value="auto">Surprise me</option><option value="0">Monochromatic</option><option value="1">Analogous</option><option value="2">Complementary</option><option value="3">Triadic</option><option value="4">Polychromatic</option></select></div>
@@ -194,6 +198,7 @@ class NightWater extends AudioWorkletProcessor{
    const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]);
    const tuning=centers.map(hz=>hz/median);
    const tuneBowl=m=>{
+    e.ambience(m.room/100,m.foley/100);
     e.bowlFluid(m.viscosity/100,m.floorRelief/100);
     e.bowlMix(m.woodVolume/100,m.waterVolume/100);
     const transpose=2**(m.woodPitch/12),spread=m.woodSpread/100-1;
