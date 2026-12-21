@@ -17,7 +17,8 @@ static Mode glass[2],wash[2];
 static U poolSeed;
 static double poolTick;
 static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
-static int held;
+static int held,grabbed=-1;
+static float grabX,grabY;
 static float halfX=1,halfY=1;
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
@@ -26,7 +27,7 @@ void bounds(float x,float y){
   p->x*=(x-p->r)/(halfX-p->r);
   p->y*=(y-p->r)/(halfY-p->r);
  }
- halfX=x;halfY=y;held=0;dragX=dragY=0;
+ halfX=x;halfY=y;held=0;grabbed=-1;dragX=dragY=0;
 }
 // A stroke entrains air. Small pockets detach in groups as the film
 // breaks. Schedule them on the sample clock, between the physics ticks.
@@ -183,13 +184,26 @@ void waterBed(float level,float pitch,float width,float texture){
 static float poolRand(void){return rand1(&poolSeed);}
 FloatPose *floats(void){return poses;}
 int poseLength(void){return PIECES * sizeof(FloatPose) / sizeof(float);}
-void bowl(int on){targetWet=on?1:0;if(!on)held=0;}
+void bowl(int on){targetWet=on?1:0;if(!on){held=0;grabbed=-1;}}
 void stir(float x,float y,int down){
- if(!down){held=0;return;}
+ if(!down){held=0;grabbed=-1;return;}
  if(held){
   dragX+=x-px;dragY+=y-py;
  }else foam+=.12f;
  px=x;py=y;held=1;
+}
+// Preserve where the pointer met the bead instead of snapping its center.
+void grabBead(int i,float x,float y){
+ if(!held||!targetWet||i<0||i>=PIECES)return;
+ FloatPose *p=poses+i;
+ grabbed=i;
+ grabX=bounded(p->x-x,-p->r,p->r);
+ grabY=bounded(p->y-y,-p->r,p->r);
+}
+static float followGrab(float position,float speed,float target,float bound){
+ const float omega=58,damping=.86f;
+ float error=bounded(bounded(target,-bound,bound)-position,-.24f,.24f);
+ return speed+(omega*omega*error-2*damping*omega*speed)/120;
 }
 static void bowlInit(U key){
  waterSeed=(key^0x5415b23u)|1;
@@ -290,8 +304,13 @@ static void poolStep(void){
   float vx=.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
   float vy=.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
   float oldX=b->dx,oldY=b->dy;
-  b->dx+=b->drag*(.018f*(b->drift*vx-b->dx+push*x)+.185f*b->drift*catchment*ux);
-  b->dy+=b->drag*(.018f*(b->drift*vy-b->dy+push*y)+.185f*b->drift*catchment*uy);
+  if(i==grabbed){
+   b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r);
+   b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r);
+  }else{
+   b->dx+=b->drag*(.018f*(b->drift*vx-b->dx+push*x)+.185f*b->drift*catchment*ux);
+   b->dy+=b->drag*(.018f*(b->drift*vy-b->dy+push*y)+.185f*b->drift*catchment*uy);
+  }
   b->spin+=b->drag*(.018f*(b->drift*current-b->spin)+b->drift*catchment*(y*ux-x*uy));
   p->angle+=b->spin/120;p->wake*=.974f;
   p->x+=b->dx/120;p->y+=b->dy/120;

@@ -71,7 +71,7 @@ function state(next){
  document.body.classList.toggle('playing',mode==='live');
  window.dispatchEvent(new Event('cove-layer'));
  id('stop').hidden=!['paused','live'].includes(mode);
- if(mode!=='live')freeScreen();
+ if(mode!=='live'){freeScreen();if(stirring!==null)releaseHand()}
  else keep();
  if(visualsOn)reveal()
 }
@@ -294,9 +294,10 @@ window.addEventListener('pagehide',()=>{if(session)finish(session)});
 
 // A top-down view of the same floating bodies that excite the resonators.
 const basin=id('basin'),caustic=id('caustic'),pool=id('pool');
-let stirring=null;
+let stirring=null,grabbedBead=-1;
 pool.onchange=()=>{
  document.body.classList.toggle('pool',pool.checked);
+ if(!pool.checked&&stirring!==null)releaseHand();
  window.dispatchEvent(new Event('cove-layer'));
  session?.node?.port.postMessage({pool:pool.checked})
 };
@@ -307,24 +308,43 @@ function waterSize(){
 }
 window.addEventListener('resize',()=>{
  if(!visualsOn)return;
- stirring=null;view=null;
+ if(stirring!==null)releaseHand();
+ view=null;
  session?.node?.port.postMessage({bounds:waterSize()})
 });
+function beadAt(x,y){
+ if(!view)return -1;
+ for(let j=view.length-5;j>=0;j-=5){
+  if((x-view[j])**2+(y-view[j+1])**2<(.96*view[j+2])**2)return j/5
+ }
+ return -1
+}
 function paddle(e){
+ const down=e.type==='pointerdown';
+ if(down){
+  if(stirring!==null||!pool.checked||mode!=='live'||!prefs.hidden||e.button||!e.isPrimary||e.target.closest('button,#prefs'))return;
+  stirring=e.pointerId;
+  e.target.setPointerCapture(stirring)
+ }else if(e.pointerId!==stirring)return;
+ if(!down&&e.type!=='pointermove'){releaseHand();return}
  const [w,h]=waterSize();
  const x=w*Math.max(-1,Math.min(1,2*e.clientX/innerWidth-1));
  const y=h*Math.max(-1,Math.min(1,2*e.clientY/innerHeight-1));
- if(e.type==='pointerdown'){
-  if(!pool.checked||mode!=='live'||!prefs.hidden||e.button||!e.isPrimary||e.target.closest('button,#prefs'))return;
-  stirring=e.pointerId
+ const command={stir:[x,y,1]};
+ if(down){
+  grabbedBead=beadAt(x,y);
+  if(grabbedBead>=0){
+   command.grab=[grabbedBead,x,y];
+   document.body.classList.add('holding-bead')
+  }
  }
- if(e.pointerId!==stirring)return;
- if(e.type==='pointerup'||e.type==='pointercancel')stirring=null;
- session?.node?.port.postMessage({stir:[x,y,+(stirring!==null)]})
+ session?.node?.port.postMessage(command)
 }
-for(const event of ['pointerdown','pointermove','pointerup','pointercancel'])document.addEventListener(event,paddle);
+for(const event of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,paddle);
 function releaseHand(){
- stirring=null;session?.node?.port.postMessage({stir:[0,0,0]})
+ stirring=null;grabbedBead=-1;
+ document.body.classList.remove('holding-bead');
+ session?.node?.port.postMessage({stir:[0,0,0]})
 }
 window.addEventListener('blur',releaseHand);
 
@@ -540,7 +560,8 @@ function drawBowl(now){
  for(let j=0;j<view.length;j+=5){
   const speed=Math.abs(goal[j]-view[j])+Math.abs(goal[j+1]-view[j+1]);
   if(speed>.012)moving=true;
-  for(let k=j;k<j+5;k++)view[k]+=.58*(goal[k]-view[k]);
+  const follow=j/5===grabbedBead ? .88 : .58;
+  for(let k=j;k<j+5;k++)view[k]+=follow*(goal[k]-view[k]);
   const x=view[j]*450,y=view[j+1]*450,r=view[j+2]*450,w=view[j+4];
   c.drawImage(cache.shadow,x-1.47*r,y-1.36*r,3*r,3*r);
   if(w>.015&&!calm.matches){

@@ -11,7 +11,7 @@ button,select,input{color:inherit;font:inherit;cursor:pointer}button{border:0;pa
 button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--gold);outline-offset:6px}[hidden]{display:none!important}
 html,body{overscroll-behavior:none}
 main{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none}
-body:not(.playing) main{cursor:pointer}#prefs{cursor:auto}
+body:not(.playing) main{cursor:pointer}.holding-bead{cursor:grabbing}#prefs{cursor:auto}
 #prefs{touch-action:pan-y pinch-zoom}
 #sea{overflow:hidden;position:fixed;width:100%;height:100%;inset:0;pointer-events:none;transition:opacity 4s;background:#060d1e}
 #sea canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -130,7 +130,7 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><label for="length">Play for</label><select id="length"><option value="0">Endless</option><option value="45">45 min</option><option value="90">90 min</option><option value="180">3 hours</option><option value="480">8 hours</option></select></div>
 
 <div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
-<label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag to stir</small></label>
+<label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag beads or stir the water</small></label>
 <details id="bowl-controls"><summary>Bowl tuning</summary>
 <div class="rangeHead"><label for="woodVolume">Wood volume</label><output id="woodVolumeValue" for="woodVolume"></output></div>
 <input type="range" id="woodVolume" min="0" max="150" step="1" value="100">
@@ -187,6 +187,7 @@ class NightWater extends AudioWorkletProcessor{
     if(m.bowlSettings)tuneBowl(m.bowlSettings);
     if(m.bounds)e.bounds(...m.bounds);
     if(m.stir)e.stir(...m.stir);
+    if(m.grab)e.grabBead(...m.grab);
     if('stop' in m)e.stop(m.stop);
     if('timer' in m)e.timer(m.timer);
     if('shore' in m)e.shore(m.shore);
