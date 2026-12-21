@@ -9,7 +9,7 @@ These headless runs compile the same instrument as the webpage and exercise it t
 | `stir-test` | Isolates the optional layer with a synchronized dry run. Checks output and decay below one 24-bit step after switch-off at 44.1, 48 and 96 kHz. |
 | `room` | Renders a continuous 36-second stereo WAV of the bowl alone with two stirs, water rustle and the shared room. |
 | `room-test` | Compares soft, firm and grazing strikes and probes the first reflection, stereo tail and decay at 44.1, 48, 96 and 192 kHz. |
-| `materials-test` | Checks seeded material coverage, uniform sizes, polarity changes and magnetic contact across three audio rates. |
+| `materials-test` | Measures pitch coverage over 128 default bowls and checks seeded material coverage, uniform sizes, polarity changes and magnetic contact across three audio rates. |
 | `materials` | Renders a 36-second stereo audition of a mixed-material bowl with two stirs. |
 | `bowl` | Prints a 36-second stereo WAV with stirs from 6–12 and 17–24 seconds, wood switched off at 30 seconds, and a final fade. |
 | `night` | Prints the opening and three later excerpts. Also sweeps 72 hours of score control time and checks timer and stop behavior. |

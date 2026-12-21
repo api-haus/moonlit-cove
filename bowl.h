@@ -12,7 +12,7 @@ typedef struct {
  float slip,filmLoss,edgeGain,hardness;
  int release,material,polarity;
  double flipAt;
- float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget;
+ float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget,bodyGain;
  Mode body,edge,grain;
 } Timber;
 static FloatPose poses[PIECES];
@@ -243,6 +243,30 @@ static int pickMaterial(U *rng){
  }
  return FACETED_GLASS;
 }
+// Give the lower voices room even when the size draw is tightly clustered.
+// Rank once at startup. Keep the median, bright beads and all motion intact.
+static void voiceBowl(void){
+ float original[PIECES];
+ for(int i=0;i<beadCount;i++)original[i]=wood[i].bodyHz;
+ for(int i=0;i<beadCount;i++){
+  Timber *b=wood+i;
+  int rank=0;
+  for(int j=0;j<beadCount;j++)
+   rank+=original[j]<original[i]||(original[j]==original[i]&&j<i);
+  if(rank<(beadCount-1)/2){
+   float ceilingHz=140+105*curve(original[i]/520)+1180.f*rank/beadCount;
+   if(b->bodyHz>ceilingHz){
+    float ratio=ceilingHz/b->bodyHz;
+    b->bodyHz=ceilingHz;b->edgeHz*=ratio;b->grainHz*=ratio;
+   }
+  }
+  // Let a low body ring for several cycles beneath the edge of the tap.
+  float low=s((460-b->bodyHz)/260);
+  b->bodyWidth*=1-.32f*low;
+  b->bodyGain=.126f*(1+1.35f*low);
+  tuneWood(b,1);
+ }
+}
 static void bowlInit(U key){
  waterSeed=(key^0x5415b23u)|1;
  poolSeed=key^0xbead51;if(!poolSeed)poolSeed=17;
@@ -285,9 +309,9 @@ static void bowlInit(U key){
   b->bodyHz=f*1.35f;b->bodyWidth=(49+21*poolRand())*(1-.46f*depth)*m->bandwidth;
   b->edgeHz=f*(1.92+.38*poolRand());b->edgeWidth=(79-22*depth)*m->bandwidth;
   b->grainHz=3.6f*f;b->pitchTarget=1;
-  tuneWood(b,1);
   b->last=-1;
  }
+ voiceBowl();
  tune(glass,879,12);tune(glass+1,2037,22);
  tuneBed(1,1);
  tune(magnetModes,1730,210);tune(magnetModes+1,3280,660);
@@ -476,7 +500,7 @@ static void bowlFrame(float *sea){
   float impact=b->force*(1+.38f*grit)+b->film*grit;
   b->film*=1-b->filmLoss/sr;
   b->force*=1-(5500-2850*b->softness)/sr;
-  float hit=.126f*ring(&b->body,impact)
+  float hit=b->bodyGain*ring(&b->body,impact)
            +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
   hit*=woodGain;

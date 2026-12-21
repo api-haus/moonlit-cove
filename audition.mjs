@@ -38,6 +38,17 @@ function take(e,duration,name,sr=rate,gesture){
  writeFileSync(path+'/'+name+'.wav',wav)
 }
 if(process.argv[3]==='materials-test'){
+ // Check the whole distribution for each seed, including the low end.
+ let octaves=0,bright=0
+ for(let k=0;k<128;k++){
+  const e=make('live',rate,seed+k*7919,0,[16,1,0,.17])
+  const hz=Array.from({length:16},(_,i)=>e.woodCenter(i)).sort((a,b)=>a-b)
+  assert(hz[0]>140&&hz[0]<250&&hz[1]<350)
+  octaves+=Math.log2(hz.at(-1)/hz[0])/128
+  if(hz.at(-1)>1000)bright++
+ }
+ assert(octaves>2.5&&bright>=120)
+ console.log('128 default bowls, mean octaves and count above 1 kHz',octaves,bright)
  const seen=new Set(),palettes=new Set()
  for(let k=0;k<30;k++){
   const count=6+k%17, e=make('check',rate,seed+k*7919,0,[count,k%3===0?0:1,k%3,.20])
