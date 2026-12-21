@@ -14,13 +14,17 @@ Keep the oscillators running while their gains change. The score updates targets
 
 The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](../purr.h) model alternates inward and outward pressure curves with separate durations and pulse rates. The shore uses its slow pressure to move an existing noise bed, with the pulse contribution set to zero. The parameter values come from measured phase averages. [Schötz and Eklund, Table 1](https://roberteklund.info/pdf/Schotz_Eklund_2011_Purring_DomesticCats.pdf)
 
+**Drone volume** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The control defaults to the original mix at 100% and reaches silence at 0%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Opening surf** controls the distant beach.
+
 ## How a gesture becomes liquid sound
 
 The hand entrains a current. Relative motion across each disc draws up a film and creates a continuous wash. At impact, a shared impulse is split according to the inertias of the two bodies. Each local patch has a damped vertical return model, with larger pieces bobbing more slowly. Sliding, spin and resurfacing feed different parts of the resulting sound.
 
-Film drains into a fragment budget. As displaced volume crosses a seeded threshold, a fragment takes an effective radius and flight delay from the local state. Its nominal ballistic flight time is `2 × vertical speed / 9.81`. The resulting pocket rings at roughly `3260 / radius_mm` Hz, the Minnaert scale for a spherical air bubble in water near atmospheric pressure. A separate, wider spray resonance grows relative to the pitched component as shear rises. Damping, pitch motion, film rates and excitation levels are tuned by ear. The discs and local patches form a reduced model suited to an audio callback. [Moss et al., *Sounding Liquids*](https://doi.org/10.1145/1559755.1559763)
+Film drains into a fragment budget. As displaced volume crosses a seeded threshold, a fragment takes an effective radius and flight delay from the local state. Its nominal ballistic flight time is `2 × vertical speed / 9.81`. The resulting pocket rings at roughly `3260 / radius_mm` Hz, the Minnaert scale for a spherical air bubble in water near atmospheric pressure. A separate, wider spray resonance grows relative to the pitched component as shear rises. Damping, pitch motion, film rates and excitation levels are tuned by ear. The discs and local patches form a reduced model suited to an audio callback. [Moss et al., *Sounding Liquids*](https://doi.org/10.1145/1805964.1805965)
 
 A pool of 40 pocket voices bounds active spray polyphony. Each pocket has its own clock and envelope, so many overlapping excitations can read as one splash. Repeating the same circle produces different timing as the discs and wet state evolve. Resetting the seed and replaying the same inputs reproduces the performance.
+
+The [bowl methodology](bowl.md) maps the contact, wetting and synthesis equations to their implementation and references.
 
 ## How it reaches the speakers
 

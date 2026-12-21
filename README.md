@@ -14,3 +14,7 @@
 </p>
 
 An endless island nocturne. The browser plays a small C instrument as WebAssembly, drawing its surf, wooden knocks and wavering harmonics from the same clock.
+
+### The bowl
+
+Floating wood uses a 120 Hz disc simulation, contact-driven resonators and air-pocket acoustics. The [methodology](docs/bowl.md) follows each stage through `bowl.h` and identifies the ear-tuned parts. [Mirtich & Canny, rigid-body impulses](https://people.eecs.berkeley.edu/~jfc/mirtich/impulse.html) · [van den Doel, Kry & Pai, *FoleyAutomatic*](https://www.cs.ubc.ca/labs/lci/papers/docs2001/van-foleyautomatic.pdf) · [Minnaert, bubble resonance](https://doi.org/10.1080/14786443309462277) · [Moss et al., *Sounding Liquids*](https://doi.org/10.1145/1805964.1805965)
