@@ -30,3 +30,37 @@ for(const rate of [44100,48000,96000]){
  assert(sum(dry.early)+sum(dry.tail)===0);
  console.log(rate,'Hz',left,right,centre);
 }
+
+// Alternating views must never perturb the magnet cadence or motion.
+function make(){
+ const e=new WebAssembly.Instance(kernel).exports;
+ e.bowlPopulation(22,1,0,1);e.init(48000,82487,.6,0);e.bounds(1,2.16);e.bowl(1);
+ return e
+}
+const flat=make(),switched=make(),previous=[];
+let flips=0,different=false;
+for(let tick=0;tick<3600;tick++){
+ if(tick%600===0)switched.bowlView(tick%1200===0?.91:0,.019);
+ for(const e of [flat,switched]){
+  if(tick%1200<240)e.stir(.7*Math.cos(.04*tick),1.4*Math.sin(.04*tick),1);
+  else if(tick%1200===240)e.stir(0,0,0);
+  e.render(400)
+ }
+ const state=new Float32Array(switched.memory.buffer,switched.surfaceState(),66);
+ for(let j=0;j<22;j++){
+  assert.equal(flat.beadPolarity(j),state[3*j+2]);
+  if(tick&&previous[j]!==state[3*j+2])flips++;
+  previous[j]=state[3*j+2];
+ }
+ const pose=e=>new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
+ assert.deepEqual(pose(flat),pose(switched));
+ const output=e=>new Float32Array(e.memory.buffer,e.buffer(),800);
+ const audio=output(switched);
+ assert(audio.every(Number.isFinite));
+ if(!different){
+  const original=output(flat);
+  different=audio.some((v,i)=>v!==original[i])
+ }
+}
+assert(different&&flips>0&&flat.magnetContacts()===switched.magnetContacts());
+console.log('Identical positions and magnet timing across view switches',flips,'flips');
