@@ -1,6 +1,6 @@
 # Moonlit Cove · 3D bowl
 
-Keep the original 2D scene selectable. A single fixed light and a gently tilted perspective make the same beads float on luminous water. Midnight is the first 3D choice. Azure is the brighter alternative.
+Keep the original 2D scene selectable. A single fixed light and a gently tilted perspective make the same beads float on luminous water. Playback starts in Midnight 3D. Azure is the brighter alternative.
 
 ## Motion and sound
 - [x] Locate the authoritative 120 Hz simulation, independent magnet flips, contacts and audio in `bowl.h`.
@@ -11,13 +11,14 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 - [x] Use the same camera for stereo projection, the visible bowl and picking.
 
 ## Picture and interaction
-- [x] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
+- [x] Start playback in Midnight 3D. Keep the painted 2D bowl selectable and use it automatically if WebGL2 fails.
 - [x] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
 - [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
 - [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
 - [x] Implement projected volumetric HRC with emission, absorption and directional light.
 - [x] Reproject light into coloured reflections and responsive mist with occlusion.
+- [x] Feed diffuse light reflected by each material back into the cascades. Test all four directions, the bounce and history reset at mobile light resolutions.
 - [x] Inspect representative portrait and landscape renders, including motion.
 
 ## Performance and verification
@@ -41,14 +42,16 @@ Use the projected water-plane x coordinate for bead bodies, magnet snaps, impact
 
 ## How the picture works
 
-While the bowl is playing, tap **3D** in the upper left to enter Midnight, or **2D** to return to the painted bowl. The button remembers the last 3D look for this page session. Tap the water to bring back hidden controls. Use **Settings → Bowl view** to choose the look.
+Tap Play to enter Midnight. Tap **2D** in the upper left to see the painted bowl or **3D** to switch back. The button remembers the last 3D look for this page session. Tap the water to bring back hidden controls. Use **Settings → Bowl view** to choose the look.
 
-Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. The 2D view stays available during playback. The `#3d` URL fragment selects Midnight directly.
+Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. Append `#2d` to start in the painted view. Existing `#3d` links still open Midnight.
 
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
-- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads. A fixed matcap stores irradiance, gloss and grazing reflections. Grain, bores, mineral veins, facets and magnet bands turn in object space. Magnet bands read the existing polarity. The material responses approximate a wet surface under one lighting setup.
+- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads. A fixed matcap stores the soft key and two highlight widths. The wet coat uses the view angle, surface normal and material polish to sample directional reflections. Grain, bores, mineral veins, facets and magnet bands turn in object space. Magnet bands read the existing polarity. The material responses approximate a wet surface under one lighting setup.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
-- [Projected HRC](../radiance.js) packs four directional fields into a texture atlas. It extends dyadic rays, merges angular cones, rejects history when transmission changes and retains direction for broad reflections. A thin layer of mist samples light along the viewing ray above each visible surface. The transport domain is a water-plane cross-section. It cannot resolve arbitrary stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
+- [Projected HRC](../radiance.js) packs four directional fields into a texture atlas. It extends dyadic rays, merges angular cones, rejects history when transmission changes and retains direction for broad reflections. The water, meniscus and bead reflections share this field. Mist samples it twice along the projected eye ray with exponential attenuation. The transport domain is a water-plane cross-section. It cannot resolve arbitrary stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
+- **Diffuse bounce** uses the previous light update. Each bead samples the flow-adjusted irradiance just outside its surface, tints it with its material colour and returns a bounded fraction to the next solve. A cold start, resize or long gap clears this contribution. Extinction scales with cell length so a bead stays similarly opaque as resolution changes.
+- **Lighting budget** ranges from 64 × 64 at 8 Hz to 256 × 256 at 20 Hz during interaction. At rest the solver drops to 6 Hz, or 4 Hz with reduced motion. Unit rays read the medium directly. Caching the four-direction mean once per lighting update reduces each full-resolution diffuse lookup from four samples to one. Replacing the eight-copy unit atlas with this cache saves seven RGBA8 texels per cell, or 448 KiB at 128 × 128 and 1.75 MiB at 256 × 256.
 - The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock. Switching the view never reseeds the bowl.
 
 ## Reproduce
@@ -73,14 +76,14 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 
 | Mode | Draws per second | 95th percentile interval | Active tier |
 | --- | ---: | ---: | ---: |
-| Adaptive | 60.0 | 20.5 ms | 2 |
-| Battery saver | 30.0 | 36.1 ms | 1 |
-| High detail | 60.0 | 22.3 ms | 3 |
-| High detail at rest | 24.0 | 55.4 ms | 3 |
+| Adaptive | 60.0 | 18.6 ms | 2 |
+| Battery saver | 30.0 | 35.4 ms | 1 |
+| High detail | 60.0 | 22.1 ms | 3 |
+| High detail at rest | 24.0 | 54.5 ms | 3 |
 
-- Pose snapshots averaged 28.7 Hz in all active profiles. A separate 30-second switch test preserved 153 magnet flips, contact count and the five pose fields at each physics tick.
+- Pose snapshots averaged 28.7–28.8 Hz across active profiles. A separate 30-second switch test preserved 153 magnet flips, contact count and the five pose fields at each physics tick.
 - Injecting 42 ms display intervals stepped the adaptive backing store from 652 × 1411 to 500 × 1081 and then 378 × 819. Forcing WebGL2 unavailable selected the painted view and kept audio playing.
-- The directional light test gave red-channel values of 1, 34 and 92 behind an opaque, partially transmitting and clear obstacle respectively.
+- The directional light test gave red-channel values of 1, 34 and 92 behind an opaque, partially transmitting and clear obstacle respectively. The vertical probes detected the emitter from above and below. A blue bead raised the blue channel on its shadowed side by 11.5–12.4 levels out of 255 across the 64, 128 and 256 grids. Resetting the light history restored the original readings.
 - Inspected the two lighting setups in portrait and landscape, including the moving beads during a stroke and their settling motion. Seeds 82487 and 8821 with 22 pieces covered all 11 finishes.
 - Touch tests in both builds verified picking after the controls dimmed, dragging and releasing, surface disturbance, resize, view switching, reduced motion, pause, background suspension, restoration and WebGL context loss.
 - The standalone and minified builds passed `test_lagoon.py` on Chromium. All existing browser checks passed, including both shoreline resize paths, playback and activation, touch, background audio and offline recovery. Desktop WebKit 27.2 rendered the packaged scene under a mobile viewport, resized it and switched to the painted view.
@@ -90,9 +93,9 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 
 The first 3D request starts shader compilation and bakes the matcap and grain in a worker. Browsers without workers can bake in short batches. The first return to 2D builds any missing bead and lamp textures across frames. Subsequent switches reuse these assets. The visible canvas, picking and stereo projection change together after the destination draws the current poses. An active drag stays in its original view through release.
 
-In desktop tests at 390 × 844 CSS pixels and DPR 2, the packaged page took 76 ms in Chromium and 60 ms in WebKit to switch from 2D to 3D for the first time. Starting from Midnight, the first switch to 2D took 68 ms and 66 ms respectively. With workers disabled, the 3D switch took 209 ms and 207 ms. These measurements cover the click through the canvas visibility change on this Mac.
+In earlier desktop tests at 390 × 844 CSS pixels and DPR 2, the packaged page took 76 ms in Chromium and 60 ms in WebKit to switch from 2D to 3D for the first time. Starting from Midnight, the first switch to 2D took 68 ms and 66 ms respectively. With workers disabled, the 3D switch took 209 ms and 207 ms. These measurements cover the click through the canvas visibility change on this Mac.
 
-`test_switch.py` holds back the worker response and verifies that the painted bowl and audio keep advancing, a canceled request stays canceled, and each destination has drawn before it becomes visible. Both builds passed with one audio worklet and one texture bake. Repeat switches measured 14–34 ms in the final Chromium run. Blocking WebGL2 separately left the painted view and audio running in both browsers.
+`test_switch.py` holds back the worker response and verifies that the painted bowl and audio keep advancing, a canceled request stays canceled, and each destination has drawn before it becomes visible. Both builds passed with one audio worklet and one texture bake. Repeat switches measured 14–35 ms in the final Chromium run. Blocking WebGL2 separately left the painted view and audio running in both browsers.
 
 ## Physical phone verification remaining
 
