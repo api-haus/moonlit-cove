@@ -12,6 +12,8 @@ typedef struct {
  float slip,filmLoss,edgeGain,hardness;
  int release,material,polarity;
  double flipAt;
+ U fieldSeed;
+ float fieldStrength,reach;
  float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget,bodyGain;
  Mode body,edge,grain;
 } Timber;
@@ -54,6 +56,11 @@ static float wake[PIECES],shear[PIECES];
 static Mode eddy[2];
 #ifdef CHECK
 static int emitted,magneticHits;
+// Isolated unit impulse through a copy of one body, leaving playback intact.
+void probeBody(int i){
+ Mode body=wood[i].body;
+ for(int n=0;n<4096;n++)output[n]=ring(&body,n==0);
+}
 int magnetContacts(void){return magneticHits;}
 int beadPolarity(int i){return wood[i].polarity;}
 int pocketsEmitted(void){return emitted;}
@@ -167,7 +174,7 @@ void bowlPopulation(int count,float spread,int style,float magnets){
  beadCount=count<6?6:count>PIECES?PIECES:count;
  sizeSpread=bounded(spread,0,1.5f);
  mixStyle=style<0||style>2?0:style;
- magnetChance=bounded(magnets,0,.45f);
+ magnetChance=bounded(magnets,0,1);
  populated=1;
 }
 int beadMaterial(int i){return wood[i].material;}
@@ -190,7 +197,7 @@ static void tuneBed(float pitch,float width){
 float woodCenter(int i){return wood[i].bodyHz;}
 void woodScale(int i,float ratio){
  Timber *b=wood+i;
- b->pitchTarget=bounded(ratio,.15f,6);
+ b->pitchTarget=bounded(ratio,.15f,32); // Allow deep bodies to reach unison at zero spread.
  if(!wet)tuneWood(b,b->pitchTarget);
 }
 void bowlMix(float timber,float water){
@@ -244,7 +251,7 @@ static int pickMaterial(U *rng){
  return FACETED_GLASS;
 }
 // Give the lower voices room even when the size draw is tightly clustered.
-// Rank once at startup. Keep the median, bright beads and all motion intact.
+// Rank once at startup, then voice the larger pieces by actual radius.
 static void voiceBowl(void){
  float original[PIECES];
  for(int i=0;i<beadCount;i++)original[i]=wood[i].bodyHz;
@@ -260,10 +267,17 @@ static void voiceBowl(void){
     b->bodyHz=ceilingHz;b->edgeHz*=ratio;b->grainHz*=ratio;
    }
   }
-  // Let a low body ring for several cycles beneath the edge of the tap.
+  // Give the larger bodies a lower, longer note. Keep a little more of
+  // the original edge so the contact still reads through the water.
+  float size=s((poses[i].r-.17f)/.055f);
+  float ratio=1-.32f*size;
+  b->bodyHz*=ratio;
+  b->edgeHz*=1-.21f*size;
+  b->grainHz*=1-.12f*size;
+  // A narrower body mode loses attack level, so restore part of that energy.
   float low=s((460-b->bodyHz)/260);
-  b->bodyWidth*=1-.32f*low;
-  b->bodyGain=.126f*(1+1.35f*low);
+  b->bodyWidth*=(1-.32f*low)*(1-.28f*size);
+  b->bodyGain=.126f*(1+1.35f*low)*(1+.25f*size);
   tuneWood(b,1);
  }
 }
@@ -295,7 +309,11 @@ static void bowlInit(U key){
    b->material=pickMaterial(&materialSeed);
    if(b->material==MAGNET){
     b->polarity=rand1(&materialSeed)<.5f?-1:1;
-    b->flipAt=t+2+7*rand1(&materialSeed);
+    b->flipAt=t+1.2+7*rand1(&materialSeed);
+    // Independent field clocks leave the population and splash draws alone.
+    b->fieldSeed=(key^((i+1)*0x9e3779b9u))|1;
+    b->fieldStrength=.64f+.66f*rand1(&b->fieldSeed);
+    b->reach=.19f+.16f*rand1(&b->fieldSeed);
    }
   }
   const BeadMaterial *m=materials+b->material;
@@ -402,7 +420,11 @@ static void poolStep(void){
   float oldX=b->dx,oldY=b->dy;
   float shoal=relief*(.55f*sine(.34f*p->x+.19f*p->y)+.45f*sine(.16f*p->x-.52f*p->y+.12f));
   float floorDrag=bounded(.3f+.7f*viscosity+.45f*shoal,.25f,3.6f);
-  if(b->polarity&&t>=b->flipAt){b->polarity=-b->polarity;b->flipAt=t+2.5f+6*poolRand();}
+  if(b->polarity&&t>=b->flipAt){
+   b->polarity=-b->polarity;
+   float dwell=rand1(&b->fieldSeed);
+   b->flipAt=t+1.4+8*dwell*dwell;
+  }
   if(i==grabbed){
    b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r);
    b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r);
@@ -432,11 +454,12 @@ static void poolStep(void){
    int polarity=b->polarity*c->polarity;
    U contact=1u<<j;
    if(polarity>=0||d>r+.055f)magneticLatch[i]&=~contact;
-   if(d>=r&&(!polarity||d>r+.27f))continue;
+   float reach=.5f*(b->reach+c->reach);
+   if(d>=r&&(!polarity||d>r+reach))continue;
    x/=d;y/=d;
    float w=c->mass/(c->mass+b->mass);
    if(polarity){
-    float pull=-polarity*.13f*s(1-(d-r)/.27f);
+    float pull=-polarity*.13f*b->fieldStrength*c->fieldStrength*s(1-(d-r)/reach);
     b->dx+=w*pull*x;b->dy+=w*pull*y;
     c->dx-=(1-w)*pull*x;c->dy-=(1-w)*pull*y;
    }

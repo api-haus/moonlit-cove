@@ -39,16 +39,35 @@ function take(e,duration,name,sr=rate,gesture){
 }
 if(process.argv[3]==='materials-test'){
  // Check the whole distribution for each seed, including the low end.
- let octaves=0,bright=0
+ let octaves=0,bright=0,magnets=0,deep=0
  for(let k=0;k<128;k++){
-  const e=make('live',rate,seed+k*7919,0,[16,1,0,.17])
+  const e=make('check',rate,seed+k*7919,0,[16,1,0,.42])
   const hz=Array.from({length:16},(_,i)=>e.woodCenter(i)).sort((a,b)=>a-b)
-  assert(hz[0]>140&&hz[0]<250&&hz[1]<350)
+  for(let j=0;j<16;j++)magnets+=Math.abs(e.beadPolarity(j))
+  if(hz[0]<150)deep++
+  assert(hz[0]>105&&hz[0]<250&&hz[1]<350)
   octaves+=Math.log2(hz.at(-1)/hz[0])/128
   if(hz.at(-1)>1000)bright++
  }
+ console.log('Mean magnets per bowl, bowls below 150 Hz',magnets/128,deep)
+ assert(magnets/128>6&&magnets/128<8&&deep>60)
  assert(octaves>2.5&&bright>=120)
  console.log('128 default bowls, mean octaves and count above 1 kHz',octaves,bright)
+ // The large wooden bead in this draw should have a deep, sustained body.
+ const bowl=make('check',rate,seed,0,[16,1,0,.42])
+ const low=Array.from({length:16},(_,i)=>bowl.woodCenter(i))
+ const i=low.indexOf(Math.min(...low))
+ assert(low[i]<145)
+ bowl.probeBody(i)
+ const impulse=new Float32Array(bowl.memory.buffer,bowl.buffer(),4096)
+ const power=offset=>impulse.subarray(offset,offset+960).reduce((sum,x)=>sum+x*x,0)
+ const decay=10*Math.log10(power(1920)/power(0))
+ console.log('Low bead Hz and decay after 40 ms in dB',low[i],decay)
+ assert(decay> -23&&decay< -5)
+ for(const chance of [0,1]){
+  const all=make('check',rate,seed,0,[22,1,0,chance])
+  for(let j=0;j<22;j++)assert.equal(Math.abs(all.beadPolarity(j)),chance)
+ }
  const seen=new Set(),palettes=new Set()
  for(let k=0;k<30;k++){
   const count=6+k%17, e=make('check',rate,seed+k*7919,0,[count,k%3===0?0:1,k%3,.20])
@@ -143,7 +162,7 @@ if(process.argv[3]==='room-test'){
  process.exit(0)
 }
 if(process.argv[3]==='room'){
- const e=make('live',rate,seed,0,[16,1,0,.17])
+ const e=make('live',rate,seed,0,[16,1,0,.42])
  e.bounds(1.6,1);e.bowl(1);e.bowlFluid(1,.32)
  e.drone(0);e.shore(0)
  take(e,36,'room',rate,(e,t,n)=>{

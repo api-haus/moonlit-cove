@@ -152,7 +152,7 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <div class="rangeHead"><label for="sizeSpread">Size spread</label><output id="sizeSpreadValue" for="sizeSpread"></output></div>
 <input type="range" id="sizeSpread" min="0" max="150" step="1" value="100">
 <div class="rangeHead"><label for="magnetChance">Magnet chance</label><output id="magnetChanceValue" for="magnetChance"></output></div>
-<input type="range" id="magnetChance" min="0" max="45" step="1" value="17">
+<input type="range" id="magnetChance" min="0" max="100" step="1" value="42">
 <div class="rangeHead"><label for="materialMix">Material mix</label><select id="materialMix"><option value="0">Mixed</option><option value="1">Wood-rich</option><option value="2">Stone &amp; glass</option></select></div>
 </details>
 </fieldset>

@@ -29,6 +29,10 @@ with sync_playwright() as pw:
             p.click('#settings')
             p.get_by_text('Bowl tuning', exact=True).click()
             p.get_by_text('Next bowl', exact=True).click()
+            magnets = p.get_by_role('slider', name='Magnet chance')
+            assert magnets.input_value() == '42'
+            magnets.fill('100')
+            assert magnets.get_attribute('aria-valuetext') == '100%'
             p.get_by_role('slider', name='Bead count').fill(str(expected_count))
             p.get_by_label('Material mix').select_option('2')
             p.get_by_text('Next bowl', exact=True).click()
