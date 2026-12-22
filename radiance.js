@@ -1,0 +1,102 @@
+// Four 90° frusta in a 2x2 atlas. A texel stores RGB radiance and
+// scalar transmission. Based on Freeman, Sannikov & Margel's 2D HRC
+// and the ray extension method in github.com/Yaazarai/Volumetric-HRC.
+function createRadiance(g,n){
+ const {target,pass,draw,release}=g;
+ const levels=Math.log2(n),size=2*n;
+ const medium=target(n,n);
+ const rays=Array.from({length:levels},(_,i)=>target(2*(n+(n>>i)),size));
+ const cones=[target(size,size),target(size,size)];
+ const history=[target(size,size),target(size,size)];
+ let current=0;
+ const layoutCode=`
+ uniform int span;
+ uniform int side;
+ ivec2 lane;
+ // Local coordinates travel left to right in all four quadrants.
+ ivec2 world(ivec2 p){
+  if(lane.x==1)p.x=side-1-p.x;
+  return lane.y==0?p:p.yx;
+ }
+ vec4 fetchRay(sampler2D source, int width, int plane, int y, int index){
+  int pitch=side+side/width;
+  if(y<0||y>=side||plane*width>=side)return vec4(0,0,0,1);
+  return texelFetch(source,lane*ivec2(pitch,side)+ivec2(plane*(width+1)+index,y),0);
+ }
+ vec4 joinLight(vec4 a, vec4 b){
+  return vec4(a.rgb+a.a*b.rgb,a.a*b.a);
+ }`;
+ const extend=pass(layoutCode+`
+ uniform sampler2D source;
+ vec4 chain(int plane,int y,int lo,int hi){
+  int d=span/2;
+  return joinLight(fetchRay(source,d,2*plane,y,lo),
+                   fetchRay(source,d,2*plane+1,y+2*lo-d,hi));
+ }
+ void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy),block=ivec2(side+side/span,side);
+  lane=p/block;p-=lane*block;
+  int plane=p.x/(span+1),index=p.x%(span+1);
+  if(span==1){
+   color=texelFetch(source,world(ivec2(plane,p.y)),0);
+  }else{
+   int lo=index/2,hi=(index+1)/2;
+   color=.5*(chain(plane,p.y,lo,hi)+chain(plane,p.y,hi,lo));
+  }
+ }`);
+ const merge=pass(layoutCode+`
+ uniform sampler2D segments,farther;
+ vec3 distant(int x,int y,int index){
+  if(x>=side||y<0||y>=side||span*2>=side)return vec3(0);
+  return texelFetch(farther,lane*side+ivec2(x+index,y),0).rgb;
+ }
+ // Each cone stores its mean, keeping narrow angles representable
+ // on normalized eight-bit targets. Weight children by their arc.
+ vec3 edge(int plane,int y,int ray,int child){
+  int dy=2*ray-span,x=plane*span;
+  vec4 r=fetchRay(segments,span,plane,y,ray);
+  if(plane%2==1)return r.rgb+r.a*distant(x+span,y+dy,child);
+  vec4 both=joinLight(r,fetchRay(segments,span,plane+1,y+dy,ray));
+  vec3 end=both.rgb+both.a*distant(x+2*span,y+2*dy,child);
+  if(span*2>=side)return end;
+  return .5*(distant(x,y,child)+end);
+ }
+ void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);lane=p/side;p-=lane*side;
+  int plane=p.x/span,i=p.x%span;
+  vec3 arc=atan(vec3(2*i,2*i+1,2*i+2)/float(span)-1.);
+  float weight=(arc.y-arc.x)/(arc.z-arc.x);
+  color=vec4(mix(edge(plane,p.y,i+1,2*i+1),edge(plane,p.y,i,2*i),weight),1.);
+ }`);
+ const resolve=pass(layoutCode+`
+ uniform sampler2D light,previous,scene,flow;
+ uniform float retain,extent;
+ uniform vec2 bounds;
+ void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);lane=p/side;p-=lane*side;
+  ivec2 xy=p;
+  vec2 uv=(vec2(xy)+.5)/float(side);
+  vec2 q=(uv-.5)*extent;
+  vec2 vel=(texture(flow,.5+.5*q/bounds).rg-128./255.)*2.55;
+  vec2 shift=clamp(uv-vel*retain/extent,vec2(.5/float(side)),vec2(1.-.5/float(side)));
+  vec4 old=texture(previous,(vec2(lane)+shift)*.5);
+  float tr=texelFetch(scene,xy,0).a;
+  vec3 fresh=texelFetch(light,lane*side+world(p),0).rgb;
+  float stable=(1.-smoothstep(.015,.13,abs(old.a-tr)))*(1.-smoothstep(.05,.4,length(fresh-old.rgb)));
+  color=vec4(mix(fresh,old.rgb,retain>0.?.48*stable:0.),tr);
+ }`);
+ return {
+  update(shader,uniforms,dt){
+   draw(shader,medium,uniforms);
+   for(let i=0;i<levels;i++)
+    draw(extend,rays[i],{side:n,span:1<<i,source:i?rays[i-1]:medium});
+   for(let i=levels-1;i>=0;i--)
+    draw(merge,cones[i%2],{side:n,span:1<<i,segments:rays[i],farther:cones[1-i%2]});
+   draw(resolve,history[1-current],{side:n,scene:medium,light:cones[0],previous:history[current],
+    flow:uniforms.flow,bounds:uniforms.bounds,extent:uniforms.extent,retain:dt});
+   current=1-current;
+   return history[current]
+  },
+  dispose(){[medium,...rays,...cones,...history].forEach(release)}
+ }
+}
