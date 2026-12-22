@@ -1,14 +1,7 @@
 // Four 90° frusta in a 2x2 atlas. A texel stores RGB radiance and
 // scalar transmission. Based on Freeman, Sannikov & Margel's 2D HRC
 // and the ray extension method in github.com/Yaazarai/Volumetric-HRC.
-function createRadiance(g,n){
- const {target,pass,draw,release}=g;
- const levels=Math.log2(n),size=2*n;
- const medium=target(n,n);
- const rays=Array.from({length:levels},(_,i)=>target(2*(n+(n>>i)),size));
- const cones=[target(size,size),target(size,size)];
- const history=[target(size,size),target(size,size)];
- let current=0;
+function radiancePrograms({pass}){
  const layoutCode=`
  uniform int span;
  uniform int side;
@@ -85,6 +78,16 @@ function createRadiance(g,n){
   float stable=(1.-smoothstep(.015,.13,abs(old.a-tr)))*(1.-smoothstep(.05,.4,length(fresh-old.rgb)));
   color=vec4(mix(fresh,old.rgb,retain>0.?.48*stable:0.),tr);
  }`);
+ return {extend,merge,resolve}
+}
+function createRadiance(g,n,{extend,merge,resolve}=radiancePrograms(g)){
+ const {target,draw,release}=g;
+ const levels=Math.log2(n),size=2*n;
+ const medium=target(n,n);
+ const rays=Array.from({length:levels},(_,i)=>target(2*(n+(n>>i)),size));
+ const cones=[target(size,size),target(size,size)];
+ const history=[target(size,size),target(size,size)];
+ let current=0;
  return {
   update(shader,uniforms,dt){
    draw(shader,medium,uniforms);

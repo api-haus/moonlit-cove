@@ -14,18 +14,40 @@ function bowlGL(gl){
   for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; out vec4 color;\n'+body]]){
    const s=gl.createShader(type);
    gl.shaderSource(s,header+src);gl.compileShader(s);
-   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
    gl.attachShader(program,s);gl.deleteShader(s)
   }
   gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  const result={program,uniforms:null};
+  shaders.set(body,result);return result
+ }
+ function reflect(shader){
+  const {program}=shader;
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+   const details=gl.getAttachedShaders(program)?.map(s=>gl.getShaderInfoLog(s)).join(' ');
+   throw Error(details||gl.getProgramInfoLog(program)||'WebGL program unavailable')
+  }
   const uniforms=[];
   for(let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++){
    const {name,type}=gl.getActiveUniform(program,i);
    uniforms.push({key:name.replace('[0]',''),loc:gl.getUniformLocation(program,name),type})
   }
-  const result={program,uniforms};
-  shaders.set(body,result);return result
+  shader.uniforms=uniforms
+ }
+ // Submit all programs before asking for any results. On implementations
+ // without parallel compilation, spread blocking queries across frames.
+ async function ready(){
+  const ext=gl.getExtension('KHR_parallel_shader_compile');
+  const pending=[...shaders.values()];
+  while(pending.length){
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+   if(gl.isContextLost())throw Error('WebGL context lost');
+   while(pending.length){
+    const shader=pending.at(-1);
+    if(ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR))break;
+    reflect(pending.pop());
+    if(!ext)break
+   }
+  }
  }
  function texture(w,h,data=null,repeat=false){
   const tex=gl.createTexture();
@@ -53,6 +75,7 @@ function bowlGL(gl){
  function draw(shader,dest,params,instances=0){
   gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);
   gl.viewport(0,0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
+  if(!shader.uniforms)reflect(shader);
   gl.useProgram(shader.program);
   let unit=0;
   for(const {key,loc,type} of shader.uniforms){
@@ -72,5 +95,5 @@ function bowlGL(gl){
   if(instances)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,target,texture,draw,release}
+ return {pass,target,texture,draw,release,ready}
 }

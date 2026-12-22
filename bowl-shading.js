@@ -1,6 +1,6 @@
 // Fixed lighting in camera space. Channels store soft irradiance, a
 // warm area light, the broad wet lobe and a cool grazing reflection.
-function bakeBowlMaps(g){
+async function bakeBowlMaps(caustics,softened,yieldFrame){
  const n=256,cap=new Uint8ClampedArray(n*n*4),tile=new Uint8ClampedArray(n*n*4);
  let seed=1907;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -17,6 +17,7 @@ function bakeBowlMaps(g){
  }
  const field=caustics(n,17),soft=softened(field,n);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  if(yieldFrame&&!i&&j%24===0)await yieldFrame();
   const k=(j*n+i)*4,x=(i+.5)*2/n-1,y=(j+.5)*2/n-1,z=Math.sqrt(Math.max(0,1-x*x-y*y));
   const key=Math.max(0,-.54*x-.65*y+.53*z);
   const spot=(u,v,a,b)=>Math.exp(-(((x-u)/a)**2+((y-v)/b)**2));
@@ -30,7 +31,27 @@ function bakeBowlMaps(g){
   tile[k+2]=edge*(soft[k/4]*9+field[k/4]*7);
   tile[k+3]=255*rand()
  }
- return {cap:g.texture(n,n,new Uint8Array(cap.buffer)),grain:g.texture(n,n,new Uint8Array(tile.buffer),true)}
+ return {n,cap:new Uint8Array(cap.buffer),grain:new Uint8Array(tile.buffer)}
+}
+
+// Transfer the baked bytes once. Keep the worker self-contained so the
+// offline HTML needs no extra URL fetches or module loader.
+async function prepareBowlMaps(){
+ let worker,url;
+ try{
+  const source=`(${bakeBowlMaps})(${caustics},${softened}).then(m=>postMessage(m,[m.cap.buffer,m.grain.buffer]))`;
+  url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  worker=new Worker(url);
+  return await new Promise((resolve,reject)=>{
+   worker.onmessage=e=>resolve(e.data);
+   worker.onerror=reject
+  })
+ }catch{
+  return bakeBowlMaps(caustics,softened,()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+ }finally{
+  worker?.terminate();
+  if(url)URL.revokeObjectURL(url)
+ }
 }
 
 function bowlShaders(g){

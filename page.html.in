@@ -85,6 +85,10 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 #sea #lagoon{display:none}
 .playing.pool.lagoon #sea #lagoon{display:block}
 .playing.pool.lagoon #sea :is(#caustic,#basin){display:none}
+#switchView{display:none;position:absolute;top:max(var(--edge),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left));width:44px;height:44px;padding:0;color:#fff5e3;opacity:.8}
+#switchView span{display:block;border-radius:14px;border:1px solid #fff5e369;background:#081527a6;line-height:26px;font-size:13px;font-weight:600;letter-spacing:.04em}
+.playing.pool #switchView{display:block}
+.playing.pool #switchView:is(:hover,:focus-visible){opacity:1;color:var(--gold)}
 .playing.pool #depth canvas{animation-play-state:paused}
 .playing.pool #action{top:92%;height:clamp(44px,11%,100px);width:72px;left:calc(50% - 36px);--mark:clamp(64px,10vmin,96px)}
 .playing.pool main{touch-action:none}
@@ -122,6 +126,7 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 </svg>
 <span id="tap" role="status">Tap anywhere to listen</span>
 </button>
+<button id="switchView" aria-label="Switch to 3D"><span>3D</span></button>
 <button id="settings" aria-label="Settings" aria-controls="prefs" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
 <aside id="prefs" hidden aria-label="Playback settings">
 <div class="rangeHead"><span class="small">Listening</span><button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -219,7 +224,7 @@ class NightWater extends AudioWorkletProcessor{
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
    this.surface=new Float32Array(e.memory.buffer,e.surfaceState(),centers.length*3);
    const project=view=>{this.depth=!!view[0];e.bowlView(...view)};
-   project(p.projection);
+   project(p.projection);this.preview=p.preview;
    this.visuals=p.visuals;this.until=0;
    this.port.onmessage=({data:m})=>{
     if('visuals' in m){this.visuals=m.visuals;this.until=0}
@@ -227,6 +232,7 @@ class NightWater extends AudioWorkletProcessor{
     if(m.bowlSettings)tuneBowl(m.bowlSettings);
     if(m.bounds)e.bounds(...m.bounds);
     if(m.projection)project(m.projection);
+    if('preview' in m){this.preview=m.preview;this.until=0}
     if(m.stir)e.stir(...m.stir);
     if(m.grab)e.grabBead(...m.grab);
     if('stop' in m)e.stop(m.stop);
@@ -248,8 +254,9 @@ class NightWater extends AudioWorkletProcessor{
    for(let i=0;i<len;i++){a[i+pos]=this.out[2*i];b[i+pos]=this.out[2*i+1]}
   }
   if(this.visuals&&(this.until-=n)<=0){
-   if(this.pool&&this.depth)e.surfaceState();
-   this.port.postMessage({surface:this.pool&&this.depth?this.surface:null,t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
+   const surface=this.pool&&(this.depth||this.preview);
+   if(surface)e.surfaceState();
+   this.port.postMessage({surface:surface?this.surface:null,t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
   }
   if(e.finished()){this.port.postMessage('end');return false}
   return true

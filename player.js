@@ -100,6 +100,7 @@ function reveal(){
 function togglePanel(show){
  prefs.hidden=!show;
  action.inert=show;
+ switchView.inert=show;
  id('settings').setAttribute('aria-expanded',String(show));
  if(show)id('close').focus();else id('settings').focus({preventScroll:true});
  reveal()
@@ -157,7 +158,7 @@ async function begin(){
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
   if(s!==session)return;
   s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
-   processorOptions:{visuals:visualsOn,bounds:waterSize(),projection:projection(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),bowlSettings:bowlSettings()}});
+   processorOptions:{preview:wants3D(),visuals:visualsOn,bounds:waterSize(),projection:projection(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),bowlSettings:bowlSettings()}});
   s.output=ctx.createGain();s.output.gain.value=gain();
   s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
   s.node.port.onmessage=({data})=>{
@@ -310,27 +311,53 @@ window.addEventListener('pagehide',()=>{if(session)finish(session)});
 const basin=id('basin'),caustic=id('caustic'),pool=id('pool');
 let stirring=null,grabbedBead=-1;
 const lagoon=id('lagoon'),chooser=id('bowlView');
-let scene,deep=false,wetState,previousDraw;
+const switchView=id('switchView'),wants3D=()=>chooser.value!=='flat';
+let scene,preparing,deep=false,wetState,previousDraw,last3D='lagoon';
 function projection(){
  const [scale,s,,inv]=bowlCamera(waterSize());
  return deep?[scale,s*inv]:[0,0]
 }
-function selectBowl(){
- if(stirring!==null)releaseHand();
- deep=chooser.value!=='flat';
+// A selection is a request. Keep picking and stereo on the visible view
+// until the replacement has drawn the current poses in the same frame.
+function showBowl(use3D){
+ if(deep===use3D)return;
+ deep=use3D;
  document.body.classList.toggle('lagoon',deep);
- id('qualityRow').hidden=!deep;
- cancelAnimationFrame(frame);frame=0;view=cache=null;previousDraw=undefined;
- scene?.wake();
  session?.node?.port.postMessage({projection:projection()})
 }
+function selectBowl(){
+ const requested=wants3D();
+ if(requested)last3D=chooser.value;
+ id('qualityRow').hidden=!requested;
+ const target=requested?'2D':'3D';
+ switchView.firstElementChild.textContent=target;
+ switchView.setAttribute('aria-label','Switch to '+target);
+ session?.node?.port.postMessage({preview:requested});
+ scene?.wake();
+ if(mode==='live'&&pool.checked&&visualsOn&&goal&&!frame)frame=requestAnimationFrame(drawBowl)
+}
 function fallback(error){
- console.warn('Azure bowl',error);
- chooser.value='flat';scene=null;selectBowl();
+ console.warn('3D bowl',error);
+ preparing=scene=null;
+ if(!wants3D()&&!deep)return;
+ chooser.value='flat';selectBowl();
  report('3D is unavailable. The painted bowl will keep playing.')
+}
+function prepareScene(){
+ if(scene||preparing)return;
+ const request=preparing=createBowlView(lagoon);
+ request.then(ready=>{
+  if(preparing!==request)return;
+  preparing=null;scene=ready;
+  if(wants3D()&&mode==='live'&&pool.checked&&visualsOn&&goal&&!frame)frame=requestAnimationFrame(drawBowl)
+ },error=>{if(preparing===request)fallback(error)})
 }
 lagoon.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('context lost')});
 chooser.onchange=selectBowl;
+switchView.onclick=()=>{
+ chooser.value=wants3D()?'flat':last3D;
+ selectBowl()
+};
 id('quality').onchange=()=>scene?.wake();
 window.addEventListener('cove-layer',()=>scene?.wake());
 window.addEventListener('cove-picture',()=>scene?.wake());
@@ -480,11 +507,11 @@ function lamp(field,n,x,y,r,rgb,phase){
  return {pool,soft,rim,x,y,r,phase}
 }
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
-function lights(palette,seed){
+function* lights(palette,seed){
  const n=256,offset=(seed>>>12)&1023;
- return [lamp(caustics(n,8+offset),n,-.19,.05,620,palette.lampColors[0],0),
-         lamp(caustics(n,197+offset),n,.24,-.22,495,palette.lampColors[1],2.3),
-         lamp(caustics(n,441+offset),n,.32,.28,402,palette.lampColors[2],4)]
+ yield lamp(caustics(n,8+offset),n,-.19,.05,620,palette.lampColors[0],0);
+ yield lamp(caustics(n,197+offset),n,.24,-.22,495,palette.lampColors[1],2.3);
+ yield lamp(caustics(n,441+offset),n,.32,.28,402,palette.lampColors[2],4)
 }
 function illuminate(c,t,w,h,displayScale){
  c.globalCompositeOperation='lighter';
@@ -498,13 +525,13 @@ function illuminate(c,t,w,h,displayScale){
  }
  c.globalCompositeOperation='source-over'
 }
-let view,goal,frame,cache,lastGlow=-Infinity,nextBowlFrame=0;
+let view,goal,frame,cache,painting,lastGlow=-Infinity,nextBowlFrame=0;
 function restyleBowl(){
  session.palette=makeBowlPalette(session.seed,id('bowlHarmony').value,id('bowlMood').value);
  const rgb=session.palette.colors[0].map(x=>Math.round(x*.087));
  caustic.style.setProperty('--bowl-water','rgba('+rgb.join(',')+',.80)');
  cancelAnimationFrame(frame);frame=0;
- cache=null;view=null;lastGlow=-Infinity;
+ cache=painting=view=goal=wetState=null;lastGlow=-Infinity;
  id('bowlMood').options[0].textContent='Surprise me · '+session.palette.name
 }
 const bowlInterval=1000/30,glowInterval=1000/12;
@@ -552,49 +579,65 @@ function drawGlow(now){
  illuminate(c,calm.matches?0:now*.001,width/scale,height/scale,displayScale)
 }
 calm.addEventListener('change',()=>{lastGlow=-Infinity});
+// Slice a cold return to 2D across frames. The preceding 3D view keeps
+// running. Retain both caches on subsequent switches in this session.
+function* paintedBowl(data){
+ const {palette,materials,seed}=session;
+ const sprites=[];
+ for(let i=0;i<data.length/5;i++){
+  const type=materials?.[i]??0;
+  const accent=i%5===0?(i+type+1)%palette.colors.length:i%3===0?1:0;
+  sprites.push(beadSprite(i+(seed&127),data[5*i+2],type,palette.colors[accent]));
+  yield
+ }
+ sprites.lamps=[];
+ for(const light of lights(palette,seed)){sprites.lamps.push(light);yield}
+ sprites.shadow=tile(128,c=>arc(c,0,0,64,glaze(c,0,0,64,'#00021af0','#00021abc','#00021a00')));
+ sprites.light=tile(256,c=>{
+  arc(c,0,0,123,glaze(c,-28,-41,170,'#49325660','#120c347b','#0b072a9a','#05041bea','#040719'));
+  arc(c,0,0,118,'#ffc78455',3,3.5,5.3);
+
+  arc(c,-45,-80,28,glaze(c,-45,-80,28,'#fff2d88c','#fff2d800'));
+  arc(c,-56,-82,6,'#ffdcb994')
+ })
+ return sprites
+}
 function paintBowl(data,surface){
  goal=data;
- if(deep){
-  if(!surface)return;
-  wetState=surface;
-  if(!frame)frame=requestAnimationFrame(drawBowl);
-  return
- }
- if(!cache){
-  const {palette,materials,seed}=session;
-  cache=Array.from({length:data.length/5},(_,i)=>{
-   const type=materials?.[i]??0;
-   const accent=i%5===0?(i+type+1)%palette.colors.length:i%3===0?1:0;
-   return beadSprite(i+(seed&127),data[5*i+2],type,palette.colors[accent])
-  });
-  cache.lamps=lights(palette,seed);
-  cache.shadow=tile(128,c=>arc(c,0,0,64,glaze(c,0,0,64,'#00021af0','#00021abc','#00021a00')));
-  cache.light=tile(256,c=>{
-   arc(c,0,0,123,glaze(c,-28,-41,170,'#49325660','#120c347b','#0b072a9a','#05041bea','#040719'));
-   arc(c,0,0,118,'#ffc78455',3,3.5,5.3);
-
-   arc(c,-45,-80,28,glaze(c,-45,-80,28,'#fff2d88c','#fff2d800'));
-   arc(c,-56,-82,6,'#ffdcb994')
-  })
- }
+ wetState=surface;
  if(!frame)frame=requestAnimationFrame(drawBowl)
 }
 function drawBowl(now){
  frame=0;
  if(mode!=='live'||!pool.checked||document.hidden||document.body.classList.contains('dark')){view=null;return}
- if(deep){
+ if(wants3D())prepareScene();
+ if(!wants3D()&&!cache){
+  painting??=paintedBowl(goal);
+  const start=performance.now();
+  do{
+   const batch=painting.next();
+   if(batch.done){cache=batch.value;painting=null;break}
+  }while(!deep||!scene||performance.now()-start<3)
+ }
+ // Finish a drag in the coordinate system where it began.
+ const stay=stirring!==null&&view;
+ const use3D=stay?deep:wants3D()||(deep&&!cache);
+ if(use3D&&scene&&wetState){
   try{
-   scene??=createBowlView(lagoon);
+   if(!deep)scene.wake();
    if(!view||view.length!==goal.length||!previousDraw||now-previousDraw>250)view=goal.slice();
    const dt=Math.min(80,now-(previousDraw||now));
    previousDraw=now;
    const smooth=1-Math.exp(-dt/29),grab=1-Math.exp(-dt/12);
    for(let j=0;j<goal.length;j++)view[j]+=(goal[j]-view[j])*((j/5|0)===grabbedBead?grab:smooth);
    scene.render(now,view,wetState,session,calm.matches,stirring!==null,id('quality').value);
+   showBowl(true);
    if(!calm.matches)frame=requestAnimationFrame(drawBowl)
   }catch(error){fallback(error)}
   return
  }
+ if(!cache)return;
+ if(deep){nextBowlFrame=0;lastGlow=-Infinity}
  if(now+1<nextBowlFrame){frame=requestAnimationFrame(drawBowl);return}
  nextBowlFrame=now+bowlInterval;
  fitBowlBudget(now);
@@ -637,6 +680,7 @@ function drawBowl(now){
   }
   c.restore()
  }
+ showBowl(false);
  // Pose updates wake the renderer. Keep interpolating between updates only
  // while stirring or while the current is carrying the pieces quickly.
  if(!calm.matches && (stirring!==null||moving))frame=requestAnimationFrame(drawBowl)

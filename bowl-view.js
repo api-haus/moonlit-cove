@@ -8,11 +8,14 @@ function bowlPointer(x,y,bounds){
  const Y=y/(scale*c+y*s*inv);
  return [x*(1-Y*s*inv)/scale,Y].map((v,i)=>Math.max(-bounds[i],Math.min(bounds[i],v)))
 }
-function createBowlView(canvas){
+async function createBowlView(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
- const g=bowlGL(gl),shader=bowlShaders(g);
- const params={...bakeBowlMaps(g),sphere:new Float32Array(88),finish:new Float32Array(88),
+ const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g);
+ const [{n,cap,grain}]=await Promise.all([prepareBowlMaps(),g.ready()]);
+ if(gl.isContextLost())throw Error('WebGL context lost');
+ const params={cap:g.texture(n,n,cap),grain:g.texture(n,n,grain,true),
+  sphere:new Float32Array(88),finish:new Float32Array(88),
   pigment:new Float32Array(88),clock:0};
  const profiles=[
   // pixel budget, light side, active light Hz, fluid side, fluid Hz
@@ -29,7 +32,7 @@ function createBowlView(canvas){
   params.bounds=bounds;params.camera=bowlCamera(bounds);
   params.extent=2.12*Math.max(...bounds);params.lightSize=n;
   g.release(params.flow);g.release(params.contacts);hrc?.dispose();
-  hrc=createRadiance(g,n);fluid=createBowlFlow(bounds,cells);
+  hrc=createRadiance(g,n,programs);fluid=createBowlFlow(bounds,cells);
   params.flow=g.texture(fluid.w,fluid.h);
   params.contacts=g.target(Math.ceil(canvas.width*.59),Math.ceil(canvas.height*.59));
   lastLight=lastWater=undefined;
