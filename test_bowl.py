@@ -1,4 +1,4 @@
-"""Default bowl, real AudioWorklet, stir, pause, release and disable."""
+"""Painted bowl, real AudioWorklet, stir, pause, release and disable."""
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import sys
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
                 }
             };
         ''')
-        p.goto(url)
+        p.goto(url.split('#')[0]+'#2d')
         assert p.is_checked('#pool')
         expected_count=11 if w>500 else 16
         if expected_count!=16:

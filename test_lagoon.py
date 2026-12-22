@@ -63,11 +63,13 @@ with sync_playwright() as pw:
     p.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
     p.set_default_timeout(10000)
     p.add_init_script(instrument)
-    p.goto(target+'#3d')
+    p.goto(target)
+    assert p.input_value('#bowlView')=='lagoon'
     p.eval_on_selector('#beadCount',"(e)=>e.value=22")
     p.eval_on_selector('#screen',"(e)=>e.value=1")
     p.click('#action')
     p.wait_for_function('stats.draw.length>=8&&window.film')
+    assert p.get_by_role('button',name='Switch to 2D').count()==1
     assert p.evaluate('film.length===66&&poses.length===110&&project[0]>0')
     print(p.evaluate("""()=>{const gl=lagoon.getContext('webgl2');
       return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),

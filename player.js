@@ -686,6 +686,7 @@ function drawBowl(now){
  if(!calm.matches && (stirring!==null||moving))frame=requestAnimationFrame(drawBowl)
 }
 
-if(location.hash==='#3d'){chooser.value='lagoon';selectBowl()}
+chooser.value=location.hash==='#2d'?'flat':'lagoon';
+selectBowl();
 state('idle');
 if(document.hidden)visibility();

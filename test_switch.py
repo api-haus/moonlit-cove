@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         page.on('pageerror',lambda error: errors.append(str(error)))
         page.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
         page.add_init_script(probe)
-        page.goto(Path(target).resolve().as_uri())
+        page.goto(Path(target).resolve().as_uri()+'#2d')
         page.tap('#action')
         page.wait_for_function('check.flat>=3')
         button=page.locator('#switchView')
