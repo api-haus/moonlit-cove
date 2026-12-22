@@ -12,6 +12,7 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 
 ## Picture and interaction
 - [x] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
+- [ ] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
 - [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
 - [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
