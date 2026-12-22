@@ -14,6 +14,9 @@ function radiancePrograms({pass}){
  vec4 fetchRay(sampler2D source, int width, int plane, int y, int index){
   int pitch=side+side/width;
   if(y<0||y>=side||plane*width>=side)return vec4(0,0,0,1);
+  // The two unit rays share one medium cell for all four directions.
+  // Read it in place instead of storing eight copies of the source.
+  if(width==1)return texelFetch(source,world(ivec2(plane,y)),0);
   return texelFetch(source,lane*ivec2(pitch,side)+ivec2(plane*(width+1)+index,y),0);
  }
  vec4 joinLight(vec4 a, vec4 b){
@@ -30,12 +33,8 @@ function radiancePrograms({pass}){
   ivec2 p=ivec2(gl_FragCoord.xy),block=ivec2(side+side/span,side);
   lane=p/block;p-=lane*block;
   int plane=p.x/(span+1),index=p.x%(span+1);
-  if(span==1){
-   color=texelFetch(source,world(ivec2(plane,p.y)),0);
-  }else{
-   int lo=index/2,hi=(index+1)/2;
-   color=.5*(chain(plane,p.y,lo,hi)+chain(plane,p.y,hi,lo));
-  }
+  int lo=index/2,hi=(index+1)/2;
+  color=.5*(chain(plane,p.y,lo,hi)+chain(plane,p.y,hi,lo));
  }`);
  const merge=pass(layoutCode+`
  uniform sampler2D segments,farther;
@@ -67,14 +66,17 @@ function radiancePrograms({pass}){
  uniform vec2 bounds;
  void main(){
   ivec2 p=ivec2(gl_FragCoord.xy);lane=p/side;p-=lane*side;
-  ivec2 xy=p;
-  vec2 uv=(vec2(xy)+.5)/float(side);
+  // Resolve starts in world coordinates. Undo the axis swap before
+  // the mirror, in reverse order to the ray-to-world transform.
+  ivec2 local=lane.y==0?p:p.yx;
+  if(lane.x==1)local.x=side-1-local.x;
+  vec2 uv=(vec2(p)+.5)/float(side);
   vec2 q=(uv-.5)*extent;
   vec2 vel=(texture(flow,.5+.5*q/bounds).rg-128./255.)*2.55;
   vec2 shift=clamp(uv-vel*retain/extent,vec2(.5/float(side)),vec2(1.-.5/float(side)));
   vec4 old=texture(previous,(vec2(lane)+shift)*.5);
-  float tr=texelFetch(scene,xy,0).a;
-  vec3 fresh=texelFetch(light,lane*side+world(p),0).rgb;
+  float tr=texelFetch(scene,p,0).a;
+  vec3 fresh=texelFetch(light,lane*side+local,0).rgb;
   float stable=(1.-smoothstep(.015,.13,abs(old.a-tr)))*(1.-smoothstep(.05,.4,length(fresh-old.rgb)));
   color=vec4(mix(fresh,old.rgb,retain>0.?.48*stable:0.),tr);
  }`);
@@ -83,16 +85,17 @@ function radiancePrograms({pass}){
 function createRadiance(g,n,{extend,merge,resolve}=radiancePrograms(g)){
  const {target,draw,release}=g;
  const levels=Math.log2(n),size=2*n;
- const medium=target(n,n);
- const rays=Array.from({length:levels},(_,i)=>target(2*(n+(n>>i)),size));
+ const rays=[target(n,n)];
+ for(let i=1;i<levels;i++)rays.push(target(2*(n+(n>>i)),size));
+ const medium=rays[0];
  const cones=[target(size,size),target(size,size)];
  const history=[target(size,size),target(size,size)];
  let current=0;
  return {
   update(shader,uniforms,dt){
    draw(shader,medium,uniforms);
-   for(let i=0;i<levels;i++)
-    draw(extend,rays[i],{side:n,span:1<<i,source:i?rays[i-1]:medium});
+   for(let i=1;i<levels;i++)
+    draw(extend,rays[i],{side:n,span:1<<i,source:rays[i-1]});
    for(let i=levels-1;i>=0;i--)
     draw(merge,cones[i%2],{side:n,span:1<<i,segments:rays[i],farther:cones[1-i%2]});
    draw(resolve,history[1-current],{side:n,scene:medium,light:cones[0],previous:history[current],
@@ -100,6 +103,6 @@ function createRadiance(g,n,{extend,merge,resolve}=radiancePrograms(g)){
    current=1-current;
    return history[current]
   },
-  dispose(){[medium,...rays,...cones,...history].forEach(release)}
+  dispose(){[...rays,...cones,...history].forEach(release)}
  }
 }

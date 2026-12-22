@@ -5,7 +5,7 @@ with sync_playwright() as p:
  exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell'),None)
  b=p.chromium.launch(executable_path=str(exe) if exe else None,args=['--enable-unsafe-swiftshader'])
  page=b.new_page()
- page.on('console',lambda msg:print(msg.text))
+ page.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
  for name in ('bowl-gl.js','radiance.js'):page.add_script_tag(path=name)
  result=page.evaluate('''()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
@@ -20,13 +20,56 @@ with sync_playwright() as p:
  const data=new Uint8Array(4);
  function get(x,y){gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,data);return [...data]}
  const probes=[get(26,32),get(64+26,32),get(64+44,32),get(64+44,42),get(8,32)];
+ probes.push(get(18,64+18),get(64+18,64+18),get(64+18,64+46));
  params.glass=.6;h.update(shader,params,0);probes.push(get(64+44,32));
  params.glass=1;h.update(shader,params,0);probes.push(get(64+44,32));
  return [gl.getError(),...probes]
 }''')
 
- error,away,lit,shadow,edge,left,glass,open_ray=result
+ error,away,lit,shadow,edge,left,down,above,up,glass,open_ray=result
  assert not error and lit[0]>180 and left[0]>180 and away[0]<3
+ assert min(down[0],up[0])>25 and above[0]<3,result
  assert shadow[0]<5 and edge[0]>30 and lit[0]>lit[1]>lit[2]
  assert shadow[0]<glass[0]<open_ray[0]
  print("Directional light probes",result)
+
+ # Probe the actual bowl shaders with a stationary blue reflector. Disable
+ # temporal blending in the solver to isolate re-injected diffuse light.
+ page.add_script_tag(path="bowl-shading.js")
+ error,profiles=page.evaluate('''()=>{
+ const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
+ const shaders=bowlShaders(g),programs=radiancePrograms(g);
+ const neutral=g.texture(1,1,new Uint8Array([128,128,128,128]));
+ function sample(n){
+  const h=createRadiance(g,n,programs);
+  const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],
+   flow:neutral,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
+   sphere:[0,0,0,.26],finish:[0,0,0,0],pigment:[0,0,1,0]};
+  function solve(age){
+   params.feedbackAge=age;
+   params.radiance=h.update(shaders.medium,params,0);
+   g.draw(shaders.integrate,params.irradiance,params);
+   const pixels=new Uint8Array(n*n*4);
+   gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+   // A patch of water just outside the unlit side of the bead.
+   let local=0,count=0,total=0;
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const blue=pixels[4*(y*n+x)+2];
+    if(x>=.65*n&&x<.71*n&&Math.abs(y-n/2)<.06*n){local+=blue;count++}
+    total+=blue;
+   }
+   return [local/count,total/(n*n)]
+  }
+  const cold=solve(0),bounce=solve(.08),reset=solve(0);
+  h.dispose();g.release(params.irradiance);
+  return [cold[0],bounce[0],reset[0],bounce[1]]
+ }
+ const results=[64,128,256].map(sample);
+ return [gl.getError(),results]
+}''')
+ print("Blue on shadow side before bounce, after bounce, after reset and field mean",profiles)
+ assert not error
+ for cold,bounce,reset,mean in profiles:
+  assert bounce>cold+3 and cold==reset
+ means=[row[-1] for row in profiles]
+ assert max(means)-min(means)<10

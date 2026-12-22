@@ -31,8 +31,9 @@ async function createBowlView(canvas){
   params.resolution=[canvas.width,canvas.height];
   params.bounds=bounds;params.camera=bowlCamera(bounds);
   params.extent=2.12*Math.max(...bounds);params.lightSize=n;
-  g.release(params.flow);g.release(params.contacts);hrc?.dispose();
+  g.release(params.flow);g.release(params.contacts);g.release(params.irradiance);hrc?.dispose();
   hrc=createRadiance(g,n,programs);fluid=createBowlFlow(bounds,cells);
+  params.irradiance=g.target(n,n);
   params.flow=g.texture(fluid.w,fluid.h);
   params.contacts=g.target(Math.ceil(canvas.width*.59),Math.ceil(canvas.height*.59));
   lastLight=lastWater=undefined;
@@ -84,7 +85,9 @@ async function createBowlView(canvas){
   const hz=still?4:idle?6:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
    const dt=lastLight&&now-lastLight<350?(now-lastLight)*.001:0;
+   params.feedbackAge=dt;
    params.radiance=hrc.update(shader.medium,params,dt);
+   g.draw(shader.integrate,params.irradiance,params);
    lastLight=now
   }
   params.age=Math.min(.15,(now-lastLight)*.001);

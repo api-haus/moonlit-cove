@@ -19,9 +19,9 @@ async function bakeBowlMaps(caustics,softened,yieldFrame){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   if(yieldFrame&&!i&&j%24===0)await yieldFrame();
   const k=(j*n+i)*4,x=(i+.5)*2/n-1,y=(j+.5)*2/n-1,z=Math.sqrt(Math.max(0,1-x*x-y*y));
-  const key=Math.max(0,-.54*x-.65*y+.53*z);
+  const key=Math.max(0,(.32-.54*x-.65*y+.53*z)/1.32);
   const spot=(u,v,a,b)=>Math.exp(-(((x-u)/a)**2+((y-v)/b)**2));
-  cap[k]=49+194*Math.sqrt(key);
+  cap[k]=24+223*key**.85;
   cap[k+1]=255*(spot(-.32,-.42,.084,.065)+.77*spot(-.44,-.345,.046,.046)
      +.73*spot(.51,-.67,.23,.034)+.29*spot(-.27,-.43,.27,.11));
   cap[k+2]=255*(.81*spot(-.31,-.4,.33,.25)+.45*spot(.46,-.63,.39,.16));
@@ -97,50 +97,75 @@ function bowlShaders(g){
   return .62*a+.47*b+1.65*a*b;
  }
  `;
- // A water-plane cross-section of the visible scene. The four walls,
- // illuminated shallows and local wakes inject light under the same key.
+ // Transport through the projected water plane. Express extinction per
+ // world unit so changing the cascade spacing preserves optical depth.
  const medium=g.pass(common+`
  uniform int count,lightSize;
+ uniform sampler2D irradiance;
+ uniform float feedbackAge;
  void main(){
   vec2 p=(uv-.5)*extent;
   float d=wall(p),cell=extent/float(lightSize);
+  if(d>.05){color=vec4(0);return;}
   vec4 f=fluid(p);
-  float veil=.18+.28*texture(grain,p*.38+clock*.009).r+.18*abs(f.b);
+  float shallow=1.-depthAt(p),focus=caustic(p+.08*f.rg);
+  float shaft=exp(-sq((.62*p.x+.43*p.y+.21)*1.46));
+  float veil=.32+.36*texture(grain,p*.38+clock*.009).r+.3*abs(f.b);
   float transmit=exp(-cell*veil);
-  vec3 shallow=mix(vec3(.03,.73,1.),vec3(.06,.29,1.),night);
-  vec3 light=mix(vec3(.09,.19,.64),shallow,1.-depthAt(p));
-  light+=.54*accent*caustic(p+.1*f.rg);
-  light=mix(light,vec3(.09,.018,.54)+vec3(.02,.44,.79)*sq(1.-depthAt(p)),night);
+  vec3 light=mix(vec3(.025,.17,.56),vec3(.015,.89,1.),shallow)+.32*accent*focus;
+  light=mix(light,vec3(.032,.005,.25)+vec3(.01,.13,.63)*shallow,night);
   vec3 emission=light*(1.-transmit);
-  float rim=exp(-max(0.,-d)*29.);
+  // Submerged caustics and the illuminated lip supply the incoming
+  // directions. The same sources reach the mist, water and wet coat.
   float beam=.5+.5*sin(3.8*p.y-2.4*p.x+1.);
-  float source=rim*(.17+.78*pow(beam,4.));
+  float rim=exp(-sq(d*24.))*(1.2+39.*sq(sq(beam)));
   vec3 key=mix(vec3(.1,.68,1.),vec3(1.,.68,.29),smoothstep(.12,.9,-p.x-.7*p.y));
-  key=mix(key,mix(vec3(.027,.2,1.),vec3(.6,.012,.98),beam),night);
-  if(d>.035){color=vec4(0);return;}
-  emission+=source*key;
-  transmit*=1.-source;
+  key=mix(key,mix(vec3(.012,.22,1.),vec3(.72,.016,.96),beam),night);
+  float pool=(.31+3.*shaft)*sq(shallow)+1.65*focus+.7*abs(f.b);
+  vec3 blue=mix(vec3(.12,.94,1.),vec3(.012,.46,1.),night);
+  float tr=exp(-cell*(pool+rim));
+  emission=emission*tr+mix(blue,key,rim/max(.001,rim+pool))*(1.-tr);
+  transmit*=tr;
   for(int i=0;i<22;i++){
    if(i>=count)break;
    vec2 delta=p-sphere[i].xy;
    float r=sphere[i].w,dist=dot(delta,delta);
-   if(dist>r*r*2.4)continue;
+   if(dist>r*r*1.69)continue;
    float q=sqrt(dist)/r;
-   float cover=1.-smoothstep(.79,1.02,q);
-   float open=finish[i].x==9.?.61:finish[i].x==5.?.28:.037;
-   float absorb=cover*(1.-open);
-   vec3 lit=pigment[i].rgb*(.13+.39*max(0.,dot(delta/r,vec2(-.55,-.74))));
-   lit=mix(lit,lit*vec3(.42,.077,.7),night);
-   emission=mix(emission,lit,absorb);
-   transmit*=1.-absorb;
-   float flare=clamp(.45+.5*dot(delta/r,vec2(-.7,.5)),0.,1.);
-   vec3 halo=mix(shallow,vec3(.01,.46,1.2),night);
-   emission+=halo*exp(-sq((q-1.09)*5.))*(.035+.125*finish[i].z+night*.23*flare);
+   float cover=1.-smoothstep(.84,1.04,q);
+   float kind=finish[i].x;
+   float extinction=kind==9.?1.6:kind==5.?5.:kind==6.?16.:68.;
+   float passThrough=exp(-cover*cell*extinction);
+   vec2 radial=delta/max(.001,sqrt(dist));
+   float facing=max(0.,dot(radial,vec2(-.55,-.74)));
+   // Read last solve just outside the surface. The gain stays below
+   // unity and stale irradiance is disabled after a pause or resize.
+   vec2 sampleAt=sphere[i].xy+radial*(r+1.4*cell);
+   vec4 prior=texture(irradiance,.5+(sampleAt-1.275*f.rg*feedbackAge)/extent);
+   vec3 incoming=prior.rgb*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
+   vec3 albedo=pigment[i].rgb;
+   vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft;
+   vec3 bounce=albedo*(direct*.65+.62*incoming);
+   emission=mix(bounce,emission,passThrough);
+   transmit*=passThrough;
+   float wake=exp(-sq((q-1.08)*9.))*(.13+finish[i].z+.73*facing);
+   float film=exp(-cell*wake*(pool+shaft)*4.);
+   emission=mix(blue,emission,film);
+   transmit*=film;
   }
   color=vec4(emission,transmit);
  }`);
- const lighting=`
+ // Cache the angular integral once per light tick. The next medium
+ // injection and both full-resolution draws share this one texel.
+ const integrate=g.pass(`
  uniform sampler2D radiance;
+ void main(){
+  vec2 q=uv*.5;
+  color=.25*(texture(radiance,q)+texture(radiance,q+vec2(.5,0.))+
+             texture(radiance,q+vec2(0.,.5))+texture(radiance,q+.5));
+ }`);
+ const lighting=`
+ uniform sampler2D radiance,irradiance;
  uniform float age;
  vec2 probe(vec2 p){
   vec2 inset=vec2(1.5)/vec2(textureSize(radiance,0));
@@ -153,22 +178,21 @@ function bowlShaders(g){
   return mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001));
  }
  vec3 diffuse(vec2 p){
-  vec2 q=probe(p);
-  return .25*(texture(radiance,q).rgb+texture(radiance,q+vec2(.5,0.)).rgb+
-     texture(radiance,q+vec2(0.,.5)).rgb+texture(radiance,q+.5).rgb);
+  return texture(irradiance,.5+p/extent).rgb;
  }
- // Integrate a thin haze above the topmost visible point. Sample the
- // projected field farther towards the eye for the upper part of the ray.
+ // Integrate two samples along the eye ray through the shallow fog.
  vec3 mist(vec3 base,vec2 p,float z,vec3 low){
-  vec2 q=p+vec2(0.,(.26-z*.5)*camera.y);
+  float height=max(0.,.43-z);
+  vec2 slope=(vec2(0.,camera.y)-camera.w*p)/(camera.z-camera.w*z);
+  vec2 q=p+height*.75*slope;
   vec2 drift=eddy(q*.71+clock*.014);
-  vec3 high=diffuse(q+drift*.093);
   float band=exp(-sq(1.83*(.57*p.x+.39*p.y+.26+drift.x*.53)));
-  float density=max(0.,.41-z)*(.17+.79*band+.54*drift.x+.36*drift.y);
-  vec3 scatter=.54*low+.61*high;
-  scatter+=vec3(.22,.17,.24)*band*max(0.,drift.y+.36);
-  scatter*=mix(vec3(1.),vec3(.63,.39,.93),night);
-  return base*(1.-density*.68)+scatter*density;
+  float tau=height*max(.04,.14+.99*band+.62*drift.x+.36*drift.y);
+  vec3 high=diffuse(q+drift*.093);
+  float tr=exp(-.5*tau);
+  vec3 scatter=(high+tr*low)*mix(vec3(.93,1.,1.08),vec3(.86,.64,1.),night);
+  scatter+=night*high.b*band*vec3(.31,.092,.23);
+  return base*tr*tr+(1.-tr)*scatter;
  }
  float dust(vec2 p){
   vec2 q=p*17.+.57*eddy(p)+vec2(.05,.19)*clock;
@@ -244,21 +268,20 @@ function bowlShaders(g){
   pool*=1.-.49*exp(d*11.);
   vec2 lookup=p-f.rg*age*.81;
   vec3 bounce=diffuse(lookup);
-  vec3 reflection=incident(lookup+bend*.24,vec2(-.26,-.64)+bend*3.);
-  pool=mix(pool,bounce,.21)+reflection*(.12+.55*length(bend));
-  pool*=1.-night*.24*(1.-shaft);
-  pool*=1.-.63*wet.r-.16*wet.b;
+  vec3 eye=normalize(vec3(-p*camera.w+vec2(0.,camera.y),camera.z));
+  vec3 normal=normalize(vec3(-bend,1.));
+  vec3 reflection=incident(lookup+bend*.19,reflect(-eye,normal).xy);
+  float slope=length(bend);
+  pool*=.66*(1.-night*.31*(1.-shaft));
+  pool+=bounce*(.31+.24*focus)+reflection*(.14+.78*slope);
+  pool*=1.-.69*wet.r-.19*wet.b;
   float line=exp(-sq((d+.018+.006*ripple.y)*127.));
-  float lipLight=clamp(.53+.94*ripple.y+.2*f.b,0.,1.);
-  pool*=1.-.24*wet.b;
-  pool+=.55*wet.g*lipLight*vec3(.38,.9,.93);
-  pool+=vec3(.18,.61,.77)*wet.b*wet.b*focus;
+  float glint=clamp(.41+.97*ripple.y+.26*f.b,0.,1.);
   float crest=pow(clamp(.35+dot(bend,vec2(2.,2.))+.19*f.b,0.,1.),5.);
-  pool+=vec3(.38,.86,1.)*(line*.21+.54*wet.g+.25*wet.a*focus+crest*.91);
-  float glow=.18+.32*light+.43*shaft+.45*wet.a;
-  pool+=night*glow*(vec3(.039,.41,1.)*wet.b*(.19+.75*lipLight)+vec3(.26,.46,1.)*wet.g*focus);
-  pool+=.095*wet.b*reflection+.22*mix(vec3(.22,.86,1.),vec3(.19,.011,.84),night)*exp(d*29.);
-  pool=mist(pool,p,0.,bounce);
+  pool+=vec3(.38,.86,1.)*(line*.14+.18*wet.a*focus+crest*.91);
+  pool+=(reflection+.64*bounce)*(wet.g*(.28+1.65*glint)+wet.b*(.16+focus)+.24*exp(d*29.));
+  pool+=wet.g*sq(glint)*reflection.b*vec3(.38,.61,.68);
+  pool=mist(pool,p,.012*f.b,bounce);
   pool+=dust(p+f.rg*.025)*(.25+.54*light)*vec3(.65,.95,1.);
   color=vec4(pool,1.);
  }`);
@@ -327,32 +350,29 @@ function bowlShaders(g){
    vec3 pole=style.w<0.?vec3(.11,.79,.96):vec3(1.,.55,.21);
    base=mix(base,pole,1.-smoothstep(.018,.036,abs(band-.61)));
   }
-  vec4 light=texture(cap,.5+.496*norm);
+  // A fixed area light seen from the local viewing direction.
+  vec4 light=texture(cap,.5+.496*norm+.092*b.xy/bounds*facing);
   float z=pos.z-.012*fluid(pos.xy).b;
-  float coat=.74+.32*polish;
-  vec2 radial=n.xy/max(.001,length(n.xy));
-  vec2 sampleAt=b.xy+radial*b.w*1.22;
+  float edge=length(n.xy);
+  // As the normal turns towards the eye the footprint moves onto
+  // the bead. Avoid stretching a single rim sample to its centre.
+  vec2 sampleAt=b.xy+n.xy*b.w*(1.66-.46*edge);
   vec3 bounced=diffuse(sampleAt);
-  float edge=smoothstep(.0,.8,length(n.xy));
-  bounced=mix(vec3(.13,.31,.48),bounced,edge);
-  vec3 reflected=mix(bounced,incident(sampleAt,n.xy),edge);
-  float rim=pow(1.-facing,2.);
-  vec3 skin=base*(.26+1.05*light.r)*vec3(1.06,1.,.96);
-  skin+=base*bounced*.38+reflected*(.085+rim*.52+.17*polish);
-  skin+=vec3(.09,.56,.81)*light.a*(.89+.43*polish);
-  skin+=vec3(1.,.86,.69)*light.b*(.09+.35*polish);
-  skin+=vec3(1.,.98,.89)*light.g*(coat+.28*style.z);
-  vec3 violet=base*(.058+.59*light.r)*vec3(.83,.17,1.12);
-  violet+=vec3(.112,.019,.46)*light.r*light.r;
-  violet+=vec3(.23,.013,.34)*light.b+vec3(.08,.22,1.)*light.a;
-  violet+=reflected*vec3(.54,.45,.98)*(.039+rim*.91+.084*polish);
-  violet+=light.g*vec3(.93,.73,1.)*(.44+.49*polish+.17*style.z);
-  violet+=base*vec3(.052,.32,.41)*float(kind==5||kind==9);
+  vec2 mirror=reflect(dir,n).xy;
+  vec3 reflected=mix(bounced,incident(sampleAt,mirror),smoothstep(.08,.62,edge)*polish);
+  float fresnel=.035+.965*pow(1.-facing,5.);
   float keyField=exp(-sq(.84*b.x+.58*b.y+.29));
-  violet*=.56+.36*keyField+.19*(1.-depthAt(b.xy));
-  violet+=vec3(.046,.003,.19)*light.b*keyField;
-  if(kind==10)violet+=smoothstep(.49,.71,base.g)*vec3(.012,.3,.42);
-  skin=mix(skin,violet,night);
+  vec3 tint=mix(vec3(1.06,1.,.94),vec3(.66,.15,1.22),night);
+  vec3 key=mix(vec3(1.,.9,.77),vec3(.79,.14,1.),night);
+  float direct=mix(.9+.29*keyField,.31+.63*keyField,night);
+  vec3 skin=base*tint*(.11+light.r)*direct+night*vec3(.06,.007,.31)*sq(light.r)*direct;
+  skin+=base*bounced*(.19+.54*edge);
+  skin+=reflected*(.035+.48*polish*edge*edge+fresnel*.91);
+  skin+=light.a*(.19+.53*polish)*(reflected+.26*vec3(.21,.53,1.));
+  skin+=key*light.b*(.12+.26*polish)*direct;
+  skin+=light.g*(.54+.65*light.g)*mix(vec3(1.,.98,.89),vec3(.93,.73,1.),night)*direct*(.83+.5*polish+.16*style.z);
+  if(kind==5||kind==9)skin+=bounced*base*.42;
+  if(kind==10)skin+=smoothstep(.49,.71,base.g)*vec3(.012,.3,.42)*night;
   // A shallow bevel around the bore in turned wood. Its axis follows
   // the grain so the drilled opening rotates with the floating piece.
   if(kind<5&&bead%3!=1){
@@ -373,5 +393,5 @@ function bowlShaders(g){
   skin=min(skin,vec3(.78))+bright/(1.+bright*3.8);
   color=vec4(skin,smoothstep(0.,max(fwidth(dist),.001),1.-dist));
  }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))'));
- return {water,beads,contact,medium}
+ return {water,beads,contact,medium,integrate}
 }
