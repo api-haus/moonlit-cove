@@ -82,6 +82,9 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 #sea #caustic{background:var(--bowl-water,#000119ab)}
 #sea :is(#caustic,#basin){opacity:0;transition:opacity 1.7s}
 .playing.pool #sea :is(#caustic,#basin){opacity:1}
+#sea #lagoon{display:none}
+.playing.pool.lagoon #sea #lagoon{display:block}
+.playing.pool.lagoon #sea :is(#caustic,#basin){display:none}
 .playing.pool #depth canvas{animation-play-state:paused}
 .playing.pool #action{top:92%;height:clamp(44px,11%,100px);width:72px;left:calc(50% - 36px);--mark:clamp(64px,10vmin,96px)}
 .playing.pool main{touch-action:none}
@@ -92,7 +95,7 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 </style>
 <body>
 <div id="sea" aria-hidden="true"><canvas id="shore-mesh"></canvas><canvas id="shore-art"></canvas>
-<div id="depth"><canvas class="veil"></canvas><canvas class="dust"></canvas></div><canvas id="caustic"></canvas><canvas id="basin"></canvas></div>
+<div id="depth"><canvas class="veil"></canvas><canvas class="dust"></canvas></div><canvas id="caustic"></canvas><canvas id="basin"></canvas><canvas id="lagoon"></canvas></div>
 <main>
 <button id="action" aria-label="Play Moonlit Cove">
 <svg aria-hidden="true" class="glow" viewBox="0 0 100 100"></svg>
@@ -133,6 +136,8 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 
 <div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
 <label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag beads or stir the water</small></label>
+<div class="rangeHead"><label for="bowlView">Bowl view</label><select id="bowlView"><option value="flat">Painted · 2D</option><option value="lagoon">Azure · 3D</option></select></div>
+<div class="rangeHead" id="qualityRow" hidden><label for="quality">3D quality</label><select id="quality"><option value="auto">Adaptive</option><option value="battery">Battery saver</option><option value="high">High detail</option></select></div>
 <details id="bowl-controls"><summary>Bowl tuning</summary>
 <div class="rangeHead"><label for="room">Room reverb</label><output id="roomValue" for="room"></output></div>
 <input type="range" id="room" min="0" max="100" value="76">
@@ -208,12 +213,16 @@ class NightWater extends AudioWorkletProcessor{
    tuneBowl(p.bowlSettings);
    this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
+   this.surface=new Float32Array(e.memory.buffer,e.surfaceState(),centers.length*3);
+   const project=view=>{this.depth=!!view[0];e.bowlView(...view)};
+   project(p.projection);
    this.visuals=p.visuals;this.until=0;
    this.port.onmessage=({data:m})=>{
     if('visuals' in m){this.visuals=m.visuals;this.until=0}
     if('pool' in m){e.bowl(this.pool=m.pool);this.until=0}
     if(m.bowlSettings)tuneBowl(m.bowlSettings);
     if(m.bounds)e.bounds(...m.bounds);
+    if(m.projection)project(m.projection);
     if(m.stir)e.stir(...m.stir);
     if(m.grab)e.grabBead(...m.grab);
     if('stop' in m)e.stop(m.stop);
@@ -235,7 +244,8 @@ class NightWater extends AudioWorkletProcessor{
    for(let i=0;i<len;i++){a[i+pos]=this.out[2*i];b[i+pos]=this.out[2*i+1]}
   }
   if(this.visuals&&(this.until-=n)<=0){
-   this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
+   if(this.pool&&this.depth)e.surfaceState();
+   this.port.postMessage({surface:this.pool&&this.depth?this.surface:null,t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
   }
   if(e.finished()){this.port.postMessage('end');return false}
   return true

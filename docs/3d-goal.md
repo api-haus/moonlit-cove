@@ -7,17 +7,16 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 - [x] Expose wet film and heave without changing the five-float poses, forces, seeds or clocks.
 - [x] Drive a surface PIC/FLIP solver one way from poses and strokes. Keep height variations small.
 - [x] Compare motion, polarity changes and audio against the original kernel over identical input.
-
 - [x] Verify stereo placement, early reflections, room decay and zero wet gain with isolated impulses.
-- [ ] Use the same camera for stereo projection, the visible bowl and picking.
+- [x] Use the same camera for stereo projection, the visible bowl and picking.
 
 ## Picture and interaction
 - [ ] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
 - [ ] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
-- [ ] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
-- [ ] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
+- [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
+- [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
 - [x] Implement projected volumetric HRC with emission, absorption and directional light.
-- [ ] Reproject light into coloured reflections and responsive mist with occlusion.
+- [x] Reproject light into coloured reflections and responsive mist with occlusion.
 - [ ] Inspect representative portrait and landscape renders, including motion.
 
 ## Performance and verification

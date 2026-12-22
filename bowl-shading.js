@@ -1,0 +1,317 @@
+// Fixed lighting in camera space. Channels store soft irradiance, a
+// warm area light, the broad wet lobe and a cool grazing reflection.
+function bakeBowlMaps(g){
+ const n=256,cap=new Uint8ClampedArray(n*n*4),tile=new Uint8ClampedArray(n*n*4);
+ let seed=1907;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const grids=[4,8,16,32,64,128].map(d=>Float32Array.from({length:d*d},rand));
+ function cloud(x,y){
+  let sum=0;
+  for(let i=0;i<grids.length;i++){
+   const d=4<<i,k=grids[i],X=x*d/n,Y=y*d/n,a=X|0,b=Y|0;
+   let u=X-a,v=Y-b;u*=u*(3-2*u);v*=v*(3-2*v);
+   const j=(a+1)%d,l=(b+1)%d;
+   sum+=((k[b*d+a]*(1-u)+k[b*d+j]*u)*(1-v)+(k[l*d+a]*(1-u)+k[l*d+j]*u)*v)*(.48*.54**i)
+  }
+  return sum
+ }
+ const field=caustics(n,17),soft=softened(field,n);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const k=(j*n+i)*4,x=(i+.5)*2/n-1,y=(j+.5)*2/n-1,z=Math.sqrt(Math.max(0,1-x*x-y*y));
+  const key=Math.max(0,-.54*x-.65*y+.53*z);
+  const spot=(u,v,a,b)=>Math.exp(-(((x-u)/a)**2+((y-v)/b)**2));
+  cap[k]=49+194*Math.sqrt(key);
+  cap[k+1]=255*(spot(-.32,-.42,.084,.065)+.77*spot(-.44,-.345,.046,.046)
+     +.73*spot(.51,-.67,.23,.034)+.29*spot(-.27,-.43,.27,.11));
+  cap[k+2]=255*(.81*spot(-.31,-.4,.33,.25)+.45*spot(.46,-.63,.39,.16));
+  cap[k+3]=255*((.46+.42*y)*(1-z)**1.7+.45*spot(-.81,.24,.065,.36)+.68*spot(.62,.52,.21,.105));
+  tile[k]=255*cloud(i,j);tile[k+1]=255*cloud((i+104)%n,(j+77)%n);
+  const edge=Math.min(1,i/11,j/11,(255-i)/11,(255-j)/11);
+  tile[k+2]=edge*(soft[k/4]*9+field[k/4]*7);
+  tile[k+3]=255*rand()
+ }
+ return {cap:g.texture(n,n,new Uint8Array(cap.buffer)),grain:g.texture(n,n,new Uint8Array(tile.buffer),true)}
+}
+
+function bowlShaders(g){
+ const common=`
+ uniform vec2 bounds;
+ uniform vec4 camera;
+ uniform float extent,clock,relief;
+ uniform sampler2D flow,grain;
+ uniform vec3 accent;
+ uniform vec4 sphere[22],finish[22],pigment[22];
+ // camera = scale, sin(tilt), cos(tilt), inverse distance
+ vec2 project(vec3 p){
+  float w=1.-dot(camera.yz,p.yz)*camera.w;
+  return vec2(p.x,p.z*camera.y-p.y*camera.z)*camera.x/(bounds*w)+vec2(0.,camera.y*camera.w*bounds.y*.9);
+ }
+ vec2 plane(vec2 screen){
+  screen.y-=camera.y*camera.w*bounds.y*.9;
+  vec2 v=screen*bounds/camera.x;
+  float y=-v.y/(camera.z-camera.y*camera.w*v.y);
+  return vec2(v.x*(1.-camera.y*camera.w*y),y);
+ }
+ float sq(float x){return x*x;}
+ vec2 tank(vec2 p){return .5+.5*p/bounds;}
+ vec4 fluid(vec2 p){
+  vec2 dim=vec2(textureSize(flow,0));
+  return (texture(flow,(tank(p)*(dim-2.)+1.)/dim)-128./255.)*2.;
+ }
+ float depthAt(vec2 p){
+  float shelf=.55*sin(6.283*dot(p,vec2(.34,.19)))+.45*sin(6.283*(dot(p,vec2(.16,-.52))+.12));
+  return .49-(.31+.17*abs(relief))*shelf*(relief<0.?-1.:1.);
+ }
+ float wall(vec2 p){
+  vec2 d=abs(p)-bounds+.125;
+  return length(max(d,0.))+min(max(d.x,d.y),0.)-.125;
+ }
+ vec2 eddy(vec2 p){
+  return texture(grain,p*.46+vec2(.016,-.011)*clock).rg-.5;
+ }
+ float caustic(vec2 p){
+  vec2 q=p*.49+.13*eddy(p);
+  vec2 t=vec2(.018,.009)*clock;
+  float a=texture(grain,q+t).b,b=texture(grain,q.yx*1.43-t).b;
+  return .62*a+.47*b+1.65*a*b;
+ }
+ `;
+ // A water-plane cross-section of the visible scene. The four walls,
+ // illuminated shallows and local wakes inject light under the same key.
+ const medium=g.pass(common+`
+ uniform int count,lightSize;
+ void main(){
+  vec2 p=(uv-.5)*extent;
+  float d=wall(p),cell=extent/float(lightSize);
+  vec4 f=fluid(p);
+  float veil=.18+.28*texture(grain,p*.38+clock*.009).r+.18*abs(f.b);
+  float transmit=exp(-cell*veil);
+  vec3 shallow=vec3(.03,.73,1.);
+  vec3 light=mix(vec3(.09,.19,.64),shallow,1.-depthAt(p));
+  light+=.54*accent*caustic(p+.1*f.rg);
+  vec3 emission=light*(1.-transmit);
+  float rim=exp(-max(0.,-d)*29.);
+  float beam=.5+.5*sin(3.8*p.y-2.4*p.x+1.);
+  float source=rim*(.17+.78*pow(beam,4.));
+  vec3 key=mix(vec3(.1,.68,1.),vec3(1.,.68,.29),smoothstep(.12,.9,-p.x-.7*p.y));
+  if(d>.035){color=vec4(0);return;}
+  emission+=source*key;
+  transmit*=1.-source;
+  for(int i=0;i<22;i++){
+   if(i>=count)break;
+   vec2 delta=p-sphere[i].xy;
+   float r=sphere[i].w,dist=dot(delta,delta);
+   if(dist>r*r*2.4)continue;
+   float q=sqrt(dist)/r;
+   float cover=1.-smoothstep(.79,1.02,q);
+   float open=finish[i].x==9.?.61:finish[i].x==5.?.28:.037;
+   float absorb=cover*(1.-open);
+   vec3 lit=pigment[i].rgb*(.13+.39*max(0.,dot(delta/r,vec2(-.55,-.74))));
+   emission=mix(emission,lit,absorb);
+   transmit*=1.-absorb;
+   emission+=shallow*exp(-sq((q-1.09)*5.))*(.035+.125*finish[i].z);
+  }
+  color=vec4(emission,transmit);
+ }`);
+ const lighting=`
+ uniform sampler2D radiance;
+ uniform float age;
+ vec2 probe(vec2 p){
+  vec2 inset=vec2(1.5)/vec2(textureSize(radiance,0));
+  return clamp(.5+p/extent,inset,1.-inset)*.5;
+ }
+ vec3 incident(vec2 p,vec2 n){
+  vec2 q=probe(p);
+  vec3 x=texture(radiance,q+vec2(n.x<0.?.5:0.,0.)).rgb;
+  vec3 y=texture(radiance,q+vec2(n.y<0.?.5:0.,.5)).rgb;
+  return mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001));
+ }
+ vec3 diffuse(vec2 p){
+  vec2 q=probe(p);
+  return .25*(texture(radiance,q).rgb+texture(radiance,q+vec2(.5,0.)).rgb+
+     texture(radiance,q+vec2(0.,.5)).rgb+texture(radiance,q+.5).rgb);
+ }
+ // Integrate a thin haze above the topmost visible point. Sample the
+ // projected field farther towards the eye for the upper part of the ray.
+ vec3 mist(vec3 base,vec2 p,float z,vec3 low){
+  vec2 q=p+vec2(0.,(.26-z*.5)*camera.y);
+  vec2 drift=eddy(q*.71+clock*.014);
+  vec3 high=diffuse(q+drift*.093);
+  float band=exp(-sq(1.83*(.57*p.x+.39*p.y+.26+drift.x*.53)));
+  float density=max(0.,.41-z)*(.17+.79*band+.54*drift.x+.36*drift.y);
+  vec3 scatter=.54*low+.61*high;
+  scatter+=vec3(.22,.17,.24)*band*max(0.,drift.y+.36);
+  return base*(1.-density*.68)+scatter*density;
+ }
+ float dust(vec2 p){
+  vec2 q=p*17.+.57*eddy(p)+vec2(.05,.19)*clock;
+  float k=textureLod(grain,(floor(q)+.5)/256.,0.).a;
+  vec2 d=fract(q)-.5;
+  return smoothstep(.74,1.,k)*exp(-dot(d,d)*128.)*(.5+.5*sin(k*840.+clock*1.6));
+ }
+ `;
+ const quad=common+`
+ out vec2 uv;
+ flat out int bead;
+ void main(){
+  bead=gl_InstanceID;
+  vec4 b=sphere[bead];
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  gl_Position=vec4(QUAD,0.,1.);
+ }`;
+ const contact=g.pass(common+`
+ flat in int bead;
+ void main(){
+  vec2 v=uv*2.12;
+  float d=length(v),w=finish[bead].z;
+  float shade=1.-smoothstep(.55,1.77,length(v-vec2(.34,.44)));
+  float rim=exp(-sq((d-1.012)*13.5));
+  float ring=exp(-sq((d-1.09)*5.));
+  color=vec4(shade,rim*(.68-.32*v.y),ring,w*(1.-smoothstep(1.,2.,d)));
+ }`,quad.replace('QUAD','(b.xy+uv*b.w*2.12)/bounds'));
+
+ const water=g.pass(common+lighting+`
+ uniform sampler2D contacts;
+ vec3 lip(vec2 p,float d){
+  float t=d*24.;
+  vec2 v=p/bounds;
+  float grainy=texture(grain,p*3.).r;
+  float glint=.55+.45*sin(5.*v.x+2.*v.y+grainy*.46);
+  vec3 gold=mix(vec3(.33,.14,.09),vec3(1.,.82,.48),glint);
+  vec3 stone=vec3(.031,.048,.095)+grainy*vec3(.09,.114,.15);
+  vec3 brass=gold*(.44*exp(-sq((t-.69)*3.))+.73*exp(-sq((t-.58)*17.))
+                  +.98*exp(-sq((t-.92)*23.))+.26*exp(-sq((t-1.19)*18.)));
+  return stone*(.24+.76*exp(-sq((t-.75)*1.3)))+brass+
+      vec3(.08,.42,.57)*exp(-sq(t*5.));
+ }
+ void main(){
+  vec2 p=plane(uv*2.-1.);
+  float d=wall(p);
+  if(d>0.){color=vec4(lip(p,d),1.);return;}
+  vec4 wet=texture(contacts,tank(p));
+  vec4 f=fluid(p);
+  vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
+  vec2 tilt=clamp(.012*dh+.1*f.rg,vec2(-.3),vec2(.3));
+  vec2 ripple=eddy(p*1.7+tilt*.18);
+  vec2 bend=tilt+.16*ripple+.03*wet.b;
+  vec2 q=p+bend*.24;
+  float depth=depthAt(q);
+  float focus=caustic(q+.26*bend+.09*f.rg);
+  float shaft=exp(-sq((.62*p.x+.43*p.y+.21+eddy(p).x*.31)*1.46));
+  float sun=.32+.68*shaft;
+  float light=clamp(1.-depth+.23*eddy(q).x,0.,1.);
+  vec3 pool=mix(vec3(.015,.042,.223),vec3(.0,.36,.83),smoothstep(.0,.77,light));
+  pool=mix(pool,vec3(.034,.94,.96),light*light*.93);
+  pool*=.62+.43*sun;
+  pool+=focus*(.17+.56*light)*sun*vec3(.36,.93,.83);
+  pool+=.13*accent*(.3+shaft);
+  pool*=1.-.49*exp(d*11.);
+  vec2 lookup=p-f.rg*age*.81;
+  vec3 bounce=diffuse(lookup);
+  vec3 reflection=incident(lookup+bend*.24,vec2(-.26,-.64)+bend*3.);
+  pool=mix(pool,bounce,.21)+reflection*(.12+.55*length(bend));
+  pool*=1.-.63*wet.r-.16*wet.b;
+  float line=exp(-sq((d+.018+.006*ripple.y)*127.));
+  float lipLight=clamp(.53+.94*ripple.y+.2*f.b,0.,1.);
+  pool*=1.-.24*wet.b;
+  pool+=.55*wet.g*lipLight*vec3(.38,.9,.93);
+  pool+=vec3(.18,.61,.77)*wet.b*wet.b*focus;
+  float crest=pow(clamp(.35+dot(bend,vec2(2.,2.))+.19*f.b,0.,1.),5.);
+  pool+=vec3(.38,.86,1.)*(line*.21+.54*wet.g+.25*wet.a*focus+crest*.91);
+  pool+=.095*wet.b*reflection+.28*vec3(.22,.86,1.)*exp(d*29.);
+  pool=mist(pool,p,0.,bounce);
+  pool+=dust(p+f.rg*.025)*(.25+.54*light)*vec3(.65,.95,1.);
+  color=vec4(pool,1.);
+ }`);
+ // Analytic spheres on instanced bounds. Intersect the actual perspective
+ // ray, so normals, the moving waterline, depth and picking all agree.
+ const beads=g.pass(common+lighting+`
+ flat in int bead;
+ uniform sampler2D cap;
+ uniform vec2 resolution;
+ void main(){
+  vec4 b=sphere[bead],style=finish[bead];
+  int kind=int(style.x);
+  vec2 p=plane(gl_FragCoord.xy/resolution*2.-1.);
+  vec3 eye=vec3(0.,camera.yz)/camera.w;
+  vec3 dir=normalize(vec3(p,0.)-eye);
+  vec3 offset=(vec3(p,0.)-b.xyz)/b.w;
+  vec3 foot=offset-dot(offset,dir)*dir;
+  float dist=dot(foot,foot);
+  if(dist>1.)discard;
+  float facing=sqrt(1.-dist);
+  vec3 n=foot-facing*dir;
+  vec3 pos=b.xyz+n*b.w;
+  gl_FragDepth=.5-.35*(dot(pos.yz,camera.yz)/max(bounds.x,bounds.y));
+  float angle=style.y;
+  vec3 local=vec3(mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*n.xy,n.z);
+  vec2 st=local.xy*.38+local.z*vec2(.14,-.22)+float(bead)*.315;
+  vec4 fleck=texture(grain,st);
+  vec3 base=pigment[bead].rgb;
+  vec2 norm=vec2(n.x,dot(n.yz,vec2(camera.z,-camera.y)));
+  float polish=pigment[bead].a;
+  if(kind<5){
+   float ring=length(local.xy+vec2(.43,-.35)+.17*fleck.rg);
+   float vein=kind==3?ring:local.y+.23*local.z+.31*fleck.r+.12*sin(3.*local.x);
+   float phase=vein*(kind==3?47.:38.)+fleck.g*7.+2.*sin(13.*vein+fleck.r*5.);
+   float line=sin(phase)*(.64+.36*sin(phase*.62));
+   float thin=smoothstep(.82,.98,line);
+   base*=.61+.48*fleck.r+.17*line+.08*thin+.17*fleck.a+.055*sin(phase*3.);
+   base+=vec3(.073,.04,.016)*thin;
+   norm+=.006*line;
+  }else if(kind==5||kind==6){
+   float marble=sin(6.*local.x+fleck.r*12.+fleck.g*7.);
+   base*=.75+.27*fleck.r+.074*marble;
+   base+=vec3(.14,.18,.12)*smoothstep(.89,1.,marble)*fleck.g;
+   base+=vec3(.23,.32,.19)*pow(1.-facing,1.2);
+  }else if(kind==7){
+   float band=abs(local.x+.22*local.z);
+   base=mix(base,vec3(.94,.79,.46),1.-smoothstep(.009,.028,abs(band-.53)));
+  }else if(kind==8){
+   base+=vec3(.07,.04,.066)*sin(11.*local.y+fleck.r*8.);
+  }else if(kind==9){
+   float az=atan(local.y,local.x),r=length(local.xy);
+   float section=floor(az*1.91+.5);
+   float edge=cos(az-section*.5236)*r;
+   float facet=step(.49,edge)+step(.82,edge);
+   float turn=angle+section*.5236+.22*facet;
+   vec2 face=vec2(cos(turn),sin(turn));
+   norm=mix(norm,face*(.23+.31*facet),.68);
+   vec3 glass=incident(b.xy+face*b.w*1.54,face);
+   base=base*.61+glass*.57+vec3(.11,.26,.3)*(.54+.46*cos(section*6.91+facet*3.));
+   base+=vec3(.37,.65,.74)*exp(-sq(95.*(edge-.82)));
+  }else{
+   float band=abs(local.y+.23*local.z);
+   float lathe=sin(130.*band);
+   base*=.84+.21*fleck.g+.05*lathe;
+   base+=vec3(.24,.28,.32)*smoothstep(.67,.78,band);
+   vec3 pole=style.w<0.?vec3(.11,.79,.96):vec3(1.,.55,.21);
+   base=mix(base,pole,1.-smoothstep(.018,.036,abs(band-.61)));
+  }
+  vec4 light=texture(cap,.5+.496*norm);
+  float z=pos.z-.012*fluid(pos.xy).b;
+  float coat=.74+.32*polish;
+  vec2 radial=n.xy/max(.001,length(n.xy));
+  vec2 sampleAt=b.xy+radial*b.w*1.22;
+  vec3 bounced=diffuse(sampleAt);
+  float edge=smoothstep(.0,.8,length(n.xy));
+  bounced=mix(vec3(.13,.31,.48),bounced,edge);
+  vec3 reflected=mix(bounced,incident(sampleAt,n.xy),edge);
+  float rim=pow(1.-facing,2.);
+  vec3 skin=base*(.26+1.05*light.r)*vec3(1.06,1.,.96);
+  skin+=base*bounced*.38+reflected*(.085+rim*.52+.17*polish);
+  skin+=vec3(.09,.56,.81)*light.a*(.89+.43*polish);
+  skin+=vec3(1.,.86,.69)*light.b*(.09+.35*polish);
+  skin+=vec3(1.,.98,.89)*light.g*(coat+.28*style.z);
+  float surfaceZ=z-.075*b.w-.002*sin(14.*n.x+clock);
+  float sub=1.-smoothstep(-.028,.014,surfaceZ);
+  skin=mix(skin,vec3(.015,.37,.58)+reflected*.49,sub*.74);
+  skin*=1.-.23*exp(-sq((surfaceZ-.008)*105.));
+  skin+=vec3(.53,.92,.96)*exp(-sq(surfaceZ*247.))*(.61+.32*sin(7.*n.x));
+  skin=mist(skin,pos.xy,max(0.,pos.z),bounced);
+  vec3 bright=max(skin-.78,vec3(0.));
+  skin=min(skin,vec3(.78))+bright/(1.+bright*3.8);
+  color=vec4(skin,smoothstep(0.,max(fwidth(dist),.001),1.-dist));
+ }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))'));
+ return {water,beads,contact,medium}
+}

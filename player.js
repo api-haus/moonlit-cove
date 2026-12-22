@@ -33,7 +33,7 @@ function picture(on){
   if(mode==='live')paintDepth();
   keep()
  }
- session?.node?.port.postMessage(on?{visuals:true,bounds:waterSize()}:{visuals:false});
+ session?.node?.port.postMessage(on?{visuals:true,bounds:waterSize(),projection:projection()}:{visuals:false});
  window.dispatchEvent(new Event('cove-picture'))
 }
 function darken(immediate){
@@ -157,7 +157,7 @@ async function begin(){
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
   if(s!==session)return;
   s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
-   processorOptions:{visuals:visualsOn,bounds:waterSize(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),bowlSettings:bowlSettings()}});
+   processorOptions:{visuals:visualsOn,bounds:waterSize(),projection:projection(),pool:id("pool").checked,bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),bowlSettings:bowlSettings()}});
   s.output=ctx.createGain();s.output.gain.value=gain();
   s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
   s.node.port.onmessage=({data})=>{
@@ -171,7 +171,7 @@ async function begin(){
    if(data.ready){s.materials=data.materials;state('live');return}
    if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
    if(!visualsOn)return;
-   if(data.poses)paintBowl(data.poses);
+   if(data.poses)paintBowl(data.poses,data.surface);
    s.played=data.t;remember=data.wave;window.nightShade=data.shade
   };
   s.node.connect(s.output).connect(ctx.destination);
@@ -309,6 +309,32 @@ window.addEventListener('pagehide',()=>{if(session)finish(session)});
 // A top-down view of the same floating bodies that excite the resonators.
 const basin=id('basin'),caustic=id('caustic'),pool=id('pool');
 let stirring=null,grabbedBead=-1;
+const lagoon=id('lagoon'),chooser=id('bowlView');
+let scene,deep=false,wetState,previousDraw;
+function projection(){
+ const [scale,s,,inv]=bowlCamera(waterSize());
+ return deep?[scale,s*inv]:[0,0]
+}
+function selectBowl(){
+ if(stirring!==null)releaseHand();
+ deep=chooser.value==='lagoon';
+ document.body.classList.toggle('lagoon',deep);
+ id('qualityRow').hidden=!deep;
+ cancelAnimationFrame(frame);frame=0;view=cache=null;previousDraw=undefined;
+ scene?.wake();
+ session?.node?.port.postMessage({projection:projection()})
+}
+function fallback(error){
+ console.warn('Azure bowl',error);
+ chooser.value='flat';scene=null;selectBowl();
+ report('3D is unavailable. The painted bowl will keep playing.')
+}
+lagoon.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('context lost')});
+chooser.onchange=selectBowl;
+id('quality').onchange=()=>scene?.wake();
+window.addEventListener('cove-layer',()=>scene?.wake());
+window.addEventListener('cove-picture',()=>scene?.wake());
+
 pool.onchange=()=>{
  document.body.classList.toggle('pool',pool.checked);
  if(!pool.checked&&stirring!==null)releaseHand();
@@ -324,9 +350,10 @@ window.addEventListener('resize',()=>{
  if(!visualsOn)return;
  if(stirring!==null)releaseHand();
  view=null;
- session?.node?.port.postMessage({bounds:waterSize()})
+ session?.node?.port.postMessage({bounds:waterSize(),projection:projection()})
 });
 function beadAt(x,y){
+ if(deep)return scene?.pick(x,y)??-1;
  if(!view)return -1;
  for(let j=view.length-5;j>=0;j-=5){
   if((x-view[j])**2+(y-view[j+1])**2<(.96*view[j+2])**2)return j/5
@@ -342,8 +369,12 @@ function paddle(e){
  }else if(e.pointerId!==stirring)return;
  if(!down&&e.type!=='pointermove'){releaseHand();return}
  const [w,h]=waterSize();
- const x=w*Math.max(-1,Math.min(1,2*e.clientX/innerWidth-1));
- const y=h*Math.max(-1,Math.min(1,2*e.clientY/innerHeight-1));
+ let x=w*Math.max(-1,Math.min(1,2*e.clientX/innerWidth-1));
+ let y=h*Math.max(-1,Math.min(1,2*e.clientY/innerHeight-1));
+ if(deep){
+  [x,y]=bowlPointer(x,y,[w,h]);
+  scene?.touch(x,y)
+ }
  const command={stir:[x,y,1]};
  if(down){
   grabbedBead=beadAt(x,y);
@@ -356,6 +387,7 @@ function paddle(e){
 }
 for(const event of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,paddle);
 function releaseHand(){
+ scene?.touch();
  stirring=null;grabbedBead=-1;
  document.body.classList.remove('holding-bead');
  session?.node?.port.postMessage({stir:[0,0,0]})
@@ -472,7 +504,7 @@ function restyleBowl(){
  const rgb=session.palette.colors[0].map(x=>Math.round(x*.087));
  caustic.style.setProperty('--bowl-water','rgba('+rgb.join(',')+',.80)');
  cancelAnimationFrame(frame);frame=0;
- cache=null;lastGlow=-Infinity;
+ cache=null;view=null;lastGlow=-Infinity;
  id('bowlMood').options[0].textContent='Surprise me · '+session.palette.name
 }
 const bowlInterval=1000/30,glowInterval=1000/12;
@@ -520,8 +552,14 @@ function drawGlow(now){
  illuminate(c,calm.matches?0:now*.001,width/scale,height/scale,displayScale)
 }
 calm.addEventListener('change',()=>{lastGlow=-Infinity});
-function paintBowl(data){
+function paintBowl(data,surface){
  goal=data;
+ if(deep){
+  if(!surface)return;
+  wetState=surface;
+  if(!frame)frame=requestAnimationFrame(drawBowl);
+  return
+ }
  if(!cache){
   const {palette,materials,seed}=session;
   cache=Array.from({length:data.length/5},(_,i)=>{
@@ -544,6 +582,19 @@ function paintBowl(data){
 function drawBowl(now){
  frame=0;
  if(mode!=='live'||!pool.checked||document.hidden||document.body.classList.contains('dark')){view=null;return}
+ if(deep){
+  try{
+   scene??=createBowlView(lagoon);
+   if(!view||view.length!==goal.length||!previousDraw||now-previousDraw>250)view=goal.slice();
+   const dt=Math.min(80,now-(previousDraw||now));
+   previousDraw=now;
+   const smooth=1-Math.exp(-dt/29),grab=1-Math.exp(-dt/12);
+   for(let j=0;j<goal.length;j++)view[j]+=(goal[j]-view[j])*((j/5|0)===grabbedBead?grab:smooth);
+   scene.render(now,view,wetState,session,calm.matches,stirring!==null,id('quality').value);
+   if(!calm.matches)frame=requestAnimationFrame(drawBowl)
+  }catch(error){fallback(error)}
+  return
+ }
  if(now+1<nextBowlFrame){frame=requestAnimationFrame(drawBowl);return}
  nextBowlFrame=now+bowlInterval;
  fitBowlBudget(now);
@@ -591,5 +642,6 @@ function drawBowl(now){
  if(!calm.matches && (stirring!==null||moving))frame=requestAnimationFrame(drawBowl)
 }
 
+if(location.hash==='#3d'){chooser.value='lagoon';selectBowl()}
 state('idle');
 if(document.hidden)visibility();

@@ -1,0 +1,114 @@
+function bowlCamera(bounds){
+ const s=Math.sin(.29),c=Math.cos(.29),inv=1/(6.8*Math.max(...bounds));
+ return [.948*(1-s*inv*bounds[1]),s,c,inv]
+}
+function bowlPointer(x,y,bounds){
+ const [scale,s,c,inv]=bowlCamera(bounds);
+ y+=s*inv*bounds[1]*bounds[1]*.9;
+ const Y=y/(scale*c+y*s*inv);
+ return [x*(1-Y*s*inv)/scale,Y].map((v,i)=>Math.max(-bounds[i],Math.min(bounds[i],v)))
+}
+function createBowlView(canvas){
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,powerPreference:'low-power'});
+ if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
+ const g=bowlGL(gl),shader=bowlShaders(g);
+ const params={...bakeBowlMaps(g),sphere:new Float32Array(88),finish:new Float32Array(88),
+  pigment:new Float32Array(88),clock:0};
+ const profiles=[
+  // pixel budget, light side, active light Hz, fluid side, fluid Hz
+  [310000,64,8,48,15],[540000,128,12,64,24],
+  [920000,128,15,96,30],[1450000,256,20,128,30]
+ ];
+ let tier=2,previous,hrc,fluid,config='',lastLight,lastWater,lastDraw,lastInput=performance.now();
+ let late=0,stable=0,nextDraw=0;
+ function allocate(bounds,ratio,profile){
+  const [budget,n,,cells]=profile;
+  const scale=Math.min(ratio,2,Math.sqrt(budget/(innerWidth*innerHeight)),2048/Math.max(innerWidth,innerHeight));
+  canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale);
+  params.resolution=[canvas.width,canvas.height];
+  params.bounds=bounds;params.camera=bowlCamera(bounds);
+  params.extent=2.12*Math.max(...bounds);params.lightSize=n;
+  g.release(params.flow);g.release(params.contacts);hrc?.dispose();
+  hrc=createRadiance(g,n);fluid=createBowlFlow(bounds,cells);
+  params.flow=g.texture(fluid.w,fluid.h);
+  params.contacts=g.target(Math.ceil(canvas.width*.59),Math.ceil(canvas.height*.59));
+  lastLight=lastWater=undefined;
+  canvas.dataset.quality=String(tier)
+ }
+ function render(now,poses,surface,session,still,held,quality){
+  const slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
+  const idle=!held&&now-lastInput>5200;
+  const interval=1000/(still?15:idle?24:slow||tier===0?30:60);
+  if(now<nextDraw-1&&lastDraw!==undefined)return;
+  const elapsed=now-lastDraw;
+  nextDraw=now+interval-Math.max(0,Math.min(interval*.5,now-nextDraw));
+  lastDraw=now;
+  // Hysteresis keeps the cost of reallocating targets off the hot path.
+  if(elapsed>0&&elapsed<500&&!still){
+   late=Math.max(0,late+(elapsed>interval*1.48?3:-1));
+   stable=!idle&&elapsed<interval*1.22?stable+1:0;
+   if(late>22&&tier>0){tier--;late=stable=0}
+   if(stable>300&&tier<maxTier){tier++;late=stable=0}
+  }
+  if(quality!==previous){tier=maxTier;previous=quality;stable=late=0}
+  const profile=profiles[tier],bounds=waterSize();
+  const key=[innerWidth,innerHeight,devicePixelRatio,tier,session.seed].join('/');
+  if(key!==config){allocate(bounds,devicePixelRatio,profile);config=key}
+  if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
+  const {sphere,finish,pigment}=params;
+  params.count=poses.length/5;
+  params.relief=+id('floorRelief').value/100;
+  params.accent=session.palette.lampColors[1].map(v=>v/255);
+  const waterHz=still?6:idle?12:profile[4];
+  if(!lastWater||now-lastWater>=1000/waterHz-1){
+   const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
+   fluid.step(poses,dt,+id('viscosity').value*.01*session.palette.flow);
+   gl.bindTexture(gl.TEXTURE_2D,params.flow.tex);
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,fluid.w,fluid.h,gl.RGBA,gl.UNSIGNED_BYTE,fluid.pixels);
+   lastWater=now
+  }
+  for(let i=0;i<params.count;i++){
+   const k=i*4,j=i*5,m=i*3,x=poses[j],y=poses[j+1],r=poses[j+2];
+   const kind=session.materials[i],base=parseInt(beadFinishes[kind][1].slice(1),16);
+   const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
+   sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave;sphere[k+3]=r;
+   finish[k]=kind;finish[k+1]=poses[j+3];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
+   finish[k+3]=surface[m+2];
+   pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
+   pigment[k+3]=kind<5?.23:kind===6?.46:.94
+  }
+  const hz=still?4:idle?6:profile[2];
+  if(!lastLight||now-lastLight>=1000/hz-1){
+   const dt=lastLight&&now-lastLight<350?(now-lastLight)*.001:0;
+   params.radiance=hrc.update(shader.medium,params,dt);
+   lastLight=now
+  }
+  params.age=Math.min(.15,(now-lastLight)*.001);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,params.contacts.fb);
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
+  g.draw(shader.contact,params.contacts,params,params.count);
+  gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
+  g.draw(shader.water,null,params);
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  g.draw(shader.beads,null,params,params.count);
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+ }
+ return {render,
+  touch(...args){lastInput=performance.now();fluid?.touch(...args)},
+  wake(){lastInput=performance.now();lastDraw=lastLight=undefined;nextDraw=0},
+  pick(x,y){
+   const eye=params.camera;
+   if(!eye)return -1;
+   const dx=x,dy=y-eye[1]/eye[3],dz=-eye[2]/eye[3],length=Math.hypot(dx,dy,dz);
+   let index=-1,closest=Infinity;
+   for(let i=0;i<params.count;i++){
+    const k=4*i,b=params.sphere,X=b[k]-x,Y=b[k+1]-y,Z=b[k+2];
+    const d=(X*dx+Y*dy+Z*dz)/length,r=b[k+3];
+    const q=r*r-X*X-Y*Y-Z*Z+d*d;
+    if(q>=0&&d-Math.sqrt(q)<closest){closest=d-Math.sqrt(q);index=i}
+   }
+   return index
+  }}
+}
