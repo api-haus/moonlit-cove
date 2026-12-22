@@ -317,7 +317,7 @@ function projection(){
 }
 function selectBowl(){
  if(stirring!==null)releaseHand();
- deep=chooser.value==='lagoon';
+ deep=chooser.value!=='flat';
  document.body.classList.toggle('lagoon',deep);
  id('qualityRow').hidden=!deep;
  cancelAnimationFrame(frame);frame=0;view=cache=null;previousDraw=undefined;

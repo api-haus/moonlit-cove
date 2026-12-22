@@ -57,6 +57,7 @@ function createBowlView(canvas){
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
   params.count=poses.length/5;
+  params.night=chooser.value==='lagoon'?1:0;
   params.relief=+id('floorRelief').value/100;
   params.accent=session.palette.lampColors[1].map(v=>v/255);
   const waterHz=still?6:idle?12:profile[4];

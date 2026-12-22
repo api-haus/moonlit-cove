@@ -37,7 +37,7 @@ function bowlShaders(g){
  const common=`
  uniform vec2 bounds;
  uniform vec4 camera;
- uniform float extent,clock,relief;
+ uniform float extent,clock,relief,night;
  uniform sampler2D flow,grain;
  uniform vec3 accent;
  uniform vec4 sphere[22],finish[22],pigment[22];
@@ -86,14 +86,16 @@ function bowlShaders(g){
   vec4 f=fluid(p);
   float veil=.18+.28*texture(grain,p*.38+clock*.009).r+.18*abs(f.b);
   float transmit=exp(-cell*veil);
-  vec3 shallow=vec3(.03,.73,1.);
+  vec3 shallow=mix(vec3(.03,.73,1.),vec3(.06,.29,1.),night);
   vec3 light=mix(vec3(.09,.19,.64),shallow,1.-depthAt(p));
   light+=.54*accent*caustic(p+.1*f.rg);
+  light=mix(light,vec3(.09,.018,.54)+vec3(.02,.44,.79)*sq(1.-depthAt(p)),night);
   vec3 emission=light*(1.-transmit);
   float rim=exp(-max(0.,-d)*29.);
   float beam=.5+.5*sin(3.8*p.y-2.4*p.x+1.);
   float source=rim*(.17+.78*pow(beam,4.));
   vec3 key=mix(vec3(.1,.68,1.),vec3(1.,.68,.29),smoothstep(.12,.9,-p.x-.7*p.y));
+  key=mix(key,mix(vec3(.027,.2,1.),vec3(.6,.012,.98),beam),night);
   if(d>.035){color=vec4(0);return;}
   emission+=source*key;
   transmit*=1.-source;
@@ -107,9 +109,12 @@ function bowlShaders(g){
    float open=finish[i].x==9.?.61:finish[i].x==5.?.28:.037;
    float absorb=cover*(1.-open);
    vec3 lit=pigment[i].rgb*(.13+.39*max(0.,dot(delta/r,vec2(-.55,-.74))));
+   lit=mix(lit,lit*vec3(.42,.077,.7),night);
    emission=mix(emission,lit,absorb);
    transmit*=1.-absorb;
-   emission+=shallow*exp(-sq((q-1.09)*5.))*(.035+.125*finish[i].z);
+   float flare=clamp(.45+.5*dot(delta/r,vec2(-.7,.5)),0.,1.);
+   vec3 halo=mix(shallow,vec3(.01,.46,1.2),night);
+   emission+=halo*exp(-sq((q-1.09)*5.))*(.035+.125*finish[i].z+night*.23*flare);
   }
   color=vec4(emission,transmit);
  }`);
@@ -141,6 +146,7 @@ function bowlShaders(g){
   float density=max(0.,.41-z)*(.17+.79*band+.54*drift.x+.36*drift.y);
   vec3 scatter=.54*low+.61*high;
   scatter+=vec3(.22,.17,.24)*band*max(0.,drift.y+.36);
+  scatter*=mix(vec3(1.),vec3(.63,.39,.93),night);
   return base*(1.-density*.68)+scatter*density;
  }
  float dust(vec2 p){
@@ -178,11 +184,15 @@ function bowlShaders(g){
   float grainy=texture(grain,p*3.).r;
   float glint=.55+.45*sin(5.*v.x+2.*v.y+grainy*.46);
   vec3 gold=mix(vec3(.33,.14,.09),vec3(1.,.82,.48),glint);
-  vec3 stone=vec3(.031,.048,.095)+grainy*vec3(.09,.114,.15);
-  vec3 brass=gold*(.44*exp(-sq((t-.69)*3.))+.73*exp(-sq((t-.58)*17.))
-                  +.98*exp(-sq((t-.92)*23.))+.26*exp(-sq((t-1.19)*18.)));
-  return stone*(.24+.76*exp(-sq((t-.75)*1.3)))+brass+
-      vec3(.08,.42,.57)*exp(-sq(t*5.));
+  float grainLine=sin(35.*t+grainy*2.+1.5*sin(9.*v.x+12.*v.y));
+  float bevel=exp(-sq((t-.81)*1.32));
+  vec3 wood=vec3(.32,.125,.063)*(.51+grainy*.73+.18*grainLine);
+  wood=mix(wood,vec3(.127,.021,.113)*(.74+.23*grainLine+grainy),night);
+  vec3 sheen=mix(gold,vec3(.38,.14,.57),night);
+  vec3 finishLight=sheen*(.26*exp(-sq((t-.73)*3.))+.46*exp(-sq((t-.95)*16.))
+                    +.17*exp(-sq((t-.37)*21.)));
+  vec3 gleam=mix(vec3(.04,.23,.33),vec3(.18,.024,.63),night);
+  return wood*bevel+finishLight+gleam*exp(-sq(t*4.))+vec3(.009,.004,.026);
  }
  void main(){
   vec2 p=plane(uv*2.-1.);
@@ -205,11 +215,17 @@ function bowlShaders(g){
   pool*=.62+.43*sun;
   pool+=focus*(.17+.56*light)*sun*vec3(.36,.93,.83);
   pool+=.13*accent*(.3+shaft);
+  vec3 indigo=mix(vec3(.012,.003,.113),vec3(.014,.034,.83),light);
+  indigo+=vec3(.056,.015,.53)*focus*(.39+.87*light);
+  indigo+=vec3(.0,.3,.54)*sq(shaft)*light;
+  indigo+=vec3(.14,.008,.19)*(1.-shaft)*light;
+  pool=mix(pool,indigo*(.41+.42*shaft+.17*light),night);
   pool*=1.-.49*exp(d*11.);
   vec2 lookup=p-f.rg*age*.81;
   vec3 bounce=diffuse(lookup);
   vec3 reflection=incident(lookup+bend*.24,vec2(-.26,-.64)+bend*3.);
   pool=mix(pool,bounce,.21)+reflection*(.12+.55*length(bend));
+  pool*=1.-night*.24*(1.-shaft);
   pool*=1.-.63*wet.r-.16*wet.b;
   float line=exp(-sq((d+.018+.006*ripple.y)*127.));
   float lipLight=clamp(.53+.94*ripple.y+.2*f.b,0.,1.);
@@ -218,7 +234,9 @@ function bowlShaders(g){
   pool+=vec3(.18,.61,.77)*wet.b*wet.b*focus;
   float crest=pow(clamp(.35+dot(bend,vec2(2.,2.))+.19*f.b,0.,1.),5.);
   pool+=vec3(.38,.86,1.)*(line*.21+.54*wet.g+.25*wet.a*focus+crest*.91);
-  pool+=.095*wet.b*reflection+.28*vec3(.22,.86,1.)*exp(d*29.);
+  float glow=.18+.32*light+.43*shaft+.45*wet.a;
+  pool+=night*glow*(vec3(.039,.41,1.)*wet.b*(.19+.75*lipLight)+vec3(.26,.46,1.)*wet.g*focus);
+  pool+=.095*wet.b*reflection+.22*mix(vec3(.22,.86,1.),vec3(.19,.011,.84),night)*exp(d*29.);
   pool=mist(pool,p,0.,bounce);
   pool+=dust(p+f.rg*.025)*(.25+.54*light)*vec3(.65,.95,1.);
   color=vec4(pool,1.);
@@ -303,11 +321,32 @@ function bowlShaders(g){
   skin+=vec3(.09,.56,.81)*light.a*(.89+.43*polish);
   skin+=vec3(1.,.86,.69)*light.b*(.09+.35*polish);
   skin+=vec3(1.,.98,.89)*light.g*(coat+.28*style.z);
+  vec3 violet=base*(.058+.59*light.r)*vec3(.83,.17,1.12);
+  violet+=vec3(.112,.019,.46)*light.r*light.r;
+  violet+=vec3(.23,.013,.34)*light.b+vec3(.08,.22,1.)*light.a;
+  violet+=reflected*vec3(.54,.45,.98)*(.039+rim*.91+.084*polish);
+  violet+=light.g*vec3(.93,.73,1.)*(.44+.49*polish+.17*style.z);
+  violet+=base*vec3(.052,.32,.41)*float(kind==5||kind==9);
+  float keyField=exp(-sq(.84*b.x+.58*b.y+.29));
+  violet*=.56+.36*keyField+.19*(1.-depthAt(b.xy));
+  violet+=vec3(.046,.003,.19)*light.b*keyField;
+  if(kind==10)violet+=smoothstep(.49,.71,base.g)*vec3(.012,.3,.42);
+  skin=mix(skin,violet,night);
+  // A shallow bevel around the bore in turned wood. Its axis follows
+  // the grain so the drilled opening rotates with the floating piece.
+  if(kind<5&&bead%3!=1){
+   vec3 axis=normalize(vec3(.29+.18*sin(float(bead)*4.),.2*cos(float(bead)),1.));
+   float bore=length(cross(local,axis));
+   float hole=1.-smoothstep(.126,.17,bore);
+   vec3 interior=base*vec3(.19,.095,.077)+.067*bounced;
+   skin=mix(skin,interior,hole);
+   skin+=vec3(.48,.32,.23)*exp(-sq((bore-.175)*34.))*(.56+.4*n.x)*(1.-night*.63);
+  }
   float surfaceZ=z-.075*b.w-.002*sin(14.*n.x+clock);
   float sub=1.-smoothstep(-.028,.014,surfaceZ);
-  skin=mix(skin,vec3(.015,.37,.58)+reflected*.49,sub*.74);
+  skin=mix(skin,mix(vec3(.015,.37,.58),vec3(.032,.069,.76),night)+reflected*.49,sub*.74);
   skin*=1.-.23*exp(-sq((surfaceZ-.008)*105.));
-  skin+=vec3(.53,.92,.96)*exp(-sq(surfaceZ*247.))*(.61+.32*sin(7.*n.x));
+  skin+=vec3(.53,.92,.96)*exp(-sq(surfaceZ/max(.004,fwidth(surfaceZ))))*(.47+.29*sin(7.*n.x));
   skin=mist(skin,pos.xy,max(0.,pos.z),bounced);
   vec3 bright=max(skin-.78,vec3(0.));
   skin=min(skin,vec3(.78))+bright/(1.+bright*3.8);
