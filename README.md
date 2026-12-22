@@ -17,6 +17,10 @@ An endless island nocturne. The browser plays a small C instrument as WebAssembl
 
 ### The bowl
 
+Under **Settings → Bowl view**, choose **Midnight · 3D** for violet beads lit from below, **Azure · 3D** for bright shallows, or **Painted · 2D** for the original scene. You can change the view during playback. Append `#3d` to the page URL to start with Midnight selected. Both 3D looks use WebGL2 and fall back to the painted view if needed.
+
+**3D quality** adjusts the work spent on light and water. Adaptive targets 60 frames per second during interaction. Battery saver targets 30. High detail raises the pixel budget. All three slow down when untouched. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.
+
 Stir the bowl and listen as the beads settle. Open **Settings → Bowl tuning** to adjust **Room reverb** and **Water rustle**. Bring in a distant shore or a chord with **Opening surf** and **Drone volume**.
 
 Floating wood uses a 120 Hz disc simulation, contact-driven resonators and air-pocket acoustics. The [methodology](docs/bowl.md) follows each stage through `bowl.h` and identifies the ear-tuned parts. [Mirtich & Canny, rigid-body impulses](https://people.eecs.berkeley.edu/~jfc/mirtich/impulse.html) · [van den Doel, Kry & Pai, *FoleyAutomatic*](https://www.cs.ubc.ca/labs/lci/papers/docs2001/van-foleyautomatic.pdf) · [Minnaert, bubble resonance](https://doi.org/10.1080/14786443309462277) · [Moss et al., *Sounding Liquids*](https://doi.org/10.1145/1805964.1805965)

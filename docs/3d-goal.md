@@ -1,6 +1,6 @@
 # Moonlit Cove · 3D bowl
 
-Keep the original 2D scene selectable. A single fixed light and a gently tilted perspective should make the same floating beads feel tangible in luminous azure water.
+Keep the original 2D scene selectable. A single fixed light and a gently tilted perspective make the same beads float on luminous water. Midnight is the first 3D choice. Azure is the brighter alternative.
 
 ## Motion and sound
 - [x] Locate the authoritative 120 Hz simulation, independent magnet flips, contacts and audio in `bowl.h`.
@@ -11,19 +11,19 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 - [x] Use the same camera for stereo projection, the visible bowl and picking.
 
 ## Picture and interaction
-- [ ] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
-- [ ] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
+- [x] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
+- [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
 - [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
 - [x] Implement projected volumetric HRC with emission, absorption and directional light.
 - [x] Reproject light into coloured reflections and responsive mist with occlusion.
-- [ ] Inspect representative portrait and landscape renders, including motion.
+- [x] Inspect representative portrait and landscape renders, including motion.
 
 ## Performance and verification
-- [ ] Adapt resolution and update rates, handle reduced motion, pause, background and context loss.
-- [ ] Exercise 3D touch, resize, mode switching, fallback and all existing browser checks.
-- [ ] Build and verify standalone and packaged releases. Document use and limitations.
-- [ ] Profile frame pacing under sustained movement and at rest. Identify test hardware.
+- [x] Adapt resolution and update rates, handle reduced motion, pause, background and context loss.
+- [x] Exercise 3D touch, resize, mode switching, fallback and all existing browser checks.
+- [x] Build and verify standalone and packaged releases. Document use and limitations.
+- [x] Profile frame pacing under sustained movement and at rest. Identify test hardware.
 - [ ] Verify sustained phone performance, thermal behaviour and power use on physical hardware.
 
 ## Evidence
@@ -37,3 +37,51 @@ Compared CHECK builds from `0b6108c` and the snapshot extension over two 30-seco
 Use the projected water-plane x coordinate for bead bodies, magnet snaps, impacts and local water. Nearer sources get up to 12% more direct level, farther sources send up to 32% more to the room. Early wall returns arrive at 3.2, 6.7 and 10.3 ms, with a quieter opposite-side return. Keep the late room diffuse. Room reverb at zero must silence all returns. The 2D mix stays unchanged.
 
 `test_spatial.mjs` measures the shared mixer and room at 44.1, 48 and 96 kHz. At 48 kHz the lateral probes gave a 7.7 dB direct channel difference, with early energy biased to the same side. This is a stereo speaker mix, without headphone-specific HRTFs.
+
+## How the picture works
+
+Open **Settings → Bowl view**. Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. The 2D view stays available during playback. The `#3d` URL fragment selects Midnight directly.
+
+- [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
+- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads. A fixed matcap stores irradiance, gloss and grazing reflections. Grain, bores, mineral veins, facets and magnet bands turn in object space. Magnet bands read the existing polarity. The material responses approximate a wet surface under one lighting setup.
+- [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
+- [Projected HRC](../radiance.js) packs four directional fields into a texture atlas. It extends dyadic rays, merges angular cones, rejects history when transmission changes and retains direction for broad reflections. A thin layer of mist samples light along the viewing ray above each visible surface. The transport domain is a water-plane cross-section. It cannot resolve arbitrary stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
+- The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock. Switching the view never reseeds the bowl.
+
+## Reproduce
+
+Use the [build setup](build.md) and the Python environment for the browser tests.
+
+```sh
+npm run build
+CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh
+node test_spatial.mjs
+python test_radiance.py
+python test_lagoon.py 'Moonlit Cove.html'
+python test_lagoon.py dist/index.html --profile
+```
+
+The profile uses headless Chromium with a 390 × 844 CSS viewport at DPR 3, 22 beads and a scripted stir. On macOS the test requests ANGLE Metal. It records JavaScript draw submissions and pose arrival times. Hardware presentation timing and power require device instrumentation.
+
+## Results on the M3 Pro
+
+The packaged build ran in Chromium with ANGLE Metal. The active test held a stroke for 30 seconds on Adaptive and 10 seconds each on Battery saver and High detail. The rest measurement ran for seven seconds after the idle transition.
+
+| Mode | Draws per second | 95th percentile interval | Active tier |
+| --- | ---: | ---: | ---: |
+| Adaptive | 60.0 | 20.5 ms | 2 |
+| Battery saver | 30.0 | 36.1 ms | 1 |
+| High detail | 60.0 | 22.3 ms | 3 |
+| High detail at rest | 24.0 | 55.4 ms | 3 |
+
+- Pose snapshots averaged 28.7 Hz in all active profiles. A separate 30-second switch test preserved 153 magnet flips, contact count and the five pose fields at each physics tick.
+- Injecting 42 ms display intervals stepped the adaptive backing store from 652 × 1411 to 500 × 1081 and then 378 × 819. Forcing WebGL2 unavailable selected the painted view and kept audio playing.
+- The directional light test gave red-channel values of 1, 34 and 92 behind an opaque, partially transmitting and clear obstacle respectively.
+- Inspected the two lighting setups in portrait and landscape, including the moving beads during a stroke and their settling motion. Seeds 82487 and 8821 with 22 pieces covered all 11 finishes.
+- Touch tests in both builds verified picking after the controls dimmed, dragging and releasing, surface disturbance, resize, view switching, reduced motion, pause, background suspension, restoration and WebGL context loss.
+- The standalone and minified builds passed `test_lagoon.py` on Chromium. All existing browser checks passed, including both shoreline resize paths, playback and activation, touch, background audio and offline recovery. Desktop WebKit 27.2 rendered the packaged scene under a mobile viewport, resized it and switched to the painted view.
+- The headless `compare`, `water-test`, `stir-test`, `room-test` and `materials-test` runs passed. The stereo and HRC probes passed separately.
+
+## Physical phone verification remaining
+
+No phone was available for this run. Keep display brightness, ambient conditions and the audio mix fixed. On a connected phone, set **Picture → Keep cove visible** and compare the same bead count and gesture sequence across the painted view and each 3D profile. Record model, OS, browser, refresh rate, elapsed time, frame intervals, thermal state and measured power for an active segment and an idle segment. Compare early and late samples after the device warms up. Check stereo placement and audible dropouts during the same run. Keep these results separate from the desktop table.
