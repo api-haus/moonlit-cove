@@ -12,7 +12,7 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 
 ## Picture and interaction
 - [x] Add a selectable WebGL2 bowl with Canvas 2D fallback and live switching.
-- [ ] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
+- [x] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
 - [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
 - [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
@@ -41,7 +41,9 @@ Use the projected water-plane x coordinate for bead bodies, magnet snaps, impact
 
 ## How the picture works
 
-Open **Settings → Bowl view**. Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. The 2D view stays available during playback. The `#3d` URL fragment selects Midnight directly.
+While the bowl is playing, tap **3D** in the upper left to enter Midnight, or **2D** to return to the painted bowl. The button remembers the last 3D look for this page session. Tap the water to bring back hidden controls. Use **Settings → Bowl view** to choose the look.
+
+Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. The 2D view stays available during playback. The `#3d` URL fragment selects Midnight directly.
 
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
 - [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads. A fixed matcap stores irradiance, gloss and grazing reflections. Grain, bores, mineral veins, facets and magnet bands turn in object space. Magnet bands read the existing polarity. The material responses approximate a wet surface under one lighting setup.
@@ -58,6 +60,7 @@ npm run build
 CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh
 node test_spatial.mjs
 python test_radiance.py
+python test_switch.py
 python test_lagoon.py 'Moonlit Cove.html'
 python test_lagoon.py dist/index.html --profile
 ```
@@ -82,6 +85,14 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 - Touch tests in both builds verified picking after the controls dimmed, dragging and releasing, surface disturbance, resize, view switching, reduced motion, pause, background suspension, restoration and WebGL context loss.
 - The standalone and minified builds passed `test_lagoon.py` on Chromium. All existing browser checks passed, including both shoreline resize paths, playback and activation, touch, background audio and offline recovery. Desktop WebKit 27.2 rendered the packaged scene under a mobile viewport, resized it and switched to the painted view.
 - The headless `compare`, `water-test`, `stir-test`, `room-test` and `materials-test` runs passed. The stereo and HRC probes passed separately.
+
+## Switching without a loading screen
+
+The first 3D request starts shader compilation and bakes the matcap and grain in a worker. Browsers without workers can bake in short batches. The first return to 2D builds any missing bead and lamp textures across frames. Subsequent switches reuse these assets. The visible canvas, picking and stereo projection change together after the destination draws the current poses. An active drag stays in its original view through release.
+
+In desktop tests at 390 × 844 CSS pixels and DPR 2, the packaged page took 76 ms in Chromium and 60 ms in WebKit to switch from 2D to 3D for the first time. Starting from Midnight, the first switch to 2D took 68 ms and 66 ms respectively. With workers disabled, the 3D switch took 209 ms and 207 ms. These measurements cover the click through the canvas visibility change on this Mac.
+
+`test_switch.py` holds back the worker response and verifies that the painted bowl and audio keep advancing, a canceled request stays canceled, and each destination has drawn before it becomes visible. Both builds passed with one audio worklet and one texture bake. Repeat switches measured 14–34 ms in the final Chromium run. Blocking WebGL2 separately left the painted view and audio running in both browsers.
 
 ## Physical phone verification remaining
 
