@@ -88,6 +88,10 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 .playing.pool #depth canvas{animation-play-state:paused}
 .playing.pool #action{top:92%;height:clamp(44px,11%,100px);width:72px;left:calc(50% - 36px);--mark:clamp(64px,10vmin,96px)}
 .playing.pool main{touch-action:none}
+/* Keep the water as the touch target when the playback buttons fade.
+   Otherwise the first stroke after idle scrolls the document and cancels. */
+.playing.pool:is(.quiet,.dim) main{pointer-events:auto}
+.playing.pool:is(.quiet,.dim) main> *{pointer-events:none}
 #poolRow{display:flex;align-items:center;gap:7px;margin:14px 0;cursor:pointer}
 #poolRow small{color:var(--fog);margin-left:auto}
 .blackout *{transition:none!important;animation:none!important}

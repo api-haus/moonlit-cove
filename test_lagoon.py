@@ -1,0 +1,163 @@
+"""Run the packaged 3D bowl with the real audio clock and browser touch events."""
+from pathlib import Path
+from statistics import quantiles
+from sys import argv, platform
+from playwright.sync_api import sync_playwright
+
+target = Path(argv[1] if len(argv)>1 else 'dist/index.html').resolve().as_uri()
+profile = '--profile' in argv
+flags = ['--mute-audio','--enable-gpu']
+if platform=='darwin':
+    flags += ['--use-angle=metal','--ignore-gpu-blocklist']
+else:
+    flags += ['--enable-unsafe-swiftshader']
+
+instrument = """
+window.stats={draw:[],poses:[],tiers:[],strokes:[],grabs:[]};
+const draw=WebGL2RenderingContext.prototype.drawArraysInstanced;
+WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
+ if(this.canvas.id==='lagoon' && this.isEnabled(this.DEPTH_TEST)){
+  stats.draw.push(performance.now());stats.tiers.push(this.canvas.dataset.quality);
+ }
+ return draw.apply(this,args)
+};
+const upload=WebGL2RenderingContext.prototype.texSubImage2D;
+WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
+ if(this.canvas.id==='lagoon')window.flowField=args.at(-1);
+ return upload.apply(this,args)
+};
+const post=MessagePort.prototype.postMessage;
+MessagePort.prototype.postMessage=function(m,...args){
+ if(m?.stir)stats.strokes.push(m.stir);
+ if(m?.grab)stats.grabs.push(m.grab);
+ if(m?.projection)window.project=m.projection;
+ return post.call(this,m,...args)
+};
+window.AudioWorkletNode=class extends AudioWorkletNode{
+ constructor(...args){
+  super(...args);
+  window.project=args[2].processorOptions.projection;
+  window.audio=this.context;
+  this.port.addEventListener('message',({data})=>{
+   if(data.poses){
+    stats.poses.push(performance.now());window.poses=data.poses;
+    window.film=data.surface;
+   }
+  })
+ }
+};
+window.crypto.getRandomValues=a=>{a[0]=82487;return a};
+"""
+
+def rate(stamps):
+    assert len(stamps)>2
+    intervals=[b-a for a,b in zip(stamps,stamps[1:])]
+    return round(1000*len(intervals)/(stamps[-1]-stamps[0]),1),round(quantiles(intervals,n=100)[94],1)
+
+with sync_playwright() as pw:
+    exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell'),None)
+    browser=pw.chromium.launch(executable_path=str(exe) if exe else None,args=flags)
+    p=browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=3,has_touch=True)
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
+    p.set_default_timeout(10000)
+    p.add_init_script(instrument)
+    p.goto(target+'#3d')
+    p.eval_on_selector('#beadCount',"(e)=>e.value=22")
+    p.eval_on_selector('#screen',"(e)=>e.value=1")
+    p.click('#action')
+    p.wait_for_function('stats.draw.length>=8&&window.film')
+    assert p.evaluate('film.length===66&&poses.length===110&&project[0]>0')
+    print(p.evaluate("""()=>{const gl=lagoon.getContext('webgl2');
+      return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+              lagoon.width,lagoon.height]}"""),flush=True)
+    if profile:
+        for mode in ['auto','battery','high']:
+            p.eval_on_selector('#quality',"(e,mode)=>{e.value=mode;e.dispatchEvent(new Event('change'))}",mode)
+            p.mouse.move(165,410)
+            p.mouse.down()
+            p.evaluate("""()=>{stats.draw=[];stats.poses=[];stats.tiers=[];stats.strokes=[];
+             window.stirTimer=setInterval(()=>{
+              const a=performance.now()*.004;
+              document.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,isPrimary:true,
+                clientX:195+122*Math.sin(a),clientY:420+248*Math.cos(a)}))
+             },33)}""")
+            p.wait_for_timeout(30000 if mode=='auto' else 10000)
+            p.evaluate('clearInterval(stirTimer)')
+            p.mouse.up()
+            stats=p.evaluate('stats')
+            assert len(stats['strokes'])>200
+            print(mode,'draw Hz, p95 ms',rate(stats['draw']),'pose Hz, p95 ms',rate(stats['poses']),
+                  'tiers',set(stats['tiers']),'strokes',len(stats['strokes']),flush=True)
+        p.wait_for_timeout(6000)
+        p.evaluate('stats.draw=[]')
+        p.wait_for_timeout(7000)
+        print('Idle draw Hz, p95 ms',rate(p.evaluate('stats.draw')),flush=True)
+    p.wait_for_function("document.body.classList.contains('dim')")
+    client=p.context.new_cdp_session(p)
+    def touch(kind,x=0,y=0):
+        client.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=[] if kind=='End' else [dict(x=x,y=y)]))
+    for w,h in [(390,844),(930,480)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        p.wait_for_function('Math.abs(lagoon.width/lagoon.height-innerWidth/innerHeight)<.01')
+        p.wait_for_timeout(350)
+        x,y,i=p.evaluate("""()=>{
+         const [scale,slope]=project,k=Math.min(innerWidth,innerHeight)/2;
+         let best=0,choice;
+         for(let j=0;j<poses.length;j+=5){
+          const r=poses[j+2],denom=1-poses[j+1]*slope;
+          const x=innerWidth/2+poses[j]*k*scale/denom;
+          const y=innerHeight/2+poses[j+1]*k*scale*Math.cos(.29)/denom-.9*slope*innerHeight**2/(4*k);
+          if(r>best&&y>90&&y<innerHeight-100){choice=[x,y,j/5];best=r}
+         }
+         return choice
+        }""")
+        touch('Start',x,y)
+        assert p.evaluate("stats.grabs.at(-1)?.[0]")==i
+        tx=x+(.26*w if x<w/2 else -.26*w)
+        for j in range(1,15):
+            touch('Move',x+(tx-x)*j/14,y)
+        assert p.evaluate('stats.strokes.at(-1)[2]===1'), 'Touch cancelled during drag'
+        p.wait_for_function('([i,x,y])=>Math.hypot(poses[i*5]-x,poses[i*5+1]-y)<.13',
+                            arg=[i,*p.evaluate("stats.strokes.at(-1).slice(0,2)")])
+        assert p.evaluate('flowField.some((v,i)=>i%4===2&&v>136)')
+        touch('End')
+        assert not p.evaluate("document.body.classList.contains('holding-bead')")
+        assert p.evaluate("lagoon.getContext('webgl2').getError()===0")
+        print(w,h,'projected drag, wake and release passed')
+    p.mouse.move(37,72)
+    p.click('#settings')
+    p.select_option('#bowlView','azure')
+    p.wait_for_function("window.film && project[0]>0 && bowlView.value==='azure'")
+    p.select_option('#bowlView','flat')
+    p.wait_for_function('!window.film && !project[0] && basin.width>300')
+    p.select_option('#bowlView','lagoon')
+    p.wait_for_function('window.film&&project[0]>0')
+    p.select_option('#quality','battery')
+    p.wait_for_function('Number(lagoon.dataset.quality)<=1')
+    p.emulate_media(reduced_motion='reduce')
+    p.click('#close')
+    p.evaluate('stats.draw=[]')
+    p.wait_for_timeout(1100)
+    assert 1<len(p.evaluate('stats.draw'))<=18
+    p.click('#action')
+    p.wait_for_function("audio.state==='suspended'")
+    frozen=p.evaluate("stats.draw.length")
+    p.wait_for_timeout(350)
+    assert p.evaluate("stats.draw.length")==frozen
+    p.click('#action')
+    p.wait_for_function('n=>stats.draw.length>n',arg=frozen)
+    p.evaluate("""()=>{window.hiddenFlag=true;Object.defineProperty(document,'hidden',{get:()=>hiddenFlag});
+                       document.dispatchEvent(new Event('visibilitychange'))}""")
+    frozen,t=p.evaluate('[stats.draw.length,audio.currentTime]')
+    p.wait_for_timeout(400)
+    assert p.evaluate('stats.draw.length')==frozen and p.evaluate('audio.currentTime')>t
+    p.evaluate("hiddenFlag=false;document.dispatchEvent(new Event('visibilitychange'))")
+    p.wait_for_function('n=>stats.draw.length>n',arg=frozen)
+    p.evaluate("lagoon.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+    p.wait_for_function("bowlView.value==='flat'&&getComputedStyle(basin).display!=='none'&&!window.film")
+    assert p.evaluate("audio.state==='running'")
+    assert not errors,errors
+    print('Switching, reduced motion, pause, hidden playback and context loss passed')
+    browser.close()
