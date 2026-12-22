@@ -17,7 +17,7 @@ void ambience(float room,float foley){
 }
 static void ambienceInit(U key){
  airSeed=key^0xcb70471u;if(!airSeed)airSeed=1;
- roomInit(sr);
+ roomInit(sr);wallsInit();
  for(int i=0;i<2;i++){
   tune(&banks[i].wash,410+105*i,475);
   tune(&banks[i].edge,1640+320*i,1280);
@@ -46,6 +46,7 @@ static void lapFrame(float *pair){
 static void enclose(float *pair){
  float echo[2];
  roomLevel=approach(roomLevel,roomTarget,mixStep);
- roomFrame(.5f*(pair[0]+pair[1]),echo);
+ roomFrame(.5f*(pair[0]+pair[1])+spatialMix*returnDelta,echo);
+ if(spatialMix)wallFrame(pair,roomLevel*spatialMix);
  for(int k=0;k<2;k++)pair[k]+=roomLevel*echo[k];
 }

@@ -29,6 +29,7 @@ static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
 static int held,grabbed=-1;
 static float grabX,grabY;
 static float halfX=1,halfY=1;
+#include "spatial.h"
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
  for(int i=0;i<beadCount;i++){
@@ -158,7 +159,7 @@ static void wetWood(int i,float slip,float acceleration){
  float flux=p->r*(2.1f*impact+1.1f*bob*bob+.52f*agitation*agitation+5.6f*drain);
  float power=curve(2.4f*impact+.85f*bob+.59f*agitation+.32f*roll);
  float radius=.48f+4.6f*p->r+1.3f*impact+.45f*bob;
- float pan=mix(p->x/halfX,a->pan,impact);
+ float pan=mix(screenPan(p->x,p->y),a->pan,impact);
  shed(a,flux,radius,power,rough,pan);
 }
 static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
@@ -380,7 +381,7 @@ static void knock(int i,float v,float tangent,int wall){
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
  b->release=(.004f+.013f*p->r/(.07f+tangent))*sr;
  foam+=.045f*power;
- if(wall){lip+=soft;lipPan=p->x/halfX;}
+ if(wall){lip+=soft;lipPan=screenPan(p->x,p->y);lipDepth=p->y/halfY;}
 }
 #ifdef CHECK
 float probeKnock(float speed,float tangent){
@@ -413,7 +414,7 @@ static void poolStep(void){
  float spill=carried*(held?.004f+.055f*turn:.029f+.042f*carried);
  carried-=spill;
  draining=.961f*draining+spill;
- if(speed>0)trail+=.19f*(px/halfX-trail);
+ if(speed>0)trail+=.19f*(screenPan(px,py)-trail);
  float spray=curve(3*travel+5*turn+draining);
  shed(patches+PIECES,travel*.33f+turn*.9f+spill*15,
       .52f+carried+.75f*draining,curve(1.4f*travel+draining+spill*15),spray,trail);
@@ -452,7 +453,7 @@ static void poolStep(void){
   shear[i]+=.11f*(curve(slip)-shear[i]);
   wake[i]*=1-.0045f/p->r;
   float displaced=p->r*(shear[i]*shear[i]+wake[i]);
-  energy+=displaced;where+=p->x*displaced;
+  energy+=displaced;where+=(spatialTarget?screenPan(p->x,p->y)*halfX:p->x)*displaced;
   spread+=displaced*shear[i];
  }
  for(int i=0;i<beadCount;i++){
@@ -479,7 +480,7 @@ static void poolStep(void){
    float v=(b->dx-c->dx)*x+(b->dy-c->dy)*y;
    if(v<=0)continue;
    float tangent=absf((b->dy-c->dy)*x-(b->dx-c->dx)*y+b->spin*p->r+c->spin*q->r);
-   displace(i,j,v,tangent,(p->x+p->r*x)/halfX);
+   displace(i,j,v,tangent,screenPan(p->x+p->r*x,p->y+p->r*y));
    knock(i,v,tangent,0);knock(j,v,tangent,0);
    float bounce=1+.5f*(materials[b->material].bounce+materials[c->material].bounce);
    if(polarity<0){
@@ -488,7 +489,8 @@ static void poolStep(void){
      magneticLatch[i]|=contact;
      if(v>.16f&&t-lastMagneticHit>.095){
       magneticClick+=.16f*curve(1.6f*v);
-      magneticPan=(p->x+q->x)*.5f/halfX;lastMagneticHit=t;
+      magneticPan=screenPan((p->x+q->x)*.5f,(p->y+q->y)*.5f);
+      magneticDepth=(p->y+q->y)*.5f/halfY;lastMagneticHit=t;
 #ifdef CHECK
       magneticHits++;
 #endif
@@ -506,16 +508,22 @@ static void poolStep(void){
    float v=sign * (*velocity);
    if(v>0){
     float tangent=absf(axis?b->dx-sign*b->spin*p->r:b->dy+sign*b->spin*p->r);
-    displace(i,i,.64f*v,tangent,p->x/halfX);
+    displace(i,i,.64f*v,tangent,screenPan(p->x,p->y));
     knock(i,v,tangent,1);*velocity*=-.52f;
    }
   }
+ }
+ for(int i=0;i<beadCount;i++){
+  directPan[i]=screenPan(poses[i].x,poses[i].y);
+  directDepth[i]=poses[i].y/halfY;
  }
  flow=curve(1.5f*energy+.75f*travel+.45f*foam);
  activity=curve(2*spread+1.5f*draining+turn);
  foamPan=(where/halfX+trail*draining)/(.01f+energy+draining);
 }
 static void bowlFrame(float *sea){
+ earlyInput[0]=earlyInput[1]=returnDelta=0;
+ spatialMix=approach(spatialMix,spatialTarget,mixStep);
  if(!targetWet&&!wet)return;
  wet+=(targetWet-wet)*(2.8/sr);
  if(!targetWet&&wet<.00001f)wet=0;
@@ -525,7 +533,7 @@ static void bowlFrame(float *sea){
  waterGainBowl=approach(waterGainBowl,waterGainTarget,mixStep);
  bedLevel=approach(bedLevel,bedLevelTarget,mixStep);
  bedTexture=approach(bedTexture,bedTextureTarget,mixStep);
- float mono=0,side=0;
+ float mono=0,side=0,far=0,wide=0;
  float grit=2*poolRand()-1;
  for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
@@ -537,18 +545,21 @@ static void bowlFrame(float *sea){
            +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
   hit*=woodGain;
-  mono+=hit;side+=hit*poses[i].x/halfX;
+  if(spatialMix)placeHit(hit,directPan[i],directDepth[i],&mono,&side,&far,&wide);
+  else{mono+=hit;side+=hit*poses[i].x/halfX;}
  }
  if(magneticClick>1e-7f||absf(magnetModes[0].a)+absf(magnetModes[0].b)+absf(magnetModes[1].a)+absf(magnetModes[1].b)>1e-7f){
   float snap=magneticClick*(.8f+.2f*grit);
   float pin=woodGain*(.094f*ring(magnetModes,snap)+.042f*ring(magnetModes+1,snap));
-  mono+=pin;side+=magneticPan*pin;
+  if(spatialMix)placeHit(pin,magneticPan,magneticDepth,&mono,&side,&far,&wide);
+  else{mono+=pin;side+=magneticPan*pin;}
   magneticClick*=1-3100/sr;
  }
  float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
  lip*=1-6200/sr;
  ping*=.52f*woodGain;
- mono+=ping;side+=lipPan*ping;
+ if(spatialMix)placeHit(ping,lipPan,lipDepth,&mono,&side,&far,&wide);
+  else{mono+=ping;side+=lipPan*ping;}
  for(int i=0;i<POCKETS;i++){
   Pocket *p=bubbles+i;
   if(p->level+p->jet<.000001f)continue;
@@ -565,7 +576,8 @@ static void bowlFrame(float *sea){
   p->sweep*=1-p->decay;
   p->attack*=1-p->rise;p->level*=1-p->decay;
   drop*=waterGainBowl;
-  mono+=drop;side+=p->pan*drop;
+  if(spatialMix)placeHit(drop,p->pan,0,&mono,&side,&far,&wide);
+  else{mono+=drop;side+=p->pan*drop;}
  }
  surface+=(.61f*flow+.54f*activity-surface)*(24/sr);
  waterPan+=(foamPan-waterPan)*(14/sr);
@@ -576,8 +588,5 @@ static void bowlFrame(float *sea){
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
- for(int k=0;k<2;k++){
-  float near=water+mono+(k?.59f:-.59f)*side;
-  sea[k]+=.022f*wet*curve(near/.016f);
- }
+ mixLocation(sea,mono,side,far,wide,water,texture,waterPan,wet);
 }

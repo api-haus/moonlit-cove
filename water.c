@@ -325,4 +325,16 @@ void roomProbe(int frames,int strike){
 }
 // Control-only traversal for unattended timing tests and long-distance auditions.
 void travel(double seconds){while(t+1<seconds){t+=1;orbit();}t=seconds;orbit();}
+// Isolate the perspective mixer from the score for stereo impulse tests.
+void locationProbe(int frames,float x,float y,int strike){
+ spatialMix=spatialTarget;
+ for(int i=0;i<frames;i++){
+  float mono=0,side=0,far=0,wide=0;
+  placeHit(strike&&i==0?.002f:0,screenPan(x,y),y/halfY,&mono,&side,&far,&wide);
+  float *pair=output+2*i;
+  pair[0]=pair[1]=returnDelta=0;
+  mixLocation(pair,mono,side,far,wide,0,0,0,1);
+  enclose(pair);
+ }
+}
 #endif
