@@ -213,6 +213,16 @@ void waterBed(float level,float pitch,float width,float texture){
  }
 }
 static float poolRand(void){return rand1(&poolSeed);}
+// Read-only visual snapshot. Keep the five-float pose ABI unchanged.
+float *surfaceState(void){
+ static float state[PIECES*3];
+ for(int i=0;i<beadCount;i++){
+  state[i*3]=patches[i].heave;
+  state[i*3+1]=patches[i].film;
+  state[i*3+2]=wood[i].polarity;
+ }
+ return state;
+}
 FloatPose *floats(void){return poses;}
 int poseLength(void){return beadCount * sizeof(FloatPose) / sizeof(float);}
 void bowl(int on){targetWet=on?1:0;if(!on){held=0;grabbed=-1;}}

@@ -27,3 +27,5 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 ## Evidence
 
 The original Canvas bowl averaged 30 draws/s in a short desktop Chromium run at 390 × 844 CSS pixels, DPR 3, with 22 beads. This is a desktop baseline. At initial inspection the Mac had an M3 Pro and Xcode listed all paired mobile devices offline.
+
+Compared CHECK builds from `0b6108c` and the snapshot extension over two 30-second runs (48 kHz, 22 beads, seed 82487, magnet chances 42% and 100%). At each 120 Hz tick, all five pose fields and all stereo samples matched byte for byte. All magnet polarities matched, including 49 and 153 flips respectively. The surface solver has no feedback path into the worklet.
