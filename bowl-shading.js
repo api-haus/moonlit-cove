@@ -28,7 +28,8 @@ async function bakeBowlMaps(caustics,softened,yieldFrame){
   cap[k+3]=255*((.46+.42*y)*(1-z)**1.7+.45*spot(-.81,.24,.065,.36)+.68*spot(.62,.52,.21,.105));
   tile[k]=255*cloud(i,j);tile[k+1]=255*cloud((i+104)%n,(j+77)%n);
   const edge=Math.min(1,i/11,j/11,(255-i)/11,(255-j)/11);
-  tile[k+2]=edge*(soft[k/4]*9+field[k/4]*7);
+  // A shoulder instead of a clip, so a bright fold keeps its shape.
+  tile[k+2]=255*edge*(1-Math.exp(-(soft[k/4]*9+field[k/4]*7)/230));
   tile[k+3]=255*rand()
  }
  return {n,cap:new Uint8Array(cap.buffer),grain:new Uint8Array(tile.buffer)}
@@ -62,6 +63,7 @@ function bowlShaders(g){
  uniform sampler2D flow,grain;
  uniform vec3 accent;
  uniform vec4 sphere[22],finish[22],pigment[22];
+ uniform vec2 lightShift;
  // camera = scale, sin(tilt), cos(tilt), inverse distance
  vec2 project(vec3 p){
   float w=1.-dot(camera.yz,p.yz)*camera.w;
@@ -75,9 +77,24 @@ function bowlShaders(g){
  }
  float sq(float x){return x*x;}
  vec2 tank(vec2 p){return .5+.5*p/bounds;}
+ // Cubic B-spline in four bilinear taps. Its slope is continuous across
+ // texels, so neither the light nor a normal taken from it shows the grid.
+ vec4 cubic(sampler2D map,vec2 at){
+  vec2 dim=vec2(textureSize(map,0)),x=at*dim-.5,f=fract(x),g=1.-f;
+  x-=f;
+  vec2 a=g*g*g/6.,d=f*f*f/6.,b=2./3.-f*f+.5*f*f*f,c=1.-a-b-d,s=a+b;
+  vec4 q=vec4(x-.5+b/s,x+1.5+d/(c+d))/dim.xyxy;
+  return mix(mix(texture(map,q.zw),texture(map,q.xw),s.x),
+             mix(texture(map,q.zy),texture(map,q.xy),s.x),s.y);
+ }
  vec4 fluid(vec2 p){
   vec2 dim=vec2(textureSize(flow,0));
-  return (texture(flow,(tank(p)*(dim-2.)+1.)/dim)-128./255.)*2.;
+  return cubic(flow,(tank(p)*(dim-2.)+1.)/dim);
+ }
+ // Wavelength from violet at zero to deep red at one.
+ vec3 spectrum(float t){
+  vec3 x=vec3(3.545,2.932,2.416)*(vec3(t)-vec3(.695,.492,.277));
+  return clamp(1.-x*x-vec3(.023,.152,.526)*t,0.,1.);
  }
  float depthAt(vec2 p){
   float shelf=.55*sin(6.283*dot(p,vec2(.34,.19)))+.45*sin(6.283*(dot(p,vec2(.16,-.52))+.12));
@@ -87,13 +104,20 @@ function bowlShaders(g){
   vec2 d=abs(p)-bounds+.125;
   return length(max(d,0.))+min(max(d.x,d.y),0.)-.125;
  }
+ // How strongly each finish answers ultraviolet, by its milky, clear and
+ // amber relatives: ivory most, jade and glaze some, wood barely.
+ float fluoresce(float kind){
+  return kind==6.?.9:kind==5.?.5:kind==7.?.4:kind==9.?.3:kind<5.?.05:.12;
+ }
  vec2 eddy(vec2 p){
   return texture(grain,p*.46+vec2(.016,-.011)*clock).rg-.5;
  }
- float caustic(vec2 p){
-  vec2 q=p*.49+.13*eddy(p);
-  vec2 t=vec2(.018,.009)*clock;
-  float a=texture(grain,q+t).b,b=texture(grain,q.yx*1.43-t).b;
+ // Refraction bends each wavelength by a different amount, so a caustic
+ // focuses three times along the spread. Where the folds agree it is white.
+ vec3 caustic(vec2 p,vec2 spread){
+  vec2 q=p*.49+.13*eddy(p),t=vec2(.018,.009)*clock;
+  float b=texture(grain,q.yx*1.43-t).b;
+  vec3 a=vec3(texture(grain,q+t-spread).b,texture(grain,q+t).b,texture(grain,q+t+spread).b);
   return .62*a+.47*b+1.65*a*b;
  }
  `;
@@ -102,13 +126,15 @@ function bowlShaders(g){
  const medium=g.pass(common+`
  uniform int count,lightSize;
  uniform sampler2D irradiance;
+ uniform vec2 priorShift;
  uniform float feedbackAge;
  void main(){
-  vec2 p=(uv-.5)*extent;
+  vec2 p=(uv-.5)*extent+lightShift;
   float d=wall(p),cell=extent/float(lightSize);
   if(d>.05){color=vec4(0);return;}
   vec4 f=fluid(p);
-  float shallow=1.-depthAt(p),focus=caustic(p+.08*f.rg);
+  vec3 prism=caustic(p+.08*f.rg,vec2(.009,.006));
+  float shallow=1.-depthAt(p),focus=prism.g;
   float shaft=exp(-sq((.62*p.x+.43*p.y+.21)*1.46));
   float veil=.32+.36*texture(grain,p*.38+clock*.009).r+.3*abs(f.b);
   float transmit=exp(-cell*veil);
@@ -118,21 +144,25 @@ function bowlShaders(g){
   // Submerged caustics and the illuminated lip supply the incoming
   // directions. The same sources reach the mist, water and wet coat.
   float beam=.5+.5*sin(3.8*p.y-2.4*p.x+1.);
-  float rim=exp(-sq(d*24.))*(1.2+39.*sq(sq(beam)));
+  // Nothing here may be thinner than the grid can carry. Widen to a cell
+  // and keep the energy, or a moving source blinks from texel to texel.
+  float edge=inversesqrt(1./576.+1.44*cell*cell);
+  float rim=exp(-sq(d*edge))*edge/24.*(1.2+39.*sq(sq(beam)));
   vec3 key=mix(vec3(.1,.68,1.),vec3(1.,.68,.29),smoothstep(.12,.9,-p.x-.7*p.y));
   key=mix(key,mix(vec3(.012,.22,1.),vec3(.72,.016,.96),beam),night);
   float pool=(.31+3.*shaft)*sq(shallow)+1.65*focus+.7*abs(f.b);
   vec3 blue=mix(vec3(.12,.94,1.),vec3(.012,.46,1.),night);
   float tr=exp(-cell*(pool+rim));
-  emission=emission*tr+mix(blue,key,rim/max(.001,rim+pool))*(1.-tr);
+  vec3 hue=blue*mix(vec3(1),prism/max(.05,(prism.r+prism.g+prism.b)/3.),.8)+vec3(.5,0.,.35)*night*max(0.,prism.r-prism.g);
+  emission=emission*tr+mix(hue,key,rim/max(.001,rim+pool))*(1.-tr);
   transmit*=tr;
   for(int i=0;i<22;i++){
    if(i>=count)break;
    vec2 delta=p-sphere[i].xy;
    float r=sphere[i].w,dist=dot(delta,delta);
-   if(dist>r*r*1.69)continue;
-   float q=sqrt(dist)/r;
-   float cover=1.-smoothstep(.84,1.04,q);
+   if(dist>sq(1.3*r+3.*cell))continue;
+   float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
+   float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish[i].x;
    float extinction=kind==9.?1.6:kind==5.?5.:kind==6.?16.:68.;
    float passThrough=exp(-cover*cell*extinction);
@@ -140,15 +170,23 @@ function bowlShaders(g){
    float facing=max(0.,dot(radial,vec2(-.55,-.74)));
    // Read last solve just outside the surface. The gain stays below
    // unity and stale irradiance is disabled after a pause or resize.
-   vec2 sampleAt=sphere[i].xy+radial*(r+1.4*cell);
-   vec4 prior=texture(irradiance,.5+(sampleAt-1.275*f.rg*feedbackAge)/extent);
+   vec2 sampleAt=sphere[i].xy+radial*(r+1.9*cell);
+   vec4 prior=texture(irradiance,.5+(sampleAt-priorShift-f.rg*feedbackAge)/extent);
    vec3 incoming=prior.rgb*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
    vec3 albedo=pigment[i].rgb;
    vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft;
    vec3 bounce=albedo*(direct*.65+.62*incoming);
+   // Fluorescent finishes turn the violet they absorb into cyan. Cut stones
+   // return what reaches them as a wheel of colours that turns with them.
+   bounce+=fluoresce(kind)*night*(direct.b+incoming.b)*vec3(.0,.27,1.);
+   if(kind==9.){
+    float turn=atan(radial.y,radial.x)-finish[i].y;
+    bounce+=spectrum(fract(turn*.9549))*(direct.b+.5*incoming.b+.08)*.34;
+   }
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
-   float wake=exp(-sq((q-1.08)*9.))*(.13+finish[i].z+.73*facing);
+   float ring=inversesqrt(1./81.+1.44*sq(cell/r));
+   float wake=exp(-sq((q-1.08)*ring))*ring/9.*(.13+finish[i].z+.73*facing);
    float film=exp(-cell*wake*(pool+shaft)*4.);
    emission=mix(blue,emission,film);
    transmit*=film;
@@ -167,18 +205,19 @@ function bowlShaders(g){
  const lighting=`
  uniform sampler2D radiance,irradiance;
  uniform float age;
+ // Keep the whole cubic footprint inside one quadrant of the atlas.
  vec2 probe(vec2 p){
-  vec2 inset=vec2(1.5)/vec2(textureSize(radiance,0));
-  return clamp(.5+p/extent,inset,1.-inset)*.5;
+  vec2 inset=vec2(3)/vec2(textureSize(radiance,0));
+  return clamp(.5+(p-lightShift)/extent,inset,1.-inset)*.5;
  }
  vec3 incident(vec2 p,vec2 n){
   vec2 q=probe(p);
-  vec3 x=texture(radiance,q+vec2(n.x<0.?.5:0.,0.)).rgb;
-  vec3 y=texture(radiance,q+vec2(n.y<0.?.5:0.,.5)).rgb;
-  return mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001));
+  vec3 x=cubic(radiance,q+vec2(n.x<0.?.5:0.,0.)).rgb;
+  vec3 y=cubic(radiance,q+vec2(n.y<0.?.5:0.,.5)).rgb;
+  return mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001))*mix(vec3(.9),vec3(.5,.84,.96),night);
  }
  vec3 diffuse(vec2 p){
-  return texture(irradiance,.5+p/extent).rgb;
+  return cubic(irradiance,.5+(p-lightShift)/extent).rgb*mix(vec3(.9),vec3(.42,.72,.86),night);
  }
  // Integrate two samples along the eye ray through the shallow fog.
  vec3 mist(vec3 base,vec2 p,float z,vec3 low){
@@ -194,6 +233,9 @@ function bowlShaders(g){
   scatter+=night*high.b*band*vec3(.31,.092,.23);
   return base*tr*tr+(1.-tr)*scatter;
  }
+ // The palette is authored as displayed. Carry it into linear light, where
+ // highlights, caustics and glints may exceed one.
+ vec3 linear(vec3 c){return pow(max(c,0.),vec3(2.2));}
  float dust(vec2 p){
   vec2 q=p*17.+.57*eddy(p)+vec2(.05,.19)*clock;
   float k=textureLod(grain,(floor(q)+.5)/256.,0.).a;
@@ -223,6 +265,8 @@ function bowlShaders(g){
 
  const water=g.pass(common+lighting+`
  uniform sampler2D contacts;
+ uniform vec2 resolution,jitter;
+ layout(location=1) out vec4 motion;
  vec3 lip(vec2 p,float d){
   float t=d*24.;
   vec2 v=p/bounds;
@@ -240,9 +284,10 @@ function bowlShaders(g){
   return wood*bevel+finishLight+gleam*exp(-sq(t*4.))+vec3(.009,.004,.026);
  }
  void main(){
-  vec2 p=plane(uv*2.-1.);
+  vec2 p=plane((uv+jitter/resolution)*2.-1.);
   float d=wall(p);
-  if(d>0.){color=vec4(lip(p,d),1.);return;}
+  motion=vec4(0);
+  if(d>0.){color=vec4(linear(lip(p,d)),1.);return;}
   vec4 wet=texture(contacts,tank(p));
   vec4 f=fluid(p);
   vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
@@ -251,7 +296,10 @@ function bowlShaders(g){
   vec2 bend=tilt+.16*ripple+.03*wet.b;
   vec2 q=p+bend*.24;
   float depth=depthAt(q);
-  float focus=caustic(q+.26*bend+.09*f.rg);
+  vec3 prism=caustic(q+.26*bend+.09*f.rg,.005+.035*bend);
+  float focus=dot(prism,vec3(1./3.));
+  // Colour is what the three focal sheets disagree on.
+  vec3 fringe=prism-focus;
   float shaft=exp(-sq((.62*p.x+.43*p.y+.21+eddy(p).x*.31)*1.46));
   float sun=.32+.68*shaft;
   float light=clamp(1.-depth+.23*eddy(q).x,0.,1.);
@@ -283,18 +331,58 @@ function bowlShaders(g){
   pool+=wet.g*sq(glint)*reflection.b*vec3(.38,.61,.68);
   pool=mist(pool,p,.012*f.b,bounce);
   pool+=dust(p+f.rg*.025)*(.25+.54*light)*vec3(.65,.95,1.);
-  color=vec4(pool,1.);
+  vec3 lit=linear(pool);
+  // Focused light is the scene's brightest water. Take its strength from
+  // the solved field, so a caustic dims in a shadow and warms by the rim.
+  float power=dot(bounce,vec3(.2,.3,.5));
+  float sheet=smoothstep(.2,2.1,focus);
+  lit+=max(vec3(0),focus*vec3(.05,.24,.6)+3.4*fringe)*sq(sheet)*(.06+1.5*power)*sun*(1.-.8*wet.r)*mix(.6,1.,night);
+  // Ultraviolet: violet leaks from the lamp and everything alive answers cyan.
+  float uvLight=night*(.35+.65*shaft)*bounce.b;
+  lit+=uvLight*(vec3(.1,0.,.5)*.22+vec3(0.,.27,1.)*(.5*sq(wet.g)+.16*sq(wet.b)));
+  color=vec4(lit,1.);
  }`);
+ // Rainbows under the cut stones. Each facet throws one beam, spread along
+ // its own direction from red near the stone to violet far from it.
+ const rainbow=g.pass(common+lighting+`
+ flat in int bead;
+ uniform vec2 resolution,jitter;
+ layout(location=1) out vec4 motion;
+ void main(){
+  motion=vec4(0);
+  vec4 b=sphere[bead];
+  vec2 p=plane((gl_FragCoord.xy+jitter)/resolution*2.-1.),v=(p-b.xy)/b.w;
+  float far=length(v),d=wall(p);
+  if(d>0.||far>3.6){color=vec4(0);return;}
+  vec2 away=vec2(.6,.8);
+  float down=dot(v,away)/max(far,.01),az=atan(v.y,v.x);
+  vec3 sum=vec3(0);
+  for(int i=0;i<7;i++){
+   float k=float(i),turn=finish[bead].y*(i%2==0?1.:-.6)+k*.8976;
+   float off=mod(az-turn+3.14159,6.28318)-3.14159;
+   float start=.95+.28*sin(k*2.4+finish[bead].y),span=1.05+.4*sin(k*1.7);
+   float t=(far-start)/span;
+   float beam=exp(-sq(off*(3.6+1.3*sin(k*3.1))))*smoothstep(0.,.16,t)*(1.-smoothstep(.62,1.,t));
+   sum+=spectrum(1.-t)*beam;
+  }
+  vec2 ripple=eddy(p*1.7);
+  float weave=.55+1.5*caustic(p+.05*ripple,vec2(0)).g;
+  float seat=smoothstep(.0,.9,.62+down);
+  vec3 light=diffuse(b.xy+away*b.w*1.3);
+  color=vec4(sum*weave*seat*(.12+dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.36*far)*1.5,0.);
+ }`,quad.replace('QUAD','finish[bead].x==9.?project(vec3(b.xy+uv*b.w*3.6,0.)):vec2(2)'));
  // Analytic spheres on instanced bounds. Intersect the actual perspective
  // ray, so normals, the moving waterline, depth and picking all agree.
  const beads=g.pass(common+lighting+`
  flat in int bead;
  uniform sampler2D cap;
- uniform vec2 resolution;
+ uniform vec2 resolution,jitter;
+ uniform vec4 prior[22];
+ layout(location=1) out vec4 motion;
  void main(){
   vec4 b=sphere[bead],style=finish[bead];
   int kind=int(style.x);
-  vec2 p=plane(gl_FragCoord.xy/resolution*2.-1.);
+  vec2 p=plane((gl_FragCoord.xy+jitter)/resolution*2.-1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec3 dir=normalize(vec3(p,0.)-eye);
   vec3 offset=(vec3(p,0.)-b.xyz)/b.w;
@@ -306,9 +394,15 @@ function bowlShaders(g){
   vec3 pos=b.xyz+n*b.w;
   gl_FragDepth=.5-.35*(dot(pos.yz,camera.yz)/max(bounds.x,bounds.y));
   float angle=style.y;
+  // Where this point of the wood was one frame ago, turn included.
+  float turned=prior[bead].w-angle,cs=cos(turned),sn=sin(turned);
+  vec3 before=vec3(cs*n.x-sn*n.y,sn*n.x+cs*n.y,n.z);
+  motion.rg=.5*(project(pos)-project(prior[bead].xyz+before*b.w));
   vec3 local=vec3(mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*n.xy,n.z);
   vec2 st=local.xy*.38+local.z*vec2(.14,-.22)+float(bead)*.315;
-  vec4 fleck=texture(grain,st);
+  vec4 fleck=texture(grain,st,-.6);
+  float glint=0.;
+  vec3 fire=vec3(0);
   vec3 base=pigment[bead].rgb;
   vec2 norm=vec2(n.x,dot(n.yz,vec2(camera.z,-camera.y)));
   float polish=pigment[bead].a;
@@ -339,9 +433,17 @@ function bowlShaders(g){
    float turn=angle+section*.5236+.22*facet;
    vec2 face=vec2(cos(turn),sin(turn));
    norm=mix(norm,face*(.23+.31*facet),.68);
-   vec3 glass=incident(b.xy+face*b.w*1.54,face);
+   // Diamond splits light widely. Read the field along three exits.
+   vec2 side=vec2(-face.y,face.x)*.42,at=b.xy+face*b.w*1.54;
+   vec3 glass=vec3(incident(at-side*b.w,face-side).r,incident(at,face).g,incident(at+side*b.w,face+side).b);
+   float flash=.5+.5*cos(section*6.91+facet*3.+4.*dot(b.xy,vec2(3.,2.))+angle*2.);
    base=base*.61+glass*.57+vec3(.11,.26,.3)*(.54+.46*cos(section*6.91+facet*3.));
-   base+=vec3(.37,.65,.74)*exp(-sq(95.*(edge-.82)));
+   float seam=exp(-sq(95.*(edge-.82)))+.5*exp(-sq(70.*(edge-.49)));
+   base+=vec3(.37,.65,.74)*seam;
+   base*=.42;
+   fire=spectrum(fract(section*.31+facet*.37+.9*dot(local.xy,face)+angle*.6))*
+        pow(flash,6.)*(.25+2.2*dot(glass,vec3(.33)))*smoothstep(1.,.86,r);
+   glint=pow(flash,40.)*exp(-sq(9.*(r-.5-.2*facet)))*smoothstep(.985,1.,cos(7.*(az-section*.5236)));
   }else{
    float band=abs(local.y+.23*local.z);
    float lathe=sin(130.*band);
@@ -389,9 +491,20 @@ function bowlShaders(g){
   skin*=1.-.23*exp(-sq((surfaceZ-.008)*105.));
   skin+=vec3(.53,.92,.96)*exp(-sq(surfaceZ/max(.004,fwidth(surfaceZ))))*(.47+.29*sin(7.*n.x));
   skin=mist(skin,pos.xy,max(0.,pos.z),bounced);
-  vec3 bright=max(skin-.78,vec3(0.));
-  skin=min(skin,vec3(.78))+bright/(1.+bright*3.8);
-  color=vec4(skin,smoothstep(0.,max(fwidth(dist),.001),1.-dist));
+  vec3 lit=linear(skin);
+  // Highlights keep their true height above the diffuse body.
+  lit+=key*direct*(sq(light.g)*(2.6+5.*style.z)*(.3+polish)+sq(light.b)*.12);
+  lit+=(fire*1.6+glint*vec3(14.,15.,18.))*mix(.8,1.,night);
+  // Lacquer and glaze hold a film that turns through the spectrum towards
+  // the rim. Wood keeps a trace of it, like oil on water.
+  float film=kind==7||kind==8?1.:kind==10?.7:kind<5?.12:.35;
+  float fade=1.-facing;
+  lit+=film*spectrum(fract(.15+1.5*fade+.22*norm.x+.13*fleck.g))*pow(fade,1.6)*(1.-.55*fade)*dot(reflected+bounced,vec3(.16));
+  float uvLight=night*(.25*keyField+dot(bounced,vec3(.1,.2,.7)));
+  lit+=uvLight*(fluoresce(style.x)*vec3(0.,.27,1.)*(.35+.65*fleck.r)*(.1+.5*fade)+vec3(.1,0.,.5)*.3*pow(fade,2.));
+  float cover=smoothstep(0.,max(fwidth(dist),.001),1.-dist);
+  color=vec4(lit,cover);
+  motion.a=cover;
  }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))'));
- return {water,beads,contact,medium,integrate}
+ return {water,rainbow,beads,contact,medium,integrate}
 }

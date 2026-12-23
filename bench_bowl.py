@@ -1,0 +1,166 @@
+"""Draw the 3D bowl on a fixed path, then save frames or time each GPU pass.
+
+  python bench_bowl.py capture OUT [--src DIR] [--size 1280x800] [--quality auto] [--frames 60,64,68]
+  python bench_bowl.py profile [--src DIR] [--cdp http://127.0.0.1:9333] [--frames 600]
+
+The same poses, clock and strokes reach every run, so two source trees can be compared
+directly. --cdp times the scene inside a browser that is already running, such as Chrome
+on a Steam Deck reached through an SSH tunnel.
+"""
+import argparse, base64, json, shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+PAGE = r"""
+const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
+const chooser={value:LOOK},controls={floorRelief:{value:32},viscosity:{value:100}},id=k=>controls[k];
+const names=new Map(),spans=new Map(),live=[],spare=[];
+let gl,timer,timing=false;
+function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)names.set(o[k],k);return o}}
+bowlShaders=label(bowlShaders);radiancePrograms=label(radiancePrograms);
+if(typeof framePrograms!=='undefined')framePrograms=label(framePrograms);
+bowlGL=(make=>context=>{
+ const g=make(gl=context),draw=g.draw;
+ timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+ g.draw=(shader,dest,...rest)=>{
+  if(!timing||!timer)return draw(shader,dest,...rest);
+  const query=spare.pop()||gl.createQuery();
+  gl.beginQuery(timer.TIME_ELAPSED_EXT,query);draw(shader,dest,...rest);gl.endQuery(timer.TIME_ELAPSED_EXT);
+  live.push([names.get(shader)||'other',query])
+ };
+ return g
+})(bowlGL);
+const N=22,poses=new Float32Array(N*5),wet=new Float32Array(N*3);
+const session={seed:82487,palette:makeBowlPalette(82487,'auto','auto'),materials:Array.from({length:N},(_,i)=>i%11)};
+function place(t){
+ const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
+ for(let i=0;i<N;i++){
+  const c=i%cols,r=i/cols|0,s=1.7*i;
+  const x=((c+.5+.13*Math.sin(s*3))/cols*2-1)*bx*.88,y=((r+.5+.13*Math.cos(s*5))/rows*2-1)*by*.86;
+  const speed=i%5?1:3.4;
+  poses.set([x+.055*speed*.5*Math.sin(t*.8*speed+s),y+.05*speed*.5*Math.cos(t*.63*speed+s*2),
+             .085+.05*((i*37%19)/19),.35*Math.sin(t*.5+s)+s,.25+.2*Math.sin(t*2+s)],i*5);
+  wet.set([.3*Math.sin(t*1.7+s),.3,i%2?1:-1],i*3)
+ }
+}
+let view,index=0;
+async function start(){view=await createBowlView(document.querySelector('canvas'))}
+function frame(quality){
+ const t=index/60,[bx,by]=waterSize();place(t);
+ if(index%6===0)view.touch(.7*bx*Math.sin(t*2.1),.62*by*Math.cos(t*1.7));
+ view.render(5000+index*1000/60,poses,wet,session,false,true,quality);index++
+}
+function capture(until,quality){
+ while(index<until)frame(quality);
+ return document.querySelector('canvas').toDataURL()
+}
+function collect(){
+ if(gl.getParameter(timer.GPU_DISJOINT_EXT)){for(const [,q] of live.splice(0))spare.push(q);return}
+ while(live.length&&gl.getQueryParameter(live[0][1],gl.QUERY_RESULT_AVAILABLE)){
+  const [name,q]=live.shift();spare.push(q);
+  spans.set(name,(spans.get(name)||0)+gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+ }
+}
+const tick=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0)});
+// Two frames in flight. With the GPU saturated its clocks stay up and the
+// interval between completions is the cost of one displayed frame.
+async function burst(count,quality,passes){
+ timing=passes;spans.clear();
+ const fences=[],js=[],from=index,begin=performance.now();
+ while(index<from+count){
+  const a=performance.now();frame(quality);js.push(performance.now()-a);
+  fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();
+  while(fences.length>1){
+   const s=gl.getSyncParameter(fences[0],gl.SYNC_STATUS);
+   if(s===gl.SIGNALED)gl.deleteSync(fences.shift());else await tick()
+  }
+  if(passes)collect()
+ }
+ const total=(performance.now()-begin)/count;
+ if(passes)for(let k=0;k<200&&live.length;k++){await new Promise(r=>setTimeout(r,5));collect()}
+ js.sort((a,b)=>a-b);
+ return {frame:total,js:js[count>>1],passes:Object.fromEntries([...spans].map(([k,v])=>[k,v/count]))}
+}
+// Paced by the display, as the page is.
+function paced(ms,quality){
+ return new Promise(done=>{
+  const gaps=[];let last,begin;
+  requestAnimationFrame(function step(now){
+   begin??=now;if(last)gaps.push(now-last);last=now;frame(quality);
+   if(now-begin<ms)requestAnimationFrame(step);
+   else{gaps.sort((a,b)=>a-b);done({hz:1000*gaps.length/(now-begin),p95:gaps[gaps.length*.95|0],worst:gaps.at(-1)})}
+  })
+ })
+}
+"""
+
+def page_html(src, look):
+    player = (src/'player.js').read_text()
+    # The caustic baker lives between two painted-bowl helpers in player.js.
+    helpers = ''.join(cut(player, name) for name in ('caustics', 'softened'))
+    parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','bowl-shading','bowl-frame','bowl-view')
+             if (src/f'{n}.js').exists()]
+    script = '\n'.join([*parts, helpers, PAGE.replace('LOOK', json.dumps(look))]).replace('</', '<\\/')
+    return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
+
+def cut(source, name):
+    begin = source.index(f'function {name}(')
+    end = source.index('\n}', begin) + 2
+    return source[begin:end] + '\n'
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('mode', choices=['capture', 'profile', 'close'])
+    ap.add_argument('out', nargs='?', type=Path)
+    ap.add_argument('--src', type=Path, default=Path(__file__).parent)
+    ap.add_argument('--size', default='1280x800')
+    ap.add_argument('--ratio', type=float, default=1)
+    ap.add_argument('--look', default='lagoon', choices=['lagoon', 'azure'])
+    ap.add_argument('--quality', default='auto')
+    ap.add_argument('--frames', default='')
+    ap.add_argument('--cdp')
+    a = ap.parse_args()
+    w, h = map(int, a.size.split('x'))
+    with sync_playwright() as pw:
+        if a.cdp:
+            browser = pw.chromium.connect_over_cdp(a.cdp)
+            if a.mode == 'close':
+                return browser.new_browser_cdp_session().send('Browser.close')
+        else:
+            exe = shutil.which('google-chrome') or next((str(p) for p in
+                (Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell')), None)
+            angle = 'metal' if shutil.which('sw_vers') else 'vulkan'
+            browser = pw.chromium.launch(executable_path=exe, args=['--headless=new', '--enable-gpu',
+                '--ignore-gpu-blocklist', f'--use-angle={angle}'])
+        context = browser.new_context(viewport=dict(width=w, height=h), device_scale_factor=a.ratio)
+        p = context.new_page()
+        p.set_default_timeout(120000)
+        p.on('console', lambda m: print(m.type, m.text) if m.type in ('error', 'warning') else None)
+        p.on('pageerror', lambda e: print('page error', e))
+        p.set_content(page_html(a.src, a.look))
+        p.evaluate('start()')
+        if a.mode == 'capture':
+            a.out.mkdir(parents=True, exist_ok=True)
+            for n in map(int, (a.frames or '90').split(',')):
+                data = p.evaluate('([n,q])=>capture(n,q)', [n, a.quality])
+                (a.out/f'{n:04}.png').write_bytes(base64.b64decode(data.split(',')[1]))
+        else:
+            count = int(a.frames or 400)
+            p.evaluate('([n,q])=>burst(n,q,false)', [120, a.quality])
+            size = p.evaluate("(()=>{const c=document.querySelector('canvas');return [c.width,c.height,c.dataset.quality]})()")
+            print(p.evaluate("gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)"), size)
+            for run in range(3):
+                r = p.evaluate('([n,q])=>burst(n,q,false)', [count, a.quality])
+                print(f"run {run+1}: {r['frame']:.2f} ms per frame at full load, {r['js']:.2f} ms JavaScript")
+            r = p.evaluate('([n,q])=>burst(n,q,true)', [count, a.quality])
+            total = sum(r['passes'].values())
+            for name, ms in sorted(r['passes'].items(), key=lambda kv: -kv[1]):
+                print(f'  {name:10} {ms:6.3f} ms GPU per frame')
+            print(f'  {"sum":10} {total:6.3f} ms GPU per frame')
+            r = p.evaluate('([ms,q])=>paced(ms,q)', [5000, a.quality])
+            print(f"paced: {r['hz']:.1f} Hz, p95 {r['p95']:.1f} ms, worst {r['worst']:.1f} ms")
+        print('GL error', p.evaluate('gl.getError()'))
+        context.close()
+
+if __name__ == '__main__':
+    main()

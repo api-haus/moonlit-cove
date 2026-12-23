@@ -7,7 +7,7 @@ function createBowlFlow(bounds, longSide){
  const grid=()=>new Float32Array(size);
  const u=grid(),v=grid(),du=grid(),dv=grid(),massU=grid(),massV=grid();
  const height=grid(),rate=grid(),pressure=grid(),density=grid();
- const pixels=new Uint8ClampedArray(size*4);
+ const pixels=new Float32Array(size*4);
  const count=2*nx*ny, particles=()=>new Float32Array(count);
  const x=particles(),y=particles(),vx=particles(),vy=particles();
  for(let i=0;i<count;i++){
@@ -99,10 +99,9 @@ function createBowlFlow(bounds, longSide){
   }
   for(let k=w;k<size-w;k++){
    height[k]=limit(height[k]+rate[k],1);
-   pixels[4*k]=128+100*u[k];pixels[4*k+1]=128+100*v[k];
-   pixels[4*k+2]=128+127*height[k];pixels[4*k+3]=128+127*pressure[k]
+   pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k]
   }
  }
- return {w,h,pixels:new Uint8Array(pixels.buffer),step,touch,
+ return {w,h,pixels,step,touch,
   elevation:(X,Y)=>sample(height,(X+bx)*nx/(2*bx)+.5,(Y+by)*ny/(2*by)+.5)}
 }
