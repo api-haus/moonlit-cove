@@ -9,7 +9,7 @@ window.Worker=class extends Worker {
  constructor(...args){
   super(...args);
   this.addEventListener('message',e=>{
-   if(!e.data?.cap||!check.hold)return;
+   if(!e.data?.grain||!check.hold)return;
    e.stopImmediatePropagation();
    check.bakes++;
    window.finishBake=()=>{
