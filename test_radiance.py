@@ -44,7 +44,7 @@ with sync_playwright() as p:
  function sample(n){
   const h=createRadiance(g,n,programs);
   const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],
-   flow:still,grain:neutral,lightShift:[0,0],priorShift:[0,0],night:1,lightSize:n,count:1,irradiance:g.target(n,n),
+   flow:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
    sphere:[0,0,0,.26],finish:[0,0,0,0],pigment:[0,0,1,0]};
   function solve(age){
    params.feedbackAge=age;
