@@ -466,8 +466,9 @@ static void poolStep(void){
  draining=.961f*draining+spill;
  if(speed>0)trail+=.19f*(screenPan(px,py)-trail);
  float spray=curve(3*travel+5*turn+draining);
- shed(patches+PIECES,travel*.33f+turn*.9f+spill*15,
-      .52f+carried+.75f*draining,curve(1.4f*travel+draining+spill*15),spray,trail);
+ shed(patches+PIECES,(travel*.33f+turn*.9f+spill*15)*(1-.5f*packed),
+      (.52f+carried+.75f*draining)*(1+.8f*packed),curve(1.4f*travel+draining+spill*15)*(1-.6f*packed),
+      spray*(1-.6f*packed),trail);
  pressure*=.86f;
  float current=.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl);
  float energy=0,spread=0,where=0;

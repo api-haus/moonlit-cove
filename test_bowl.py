@@ -52,7 +52,7 @@ with sync_playwright() as pw:
                 return clear.apply(this,args)
             }
             c.drawImage=function(texture,x,y,w,h){
-                if(w<300)sizes.set(texture,sizes.has(texture)?0:w/900)
+                if(w<400)sizes.set(texture,sizes.has(texture)?0:w/900)
                 return draw.call(this,texture,x,y,w,h)
             }
         }""")
