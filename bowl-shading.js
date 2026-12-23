@@ -290,11 +290,11 @@ function bowlShaders(g){
    float open=1.-.94*min(1.,texture(contacts,tank(top)).r);
    vec2 q=top*.49+.13*eddy(top)+vec2(.018,.009)*clock;
    float curtain=textureLod(grain,q,1.5+2.*z).b;
-   sum+=open*(.16+2.3*curtain*curtain)*exp(-k*z*2.2);
+   sum+=open*(.1+2.6*curtain*curtain)*exp(-k*z*1.6);
   }
   vec3 blue=mix(vec3(.05,.5,.62),vec3(.035,.09,.92),night)+night*vec3(.12,0.,.16)*(1.-shaft);
   vec3 near=diffuse(p+slope*end.z*.3);
-  color=vec4(sum*dz*shaft*blue*1.55+near*blue*(1.-exp(-2.6*end.z))*.5,1.);
+  color=vec4(sum*dz*shaft*blue*.95+near*blue*(1.-exp(-1.3*end.z))*.16,1.);
  }`);
 
  const water=g.pass(common+lighting+`
@@ -322,15 +322,15 @@ function bowlShaders(g){
   float comb=dot(q,vec2(9.,21.))+5.5*(a.r-.5)+2.2*(b.g-.5);
   float e=.012;
   vec2 fall=vec2(bed(q+vec2(e,0.))-bed(q-vec2(e,0.)),bed(q+vec2(0.,e))-bed(q-vec2(0.,e)))/(2.*e);
-  vec2 slope=fall+vec2(.39,.92)*cos(comb)*.2*(.4+a.g)+(b.rg-.5)*.5;
+  vec2 slope=fall+vec2(.39,.92)*cos(comb)*.34*(.4+a.g)+(b.rg-.5)*.9;
   vec3 n=normalize(vec3(slope,1.));
   float face=max(0.,dot(n,normalize(vec3(-SLANT,1.))));
-  vec3 body=mix(vec3(.62,.55,.4),vec3(.2,.13,.42),night)*(.55+.55*b.r+.25*a.g+.14*sin(comb));
+  vec3 body=mix(vec3(.62,.55,.4),vec3(.34,.2,.5),night)*(.3+.95*b.r+.3*a.g+.16*sin(comb));
   float focus=dot(prism,vec3(1./3.));
   vec3 fringe=prism-focus;
-  vec3 net=max(vec3(0),.2+1.5*focus*focus+2.2*fringe*sqrt(max(focus,0.)));
-  vec3 key=lamp()*mix(vec3(1.),vec3(.4,1.05,1.),night)*1.5;
-  vec3 c=body*(key*face*open*net+diffuse(q)*1.1+mix(vec3(.12,.2,.22),vec3(.008,.012,.07),night));
+  vec3 net=max(vec3(0),.2+1.5*focus*focus+mix(1.5,3.2,night)*fringe*sqrt(max(focus,0.)));
+  vec3 key=lamp()*mix(vec3(1.),vec3(.7,1.1,1.),night)*2.2;
+  vec3 c=body*(key*face*open*net+diffuse(q)*.4+mix(vec3(.12,.2,.22),vec3(.008,.012,.07),night));
   float mica=textureLod(grain,(floor(q*61.)+.5)/256.,0.).a;
   vec2 cell=fract(q*61.)-.5;
   float flash=smoothstep(.982,1.,mica)*exp(-dot(cell,cell)*22.)*(.5+.5*sin(mica*9e3+clock*.7+dot(tilt,vec2(60.))));
@@ -345,7 +345,7 @@ function bowlShaders(g){
   // edge the water touches.
   vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
   vec2 inward=vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.;
-  vec2 tilt=clamp(.03*dh,-.4,.4)+.06*f.rg+.2*eddy(p*1.7)+.11*eddy(p*4.6-.4*f.rg)
+  vec2 tilt=clamp(.03*dh,-.4,.4)+.06*f.rg+.2*eddy(p*1.7)+.13*eddy(p*4.6-.4*f.rg)+.07*eddy(p*12.+.3*f.rg)
            -.55*wet.ba+.5*inward*exp(d*30.);
   vec2 slope=viewSlope(p,tilt);
   vec3 hit=descend(p,slope);
@@ -354,16 +354,16 @@ function bowlShaders(g){
   float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
   // Deeper water spreads the colours of a caustic further apart.
   vec3 prism=caustic(top+.12*f.rg,.004+vec2(.012,.009)*hit.z);
-  vec3 through=exp(-absorb()*hit.z*1.9);
+  vec3 through=exp(-absorb()*hit.z*1.15);
   vec3 c=sand(hit,tilt,open,prism)*through*(.35+shaft);
   c+=texture(volume,uv).rgb;
-  c+=dust(p+slope*.2)*(.1+open)*mix(vec3(.5,.8,.8),vec3(.12,.4,1.),night)*.7;
+  c+=dust(p+slope*.2)*(.1+open)*mix(vec3(.5,.8,.8)*.4,vec3(.12,.4,1.)*.6,night);
   // Wet surface. Looking down it is a window; tilted, it is a mirror.
   vec3 n=normalize(vec3(-tilt,1.));
   vec3 eye=normalize(vec3(0.,camera.yz)/camera.w-vec3(p,0.)),r=reflect(-eye,n);
   float fresnel=.02+.98*pow(1.-max(0.,dot(eye,n)),5.);
-  vec3 mirror=sky(r,.05)*(1.-.6*min(1.,wet.r));
-  c=c*(1.-fresnel)+mirror*fresnel*1.5;
+  vec3 mirror=(sky(r,.05)+lamp()*(3.*pow(max(0.,dot(r,SUN)),22.)))*(1.-.6*min(1.,wet.r));
+  c=c*(1.-fresnel)+mirror*fresnel*2.2;
   vec3 near=incident(p+tilt*.12,r.xy);
   c+=near*(.05+1.1*dot(tilt,tilt));
   float ring=wet.g+.55*exp(d*46.);
@@ -483,7 +483,12 @@ function bowlShaders(g){
   vec3 eta=vec3(2.3,2.42,2.56);
   for(int i=0;i<3;i++){
    vec3 leave=toWorld(inside(at,d,n,eta[i]));
-   c[i]=surroundings(home,leave,.06)[i];
+   vec3 seen=surroundings(home,leave,.06);
+   if(leave.z<0.){
+    float net=caustic(home.xy+leave.xy*min(1.4,.45/-leave.z),vec2(0)).g;
+    seen*=.12+2.6*net*net;
+   }
+   c[i]=seen[i];
   }
   // The violet lamp has little green. Give the fire its full spectrum.
   float bright=max(c.r,max(c.g,c.b));
@@ -527,8 +532,8 @@ function bowlShaders(g){
    if(kind<5){
     // Growth rings about a pith that runs off centre through the ball.
     vec2 pith=local.xz+vec2(.42,.23)+.16*(fleck.rg-.5)+.05*sin(2.*local.y);
-    float ring=length(pith)*(kind==3?15.:12.)+1.4*fleck.g,late=fract(ring);
-    float line=smoothstep(.1,.85,late)*smoothstep(1.,.9,late);
+    float ring=length(pith)*(kind==3?7.5:6.)+1.1*fleck.g,late=fract(ring);
+    float line=mix(smoothstep(.05,.8,late)*smoothstep(1.,.86,late),.5,smoothstep(.25,.7,fwidth(ring)));
     float pore=texture(grain,vec2(atan(pith.y,pith.x)*1.3,local.y*.32)+float(bead)*.1,-.5).a;
     base*=.55+.85*line*line+.3*(fleck.r-.4)-.22*smoothstep(.72,.95,pore);
     base+=base*vec3(.5,.24,.1)*line*(1.-night*.6);
@@ -549,7 +554,7 @@ function bowlShaders(g){
     // much stone the lamp crossed to reach each point.
     vec3 bent=refract(dir,n,.68),ray=toLocal(bent),lampLocal=toLocal(SUN);
     float reach=-2.*dot(bent,n);
-    vec3 k=kind==5?vec3(2.6,.55,1.3):kind==6?vec3(.7,1.,1.7):vec3(.9,.5,.28),clear=vec3(1);
+    vec3 k=kind==5?vec3(4.6,1.5,2.8):kind==6?vec3(2.6,3.3,4.4):vec3(.9,.5,.28),clear=vec3(1);
     k*=mix(vec3(1.),vec3(.8,1.,.45),night);
     float milk=kind==5?1.5:kind==6?3.4:.35;
     for(int i=0;i<6;i++){
@@ -566,13 +571,14 @@ function bowlShaders(g){
       body+=ribbon*9.;
       colour=mix(colour,spectrum(.5+.75*w),min(1.,ribbon*2.));
      }else if(kind==5)body+=2.6*smoothstep(.6,.8,cloud.g);
-     vec3 light=key*open*exp(-k*path)*1.1+bounced*(.6+.5*exp(-2.*(1.+q.z)))+.02;
+     vec3 light=key*open*exp(-k*path)*1.05+bounced*(.12+.3*exp(-2.*(1.+toWorld(q).z)))+.01;
      vec3 step1=exp(-(k*.5+body)*reach/6.);
      deep+=clear*(1.-step1)*light*colour*body/(k*.5+body);
      clear*=step1;
     }
     // Whatever is left is the water behind, seen upside down.
     vec3 far=b.xyz+b.w*(n+bent*reach);
+    deep*=mix(1.,.38+.62*smoothstep(-.55,.75,dot(n,SUN)),kind==7?.3:1.);
     deep+=clear*(diffuse(far.xy)*.9+mix(vec3(.02,.2,.26),vec3(.004,.014,.09),night));
     // The far wall gathers the lamp into a bright spot low on the piece.
     float lens=max(0.,dot(normalize(n+.75*SUN),-SUN)+.12);
