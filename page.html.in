@@ -222,7 +222,7 @@ class NightWater extends AudioWorkletProcessor{
    tuneBowl(p.bowlSettings);
    this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
-   this.surface=new Float32Array(e.memory.buffer,e.surfaceState(),centers.length*3);
+   this.surface=new Float32Array(e.memory.buffer,e.surfaceState(),centers.length*4);
    const project=view=>{this.depth=!!view[0];e.bowlView(...view)};
    project(p.projection);this.preview=p.preview;
    this.visuals=p.visuals;this.until=0;

@@ -116,7 +116,7 @@ function createBowlFlow(bounds, longSide){
   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
    const X=i-travel*.5*(u[k]+u[k+1]),Y=j-travel*.5*(v[k]+v[k+w]);
    const old=sample(foam,X<1?1:X>nx?nx:X,Y<1?1:Y>ny?ny:Y);
-   drift[k]=Math.min(1,old*fade+dt*7*Math.max(0,Math.abs(rate[k])-.02))
+   drift[k]=Math.min(.6,old*fade+dt*7*Math.max(0,Math.abs(rate[k])-.02))
   }
   [foam,drift]=[drift,foam];
   for(let k=w;k<size-w;k++){

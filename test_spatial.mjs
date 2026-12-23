@@ -46,11 +46,11 @@ for(let tick=0;tick<3600;tick++){
   else if(tick%1200===240)e.stir(0,0,0);
   e.render(400)
  }
- const state=new Float32Array(switched.memory.buffer,switched.surfaceState(),66);
+ const state=new Float32Array(switched.memory.buffer,switched.surfaceState(),88);
  for(let j=0;j<22;j++){
-  assert.equal(flat.beadPolarity(j),state[3*j+2]);
-  if(tick&&previous[j]!==state[3*j+2])flips++;
-  previous[j]=state[3*j+2];
+  assert.equal(flat.beadPolarity(j),state[4*j+2]);
+  if(tick&&previous[j]!==state[4*j+2])flips++;
+  previous[j]=state[4*j+2];
  }
  const pose=e=>new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
  assert.deepEqual(pose(flat),pose(switched));

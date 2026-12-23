@@ -37,7 +37,7 @@ function bowlRims(level,wet,froth){
  let known=0;
  // Values 0 to 3 sit in one texture row and 4 to 7 in the next.
  const at=(i,k)=>4*(i+(k>>2)*crowd)+(k&3);
- return (poses,dt,clock,water)=>{
+ return (poses,rise,dt,clock,water)=>{
   const count=poses.length/5;
   for(let i=0;i<count;i++){
    const j=i*5,x=poses[j],y=poses[j+1],r=poses[j+2];
@@ -50,14 +50,14 @@ function bowlRims(level,wet,froth){
      for(let k=0;k<8;k++){
       const [c,s]=turn[k],o=at(i,k),m=8*i+k,here=level[o];
       const swell=water.elevation(x+1.15*r*c,y+1.15*r*s);
-      const aim=.34+3*swell+1.6*(swell-rest)+.5*Math.tanh(5*(vx*c+vy*s))
+      const aim=.34-rise[i]/r+3*swell+1.6*(swell-rest)+.5*Math.tanh(5*(vx*c+vy*s))
        +.11*Math.sin(1.7*clock+k*Math.PI/4+i*2.1)+.06*Math.sin(2.9*clock-k*Math.PI/2+i);
       const beside=level[at(i,k+1&7)]+level[at(i,k+7&7)]-2*here;
       speed[m]+=h*(78*(aim-here)+46*beside-4.6*speed[m])
      }
      for(let k=0;k<8;k++){
       const o=at(i,k),m=8*i+k,next=level[o]+h*speed[m];
-      level[o]=Math.max(0,Math.min(.8,next));
+      level[o]=Math.max(-1,Math.min(.8,next));
       if(level[o]!==next)speed[m]*=-.2;
       wet[o]=Math.max(level[o],wet[o]-.085*h);
       froth[o]=Math.min(1,froth[o]*Math.exp(-h/1.3)+h*5*Math.max(0,Math.abs(speed[m])-.16))
@@ -123,7 +123,7 @@ async function createBowlView(canvas){
  ];
  let tier=2,previous,hrc,fluid,config='',lastLight,lastWater,lastDraw,lastInput=performance.now();
  let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
- const tumble=bowlTumble(params.spin),lap=bowlRims(row(6,2),row(8,2),row(10,2));
+ const tumble=bowlTumble(params.spin),lap=bowlRims(row(6,2),row(8,2),row(10,2)),rise=new Float32Array(crowd);
  function allocate(bounds,ratio,profile){
   const [budget,n,,cells]=profile;
   const scale=Math.min(ratio,2,Math.sqrt(budget/(innerWidth*innerHeight)),2048/Math.max(innerWidth,innerHeight));
@@ -180,13 +180,16 @@ async function createBowlView(canvas){
   for(let i=0;i<next.length;i++)between[i]=before[i]+(next[i]-before[i])*part;
   gl.bindTexture(gl.TEXTURE_2D,params.flow.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,fluid.w,fluid.h,gl.RGBA,gl.FLOAT,between);
-  lap(poses,!still&&elapsed>0&&elapsed<250?elapsed*.001:0,params.clock,fluid);
+  // Heights arrive with the audio snapshots. Glide between them.
+  const settle=still||!(elapsed<250)?1:1-Math.exp(-elapsed/55);
+  for(let i=0;i<params.count;i++)rise[i]+=(surface[4*i+3]-rise[i])*settle;
+  lap(poses,rise,!still&&elapsed>0&&elapsed<250?elapsed*.001:0,params.clock,fluid);
   const rolled=tumble(poses,elapsed>0&&elapsed<250?elapsed*.001:0,fluid);
   for(let i=0;i<params.count;i++){
-   const k=i*4,j=i*5,m=i*3,x=poses[j],y=poses[j+1],r=poses[j+2];
+   const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const kind=session.materials[i],base=parseInt(beadFinishes[kind][1].slice(1),16);
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
-   sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave;sphere[k+3]=r;
+   sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];sphere[k+3]=r;
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
    finish[k+3]=surface[m+2];
    pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
@@ -210,10 +213,14 @@ async function createBowlView(canvas){
   gl.disable(gl.BLEND);
   g.draw(shader.skin,params.skin,params);
   g.draw(shader.volume,params.volume,params);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb);
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.colorMask(false,false,false,false);
+  g.draw(shader.core,scene,params,params.count);
+  gl.colorMask(true,true,true,true);
   g.draw(shader.water,scene,params);
   gl.enable(gl.BLEND);
   g.draw(shader.rainbow,scene,params,params.count);
-  gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   g.draw(shader.beads,scene,params,params.count);
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);

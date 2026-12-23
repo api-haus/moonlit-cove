@@ -305,8 +305,10 @@ function bowlShaders(g){
  void main(){
   vec2 v=uv*3.4;
   float d=length(v),wake=finish(bead).z;
+  // A piece riding on others barely touches the water.
+  float afloat=1.-smoothstep(.3,.9,sphere(bead).z/sphere(bead).w-.15);
   float climb=exp(-max(0.,d-.97)*8.5)*smoothstep(2.1,1.5,d)*step(.6,d);
-  color=vec4(1.-smoothstep(.62,1.28,d),exp(-sq((d-1.03)*13.))*(.5+wake),v/max(d,.01)*(climb+(.12+wake)*.5*sin(d*10.-clock*8.+float(bead))*exp(-max(0.,d-1.)*1.2)*smoothstep(3.4,2.4,d)*smoothstep(.8,1.1,d)));
+  color=vec4(1.-smoothstep(.62,1.28,d),afloat*exp(-sq((d-1.03)*13.))*(.5+wake),afloat*v/max(d,.01)*(climb+(.12+wake)*.5*sin(d*10.-clock*8.+float(bead))*exp(-max(0.,d-1.)*1.2)*smoothstep(3.4,2.4,d)*smoothstep(.8,1.1,d)));
  }`,quad.replace('QUAD','(b.xy+uv*b.w*3.4)/bounds'));
 
  // Light inside the water, at half resolution. Each step looks back up along
@@ -488,6 +490,19 @@ function bowlShaders(g){
   vec3 light=diffuse(b.xy+SLANT*b.w);
   color=vec4(sum*weave*(.2+1.4*dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.3*out1)*mix(.9,.75,night),0.);
  }`,quad.replace('QUAD','finish(bead).x==9.?project(vec3(b.xy+SLANT*.5+uv*(b.w*3.6+.3),-.5)):vec2(2)'));
+ // The part of each piece that surely hides what is behind it. Drawn to depth
+ // alone, so the water below is never shaded.
+ const core=g.pass(common+`
+ flat in int bead;
+ uniform vec2 resolution;
+ void main(){
+  vec4 b=sphere(bead);
+  vec2 p=plane(gl_FragCoord.xy/resolution*2.-1.);
+  vec3 dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w),o=(vec3(p,0.)-b.xyz)/b.w;
+  o-=dot(o,dir)*dir;
+  if(dot(o,o)>(finish(bead).x==9.?.6:.93))discard;
+  color=vec4(0);
+ }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))').replace(',0.,1.)',',-1.,1.)'));
  // Solid pieces on instanced bounds. Every pattern is cut from a block in
  // the piece's own space, so rolling one brings its far side into view.
  const beads=g.pass(common+lighting+`
@@ -840,5 +855,5 @@ function bowlShaders(g){
   c=mix(c,white,min(1.,cover1)*.92);
   color=vec4(max(c,0.),cover);
  }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))'));
- return {water,skin,volume,rainbow,beads,contact,medium,integrate}
+ return {water,core,skin,volume,rainbow,beads,contact,medium,integrate}
 }

@@ -30,13 +30,14 @@ static int held,grabbed=-1;
 static float grabX,grabY;
 static float halfX=1,halfY=1;
 #include "spatial.h"
-static float given[PIECES];
+static float given[PIECES],lift[PIECES];
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
-// where 78% of the water is covered. No bowl is ever fuller than that.
+// where the pieces would cover 87% of the water side by side. They cannot, so
+// a few ride on top. No bowl is ever fuller than that.
 static float crowding(float x,float y){
  float covered=0;
  for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
- float most=.78f*4*x*y/covered,least=most*s((beadCount-22)/42.f);
+ float most=.87f*4*x*y/covered,least=most*s((beadCount-22)/42.f);
  return __builtin_sqrtf(most<1?most:least>1?least:1);
 }
 // Preserve relative position on rotation without imparting velocity.
@@ -228,11 +229,12 @@ void waterBed(float level,float pitch,float width,float texture){
 static float poolRand(void){return rand1(&poolSeed);}
 // Read-only visual snapshot. Keep the five-float pose ABI unchanged.
 float *surfaceState(void){
- static float state[PIECES*3];
+ static float state[PIECES*4];
  for(int i=0;i<beadCount;i++){
-  state[i*3]=patches[i].heave;
-  state[i*3+1]=patches[i].film;
-  state[i*3+2]=wood[i].polarity;
+  state[i*4]=patches[i].heave;
+  state[i*4+1]=patches[i].film;
+  state[i*4+2]=wood[i].polarity;
+  state[i*4+3]=lift[i];
  }
  return state;
 }
@@ -402,22 +404,31 @@ float probeKnock(float speed,float tangent){
  return wood[0].force;
 }
 #endif
-// One pass of contacts leaves a crowd overlapped. Ease the rest apart without
-// adding speed, heavier pieces least.
+// One pass of contacts leaves a crowd overlapped. Ease the rest apart as
+// spheres, without adding speed, heavier pieces least. A piece squeezed from
+// both sides has only one way to go: up, over its neighbours, until there is
+// room for it to sink back.
 static void uncrowd(void){
+ float loose=s((beadCount-22)/42.f);
+ for(int i=0;i<beadCount;i++){
+  // Some float a little higher, and those give way first.
+  float rest=loose*poses[i].r*(i*7%5==0?.3f:.05f*(i%3));
+  lift[i]+=bounded(rest-lift[i],-.19f*poses[i].r*poses[i].r-.001f,.002f);
+ }
  for(int pass=0;pass<6;pass++){
   for(int i=0;i<beadCount;i++){
    FloatPose *p=poses+i;
    for(int j=i+1;j<beadCount;j++){
     FloatPose *q=poses+j;
-    float x=q->x-p->x,y=q->y-p->y,r=p->r+q->r,d2=x*x+y*y;
+    float x=q->x-p->x,y=q->y-p->y,z=lift[j]-lift[i],r=p->r+q->r,d2=x*x+y*y+z*z;
     if(d2>=r*r||d2==0)continue;
-    float d=__builtin_sqrtf(d2),w=wood[j].mass/(wood[i].mass+wood[j].mass),push=(r-d)/d;
-    p->x-=w*push*x;p->y-=w*push*y;
-    q->x+=(1-w)*push*x;q->y+=(1-w)*push*y;
+    float d=__builtin_sqrtf(d2),w=wood[j].mass/(wood[i].mass+wood[j].mass),push=.8f*(r-d)/d;
+    p->x-=w*push*x;p->y-=w*push*y;lift[i]-=w*push*z;
+    q->x+=(1-w)*push*x;q->y+=(1-w)*push*y;lift[j]+=(1-w)*push*z;
    }
    p->x=bounded(p->x,p->r-halfX,halfX-p->r);
    p->y=bounded(p->y,p->r-halfY,halfY-p->r);
+   lift[i]=bounded(lift[i],0,.85f*p->r);
   }
  }
 }
@@ -494,6 +505,9 @@ static void poolStep(void){
    FloatPose *q=poses+j;Timber *c=wood+j;
    float x=q->x-p->x,y=q->y-p->y,d=__builtin_sqrtf(x*x+y*y),r=p->r+q->r;
    if(d==0)continue;
+   // Where one rides over the other, they meet closer in plan.
+   float above=lift[j]-lift[i];
+   if(above)r=__builtin_sqrtf(r*r>above*above?r*r-above*above:0);
    int polarity=b->polarity*c->polarity;
    unsigned long long contact=1ull<<j;
    if(polarity>=0||d>r+.055f)magneticLatch[i]&=~contact;
