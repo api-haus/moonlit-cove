@@ -88,8 +88,9 @@ The profile uses headless Chromium with a 390 × 844 CSS viewport at DPR 3, 22 b
 | HDR, light every frame, temporal resolve (removed) | 2.91 | 1.3–2.0 | 60.0 | 0 |
 | Rolling pieces, water volume, wave surface, fluorescent marks | 4.37 | 1.3–1.5 | 60.0 | 0 |
 | 64 pieces, foam, waterlines, stacking | 6.50 | 2.0 | 60.0 | 0 |
+| 96 pieces, the most the sandbox allows | 7.18 | 2.3–2.4 | 60.0 | 0 |
 
-The pieces take 3.41 ms of the current frame and the water 1.32 ms. Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
+At 96 pieces, the pieces take 4.28 ms of the frame and the water 1.12 ms. Late frames count intervals over 25 ms in 12 seconds of paced drawing. The fluid step returns the same surface as its earlier version over 400 steps.
 
 ```sh
 processqueue deck:1 bash deck_bench.sh profile
