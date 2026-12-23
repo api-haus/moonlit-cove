@@ -19,7 +19,9 @@ An endless island nocturne. The browser plays a small C instrument as WebAssembl
 
 Playback starts in **Midnight · 3D**. Tap **2D** in the upper left to switch to the painted bowl and **3D** to switch back. The current bowl keeps moving while the next view prepares. Tap the water to reveal hidden controls.
 
-Under **Settings → Bowl view**, choose **Midnight · 3D** for violet beads lit from below, **Azure · 3D** for bright shallows, or **Painted · 2D** for the original scene. The quick switch remembers your last 3D look until you reload. Append `#2d` to the page URL to start in the painted view. Both 3D looks use WebGL2 and fall back to the painted view if needed.
+Under **Settings → Bowl view**, choose **Midnight · 3D** for a violet bowl under ultraviolet lamps, **Azure · 3D** for bright shallows, or **Painted · 2D** for the original scene. The quick switch remembers your last 3D look until you reload. Append `#2d` to the page URL to start in the painted view. Both 3D looks use WebGL2 and fall back to the painted view if needed.
+
+In 3D the pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow in Midnight and look like plain paint in Azure.
 
 **3D quality** adjusts the work spent on light and water. Adaptive targets 60 frames per second during interaction. Battery saver targets 30. High detail raises the pixel budget. All three slow down when untouched. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.
 
