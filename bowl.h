@@ -1,7 +1,7 @@
 // Surface coordinates in bowl radii. Fixed 120 Hz horizontal disc dynamics.
 // Vertical buoyancy is assumed at equilibrium. The finger entrains the water.
 #include "materials.h"
-enum { PIECES=22 };
+enum { PIECES=64 };
 static int beadCount=16,populated=0,mixStyle;
 static float sizeSpread=1,magnetChance;
 typedef struct {
@@ -22,7 +22,7 @@ static Timber wood[PIECES];
 static Mode glass[2],wash[2],magnetModes[2];
 static float magneticClick,magneticPan;
 static double lastMagneticHit=-1;
-static U magneticLatch[PIECES];
+static unsigned long long magneticLatch[PIECES]; // One bit per partner.
 static U poolSeed;
 static double poolTick;
 static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
@@ -30,12 +30,24 @@ static int held,grabbed=-1;
 static float grabX,grabY;
 static float halfX=1,halfY=1;
 #include "spatial.h"
+static float given[PIECES];
+// How far to stretch every radius. A crowd past 22 grows towards a full bowl,
+// where 78% of the water is covered. No bowl is ever fuller than that.
+static float crowding(float x,float y){
+ float covered=0;
+ for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
+ float most=.78f*4*x*y/covered,least=most*s((beadCount-22)/42.f);
+ return __builtin_sqrtf(most<1?most:least>1?least:1);
+}
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
+ float stretch=crowding(x,y);
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;
-  p->x*=(x-p->r)/(halfX-p->r);
-  p->y*=(y-p->r)/(halfY-p->r);
+  float r=given[i]*stretch;
+  p->x*=(x-r)/(halfX-p->r);
+  p->y*=(y-r)/(halfY-p->r);
+  p->r=r;
  }
  halfX=x;halfY=y;held=0;grabbed=-1;dragX=dragY=0;
 }
@@ -327,6 +339,7 @@ static void bowlInit(U key){
     b->reach=.19f+.16f*rand1(&b->fieldSeed);
    }
   }
+  given[i]=p->r;
   const BeadMaterial *m=materials+b->material;
   float depth=s((p->r-.16f)/.06f);
   float large=s((p->r-.22f)/.08f);
@@ -389,6 +402,25 @@ float probeKnock(float speed,float tangent){
  return wood[0].force;
 }
 #endif
+// One pass of contacts leaves a crowd overlapped. Ease the rest apart without
+// adding speed, heavier pieces least.
+static void uncrowd(void){
+ for(int pass=0;pass<6;pass++){
+  for(int i=0;i<beadCount;i++){
+   FloatPose *p=poses+i;
+   for(int j=i+1;j<beadCount;j++){
+    FloatPose *q=poses+j;
+    float x=q->x-p->x,y=q->y-p->y,r=p->r+q->r,d2=x*x+y*y;
+    if(d2>=r*r||d2==0)continue;
+    float d=__builtin_sqrtf(d2),w=wood[j].mass/(wood[i].mass+wood[j].mass),push=(r-d)/d;
+    p->x-=w*push*x;p->y-=w*push*y;
+    q->x+=(1-w)*push*x;q->y+=(1-w)*push*y;
+   }
+   p->x=bounded(p->x,p->r-halfX,halfX-p->r);
+   p->y=bounded(p->y,p->r-halfY,halfY-p->r);
+  }
+ }
+}
 static void poolStep(void){
  // Coefficients glide on the physics clock, with resonator state intact.
  for(int i=0;i<beadCount;i++){
@@ -463,7 +495,7 @@ static void poolStep(void){
    float x=q->x-p->x,y=q->y-p->y,d=__builtin_sqrtf(x*x+y*y),r=p->r+q->r;
    if(d==0)continue;
    int polarity=b->polarity*c->polarity;
-   U contact=1u<<j;
+   unsigned long long contact=1ull<<j;
    if(polarity>=0||d>r+.055f)magneticLatch[i]&=~contact;
    float reach=.5f*(b->reach+c->reach);
    if(d>=r&&(!polarity||d>r+reach))continue;
@@ -513,6 +545,7 @@ static void poolStep(void){
    }
   }
  }
+ uncrowd();
  for(int i=0;i<beadCount;i++){
   directPan[i]=screenPan(poses[i].x,poses[i].y);
   directDepth[i]=poses[i].y/halfY;

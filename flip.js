@@ -7,6 +7,7 @@ function createBowlFlow(bounds, longSide){
  const grid=()=>new Float32Array(size);
  const u=grid(),v=grid(),du=grid(),dv=grid(),massU=grid(),massV=grid();
  const height=grid(),rate=grid(),pressure=grid(),density=grid();
+ let foam=grid(),drift=grid();
  const pixels=new Float32Array(size*4);
  const count=2*nx*ny, particles=()=>new Float32Array(count);
  const x=particles(),y=particles(),vx=particles(),vy=particles();
@@ -40,15 +41,16 @@ function createBowlFlow(bounds, longSide){
   return (a[i]*(1-s)+a[i+1]*s)*(1-t)+(a[i+w]*(1-s)+a[i+w+1]*s)*t
  }
  // Both faces of a moving bead disturb the water in opposite directions.
- function push(X,Y,r,dx,dy,wake){
+ function push(X,Y,r,dx,dy,wake,dt){
   const cx=(X+bx)*scale+.5,cy=(Y+by)*scale+.5,R=Math.max(2,r*scale);
-  const a=limit(dx,2),b=limit(dy,2);
+  const a=limit(dx,2),b=limit(dy,2),churn=dt*3*Math.min(1,Math.max(0,Math.hypot(a,b)-.16)*1.6+.05*wake);
   for(let j=Math.max(1,Math.floor(cy-R));j<=Math.min(ny,cy+R);j++){
    for(let i=Math.max(1,Math.floor(cx-R));i<=Math.min(nx,cx+R);i++){
     const k=j*w+i,s=(i-cx)/R,t=(j-cy)/R,q=1-s*s-t*t;
     if(q<=0)continue;
     u[k]+=q*.36*(a-u[k]);v[k]+=q*.36*(b-v[k]);
-    rate[k]+=q*(.076*(s*a+t*b)+.014*wake*(1-2*q))
+    rate[k]+=q*(.076*(s*a+t*b)+.014*wake*(1-2*q));
+    foam[k]+=churn*q*(1-q)*4
    }
   }
  }
@@ -74,11 +76,11 @@ function createBowlFlow(bounds, longSide){
   du.set(u);dv.set(v);
   last??=poses.slice();
   for(let i=0;i<poses.length;i+=5){
-   push(poses[i],poses[i+1],poses[i+2]*1.55,(poses[i]-last[i])/dt,(poses[i+1]-last[i+1])/dt,poses[i+4])
+   push(poses[i],poses[i+1],poses[i+2]*1.55,(poses[i]-last[i])/dt,(poses[i+1]-last[i+1])/dt,poses[i+4],dt)
   }
   last.set(poses);
   if(stroke){
-   push(stroke[0],stroke[1],.29,stroke[2]/dt,stroke[3]/dt,1);stroke=null
+   push(stroke[0],stroke[1],.29,stroke[2]/dt,stroke[3]/dt,1,dt);stroke=null
   }
   for(let j=1;j<=ny;j++)u[j*w+1]=u[j*w+nx+1]=0;
   for(let i=1;i<=nx;i++)v[w+i]=v[(ny+1)*w+i]=0;
@@ -109,11 +111,19 @@ function createBowlFlow(bounds, longSide){
    const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
    rate[k]=limit((rate[k]+lap*speed*speed+pressure[k]*.003-height[k]*.026)*damping,.23)
   }
+  // Foam rides the flow. Steep, fast water makes it and time takes it away.
+  const fade=Math.exp(-dt/1.1);
+  for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
+   const X=i-travel*.5*(u[k]+u[k+1]),Y=j-travel*.5*(v[k]+v[k+w]);
+   const old=sample(foam,X<1?1:X>nx?nx:X,Y<1?1:Y>ny?ny:Y);
+   drift[k]=Math.min(1,old*fade+dt*7*Math.max(0,Math.abs(rate[k])-.02))
+  }
+  [foam,drift]=[drift,foam];
   for(let k=w;k<size-w;k++){
    height[k]=limit(height[k]+rate[k],1);
-   pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k]
+   pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k];pixels[4*k+3]=foam[k]
   }
  }
  return {w,h,pixels,step,touch,
-  elevation:(X,Y)=>sample(height,(X+bx)*nx/(2*bx)+.5,(Y+by)*ny/(2*by)+.5)}
+  elevation:(X,Y)=>sample(height,Math.max(.5,Math.min(nx+.5,(X+bx)*nx/(2*bx)+.5)),Math.max(.5,Math.min(ny+.5,(Y+by)*ny/(2*by)+.5)))}
 }

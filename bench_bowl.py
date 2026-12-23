@@ -31,7 +31,7 @@ bowlGL=(make=>context=>{
  };
  return g
 })(bowlGL);
-const N=22,poses=new Float32Array(N*5),wet=new Float32Array(N*3);
+const N=COUNT,poses=new Float32Array(N*5),wet=new Float32Array(N*3);
 const session={seed:82487,palette:makeBowlPalette(82487,'auto','auto'),materials:Array.from({length:N},(_,i)=>i%11)};
 function place(t){
  const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
@@ -40,7 +40,7 @@ function place(t){
   const x=((c+.5+.13*Math.sin(s*3))/cols*2-1)*bx*.88,y=((r+.5+.13*Math.cos(s*5))/rows*2-1)*by*.86;
   const speed=i%5?1:3.4;
   poses.set([x+.055*speed*.5*Math.sin(t*.8*speed+s),y+.05*speed*.5*Math.cos(t*.63*speed+s*2),
-             .085+.05*((i*37%19)/19),.35*Math.sin(t*.5+s)+s,.25+.2*Math.sin(t*2+s)],i*5);
+             N>22?.47*Math.min(2*bx/cols,2*by/rows)*(1+.08*Math.sin(s)):.085+.05*((i*37%19)/19),.35*Math.sin(t*.5+s)+s,.25+.2*Math.sin(t*2+s)],i*5);
   wet.set([.3*Math.sin(t*1.7+s),.3,i%2?1:-1],i*3)
  }
 }
@@ -95,13 +95,13 @@ function paced(ms,quality){
 }
 """
 
-def page_html(src, look):
+def page_html(src, look, count=22):
     player = (src/'player.js').read_text()
     # The caustic baker lives between two painted-bowl helpers in player.js.
     helpers = ''.join(cut(player, name) for name in ('caustics', 'softened'))
     parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
-    script = '\n'.join([*parts, helpers, PAGE.replace('LOOK', json.dumps(look))]).replace('</', '<\\/')
+    script = '\n'.join([*parts, helpers, PAGE.replace('LOOK', json.dumps(look)).replace('COUNT', str(count))]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
 def cut(source, name):
@@ -116,6 +116,7 @@ def main():
     ap.add_argument('--src', type=Path, default=Path(__file__).parent)
     ap.add_argument('--size', default='1280x800')
     ap.add_argument('--ratio', type=float, default=1)
+    ap.add_argument('--count', type=int, default=22)
     ap.add_argument('--look', default='lagoon', choices=['lagoon', 'azure'])
     ap.add_argument('--quality', default='auto')
     ap.add_argument('--frames', default='')
@@ -138,7 +139,7 @@ def main():
         p.set_default_timeout(120000)
         p.on('console', lambda m: print(m.type, m.text) if m.type in ('error', 'warning') else None)
         p.on('pageerror', lambda e: print('page error', e))
-        p.set_content(page_html(a.src, a.look))
+        p.set_content(page_html(a.src, a.look, a.count))
         p.evaluate('start()')
         if a.mode == 'capture':
             a.out.mkdir(parents=True, exist_ok=True)

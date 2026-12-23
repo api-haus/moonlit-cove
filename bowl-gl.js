@@ -58,7 +58,8 @@ function bowlGL(gl){
   gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
    gl.texParameteri(gl.TEXTURE_2D,key,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:format==='RGBA32F'?gl.NEAREST:gl.LINEAR);
+  if(format==='RGBA32F')gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   if(repeat)gl.generateMipmap(gl.TEXTURE_2D);
   return {tex,w,h}
  }
