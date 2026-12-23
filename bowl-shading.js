@@ -124,6 +124,21 @@ function bowlShaders(g){
  vec2 eddy(vec2 p){
   return texture(grain,p*.46+vec2(.016,-.011)*clock).rg-.5;
  }
+ // Wind waves: each train drags the next, so crests pinch and troughs stay
+ // round. Height in z, about zero. The slope is exact, never sampled.
+ vec3 waves(vec2 p){
+  vec2 q=p+.22*eddy(p*.8),slope=vec2(0);
+  float rate=5.2,size=1.,sum=0.,height=0.,turn=.6;
+  for(int i=0;i<9;i++){
+   vec2 way=vec2(sin(turn),cos(turn));
+   float x=dot(way,q)*rate+clock*(.5+.21*sqrt(rate))+turn*3.;
+   float crest=exp(sin(x)-1.),steep=crest*cos(x);
+   q-=way*steep*size*.3/rate;
+   height+=crest*size;slope+=way*steep*size*rate;
+   sum+=size;size*=.76;rate*=1.27;turn+=2.399;
+  }
+  return vec3(slope*.115,height-.47*sum)/sum;
+ }
  // Refraction bends each wavelength by a different amount, so a caustic
  // focuses three times along the spread. Where the folds agree it is white.
  vec3 caustic(vec2 p,vec2 spread){
@@ -345,7 +360,10 @@ function bowlShaders(g){
   // edge the water touches.
   vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
   vec2 inward=vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.;
-  vec2 tilt=clamp(.03*dh,-.4,.4)+.06*f.rg+.2*eddy(p*1.7)+.13*eddy(p*4.6-.4*f.rg)+.07*eddy(p*12.+.3*f.rg)
+  vec3 wave=waves(p+.1*f.rg);
+  // Calm in the lee of a piece and along the wall.
+  float calm=1.-.6*min(1.,wet.r);
+  vec2 tilt=clamp(.03*dh,-.4,.4)+.06*f.rg+calm*wave.xy
            -.55*wet.ba+.5*inward*exp(d*30.);
   vec2 slope=viewSlope(p,tilt);
   vec3 hit=descend(p,slope);
@@ -362,7 +380,17 @@ function bowlShaders(g){
   vec3 n=normalize(vec3(-tilt,1.));
   vec3 eye=normalize(vec3(0.,camera.yz)/camera.w-vec3(p,0.)),r=reflect(-eye,n);
   float fresnel=.02+.98*pow(1.-max(0.,dot(eye,n)),5.);
-  vec3 mirror=(sky(r,.05)+lamp()*(3.*pow(max(0.,dot(r,SUN)),22.)))*(1.-.6*min(1.,wet.r));
+  // Subsurface light. Rays entering the far face of a crest scatter towards
+  // the eye. A thin crest passes turquoise; the longer the way through the
+  // water, the further it falls to azure and then ultramarine.
+  float height=.5+1.6*wave.z+.5*f.b;
+  float face=clamp(.5+2.6*dot(tilt,normalize(SUN.xy)),0.,1.);
+  float way=hit.z*(1.35-.75*clamp(height,0.,1.));
+  vec3 scatter=mix(vec3(.16,.92,.74),vec3(.1,.62,1.05),night);
+  vec3 milk=scatter*exp(-mix(vec3(3.2,1.35,.32),vec3(3.,3.1,.75),night)*way);
+  float glow=(.16+.95*sq(clamp(height,0.,1.))*face)*(.35+shaft)*(.3+.7*open);
+  c=c*(1.-.42*smoothstep(.15,.8,way))+milk*glow*mix(.8,.62,night);
+  vec3 mirror=(sky(r,.3)+lamp()*(1.1*pow(max(0.,dot(r,SUN)),18.)+26.*pow(max(0.,dot(r,SUN)),420.)))*(1.-.6*min(1.,wet.r));
   c=c*(1.-fresnel)+mirror*fresnel*2.2;
   vec3 near=incident(p+tilt*.12,r.xy);
   c+=near*(.05+1.1*dot(tilt,tilt));
