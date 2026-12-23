@@ -47,11 +47,12 @@ Tap Play to enter Midnight. Tap **2D** in the upper left to see the painted bowl
 Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. Append `#2d` to start in the painted view. Existing `#3d` links still open Midnight.
 
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
-- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads. A fixed matcap stores the soft key and two highlight widths. The wet coat uses the view angle, surface normal and material polish to sample directional reflections. Grain, bores, mineral veins, facets and magnet bands turn in object space. Magnet bands read the existing polarity. The material responses approximate a wet surface under one lighting setup.
+- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads and writes linear HDR colour with a motion vector per bead. A fixed matcap stores the soft key and two highlight widths. Grain, bores, veins, facets and magnet bands turn in object space. Caustics focus three times along the refraction, once per colour channel. Cut stones read the light field along three exits and throw a rainbow on the water beneath them. Finishes answer ultraviolet in cyan by a fixed yield each, against a violet lamp leak.
+- [Frame](../bowl-frame.js) turns the sub-canvas scene into the picture. **Resolve** upsamples Halton-jittered samples into a canvas-sized history, reprojected by bead motion and clipped to distance-weighted moments. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies contrast-adaptive sharpening, the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
-- [Projected HRC](../radiance.js) packs four directional fields into a texture atlas. It extends dyadic rays, merges angular cones, rejects history when transmission changes and retains direction for broad reflections. The water, meniscus and bead reflections share this field. Mist samples it twice along the projected eye ray with exponential attenuation. The transport domain is a water-plane cross-section. It cannot resolve arbitrary stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
+- [Projected HRC](../radiance.js) packs four directional fields into a half-float atlas. It extends dyadic rays, then merges angular cones, drawing only the part of each quadrant the bowl covers. Sources are never narrower than the grid can carry, the grid slides by part of a cell on each solve, and every lookup is a cubic B-spline, so light follows a bead without stepping between texels. The transport domain is a water-plane cross-section. It cannot resolve stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
 - **Diffuse bounce** uses the previous light update. Each bead samples the flow-adjusted irradiance just outside its surface, tints it with its material colour and returns a bounded fraction to the next solve. A cold start, resize or long gap clears this contribution. Extinction scales with cell length so a bead stays similarly opaque as resolution changes.
-- **Lighting budget** ranges from 64 × 64 at 8 Hz to 256 × 256 at 20 Hz during interaction. At rest the solver drops to 6 Hz, or 4 Hz with reduced motion. Unit rays read the medium directly. Caching the four-direction mean once per lighting update reduces each full-resolution diffuse lookup from four samples to one. Replacing the eight-copy unit atlas with this cache saves seven RGBA8 texels per cell, or 448 KiB at 128 × 128 and 1.75 MiB at 256 × 256.
+- **Lighting budget** ranges from 64 × 64 at 30 Hz to 256 × 256 at 60 Hz during interaction, and 12 Hz at rest. The default tier solves 128 × 128 on every displayed frame.
 - The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock. Switching the view never reseeds the bowl.
 
 ## Reproduce
@@ -70,7 +71,23 @@ python test_lagoon.py dist/index.html --profile
 
 The profile uses headless Chromium with a 390 × 844 CSS viewport at DPR 3, 22 beads and a scripted stir. On macOS the test requests ANGLE Metal. It records JavaScript draw submissions and pose arrival times. Hardware presentation timing and power require device instrumentation.
 
-## Results on the M3 Pro
+## Results on the Steam Deck
+
+`bench_bowl.py` draws a fixed path of poses, clock and strokes, so two source trees can be compared. `deck_bench.sh` runs it in headless Chrome 154 on the Deck at 1280 × 800, Adaptive tier, 22 beads. Per-pass GPU timers on 300 frames, one run per tree. JavaScript is the range of medians over three runs.
+
+| Renderer | GPU ms per frame, lower is better | JavaScript ms per frame, lower is better | Paced Hz | Late frames |
+| --- | ---: | ---: | ---: | ---: |
+| Before, light at 15 Hz, no antialiasing | 1.21 | 2.1–3.0 | 60.0 | 0 |
+| HDR, light every frame, temporal resolve | 2.91 | 1.3–2.0 | 60.0 | 0 |
+
+Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
+
+```sh
+processqueue deck:1 bash deck_bench.sh profile
+processqueue deck:1 bash deck_bench.sh pace --src ../older-checkout
+```
+
+## Results on the M3 Pro before the HDR renderer
 
 The packaged build ran in Chromium with ANGLE Metal. The active test held a stroke for 30 seconds on Adaptive and 10 seconds each on Battery saver and High detail. The rest measurement ran for seven seconds after the idle transition.
 
