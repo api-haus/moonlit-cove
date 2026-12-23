@@ -14,7 +14,7 @@ function framePrograms({pass}){
  uniform float fresh;
  vec3 ycocg(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),.5*(c.r-c.b),dot(c,vec3(-.25,.5,-.25)));}
  vec3 rgb(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}
- float reach(vec2 d){float x=min(1.,dot(d,d)*.68);return (.905*x-1.9)*x+1.;}
+ float reach(vec2 d){float x=min(1.,dot(d,d)*.5);return (.905*x-1.9)*x+1.;}
  // Catmull-Rom in five bilinear taps, for history read between its pixels.
  vec3 past(vec2 at){
   vec2 size=vec2(textureSize(history,0)),x=at*size,mid=floor(x-.5)+.5,f=x-mid;
@@ -29,27 +29,31 @@ function framePrograms({pass}){
  void main(){
   vec2 size=vec2(textureSize(scene,0)),at=uv*size-jitter,mid=floor(at),off=at-mid-.5;
   ivec2 k=ivec2(mid),last=ivec2(size)-1;
-  vec3 sum=vec3(0),lo=vec3(9),hi=vec3(-9);
+  vec3 sum=vec3(0),square=vec3(0);
   vec2 move=vec2(0);
   float total=0.;
   for(int i=0;i<9;i++){
    ivec2 o=ivec2(i%3,i/3)-1,q=clamp(k+o,ivec2(0),last);
    vec3 c=ycocg(fold(texelFetch(scene,q,0).rgb));
    float w=reach(vec2(o)-off);
-   sum+=c*w;total+=w;
-   lo=min(lo,c);hi=max(hi,c);
+   sum+=c*w;square+=c*c*w;total+=w;
    // Beads carry their own motion one pixel past the silhouette.
-   vec2 m=texelFetch(motion,q,0).rg;
-   if(dot(m,m)>dot(move,move))move=m;
+   if(i%2==0){
+    vec2 m=texelFetch(motion,q,0).rg;
+    if(dot(m,m)>dot(move,move))move=m;
+   }
   }
   sum/=total;
+  // The plausible range, from moments weighted by distance. Taking it from
+  // whole neighbours would print the source texels on a moving glow.
+  vec3 spread=1.2*sqrt(max(vec3(0),square/total-sum*sum));
   vec2 from=uv-move;
   float speed=length(move*vec2(textureSize(history,0)));
   vec3 old=ycocg(speed>.02?past(from):texelFetch(history,ivec2(gl_FragCoord.xy),0).rgb);
-  vec3 kept=clamp(old,lo,hi);
+  vec3 kept=clamp(old,sum-spread,sum+spread);
   // Trust this frame where one of its samples landed near this pixel, and
   // wherever the past had to be pulled far to look like the present.
-  float miss=length(old-kept)/(length(hi-lo)+.01);
+  float miss=length(old-kept)/(length(spread)+.01);
   float blend=mix(.05+.07*reach(off),.22,min(1.,speed/24.));
   blend=max(blend,.65*smoothstep(.05,.9,miss));
   old=kept;
@@ -108,24 +112,24 @@ function framePrograms({pass}){
   float peak=max(c.r,max(c.g,c.b)),pure=1.-min(c.r,min(c.g,c.b))/max(peak,.0001);
   vec3 rich=mix(vec3(1.3,1.4,1.05)*1.12,vec3(1),pure*pure)*mix(1.,.8,smoothstep(.5,2.,y));
   c=max(vec3(0),mix(vec3(y),c,rich));
-  return neutral(c*pow(max(y,.0001)/.18,.08));
+  // Contrast by the strongest channel. Blue carries little luminance, and
+  // a luminance curve would leave this palette's shadows milky.
+  peak=max(c.r,max(c.g,c.b));
+  return neutral(c*clamp(pow(max(peak,.0001)/.42,.42),.2,1.25));
  }
  vec3 encode(vec3 c){return mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,step(c,vec3(.0031308)));}
  void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy),last=textureSize(frame,0)-1;
-  vec3 glow=texture(glamour,uv).rgb;
-  vec3 tap[5];
-  for(int i=0;i<5;i++){
-   ivec2 o=i==0?ivec2(0):i==1?ivec2(1,0):i==2?ivec2(-1,0):i==3?ivec2(0,1):ivec2(0,-1);
-   tap[i]=encode(clamp(grade(unfold(texelFetch(frame,clamp(p+o,ivec2(0),last),0).rgb)+glow),0.,1.));
-  }
   // Contrast-adaptive sharpening, after the average and never inside it.
-  vec3 cross=tap[1]+tap[2]+tap[3]+tap[4];
-  vec3 lo=min(tap[0],min(min(tap[1],tap[2]),min(tap[3],tap[4])));
-  vec3 hi=max(tap[0],max(max(tap[1],tap[2]),max(tap[3],tap[4])));
+  // The folded range is bounded like a display, so the grade runs once.
+  ivec2 p=ivec2(gl_FragCoord.xy),last=textureSize(frame,0)-1;
+  vec3 m=sqrt(texelFetch(frame,p,0).rgb);
+  vec3 e=sqrt(texelFetch(frame,ivec2(min(p.x+1,last.x),p.y),0).rgb),w=sqrt(texelFetch(frame,ivec2(max(p.x-1,0),p.y),0).rgb);
+  vec3 n=sqrt(texelFetch(frame,ivec2(p.x,min(p.y+1,last.y)),0).rgb),s=sqrt(texelFetch(frame,ivec2(p.x,max(p.y-1,0)),0).rgb);
+  vec3 lo=min(m,min(min(e,w),min(n,s))),hi=max(m,max(max(e,w),max(n,s)));
   float low=max(lo.r,max(lo.g,lo.b)),high=max(hi.r,max(hi.g,hi.b));
   float k=-.15*sqrt(clamp(min(low,1.-high)/max(high,.001),0.,1.));
-  vec3 c=(tap[0]+cross*k)/(1.+4.*k);
+  vec3 c=clamp((m+(e+w+n+s)*k)/(1.+4.*k),0.,1.);
+  c=encode(clamp(grade(unfold(c*c)+texture(glamour,uv).rgb),0.,1.));
   // Half a step of ordered noise keeps the night gradients from banding.
   float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   color=vec4(c+(noise-.5)/255.,1.);

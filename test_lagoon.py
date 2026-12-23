@@ -123,7 +123,7 @@ with sync_playwright() as pw:
         assert p.evaluate('stats.strokes.at(-1)[2]===1'), 'Touch cancelled during drag'
         p.wait_for_function('([i,x,y])=>Math.hypot(poses[i*5]-x,poses[i*5+1]-y)<.13',
                             arg=[i,*p.evaluate("stats.strokes.at(-1).slice(0,2)")])
-        assert p.evaluate('flowField.some((v,i)=>i%4===2&&v>136)')
+        assert p.evaluate('flowField.some((v,i)=>i%4===2&&v>.06)')
         touch('End')
         assert not p.evaluate("document.body.classList.contains('holding-bead')")
         assert p.evaluate("lagoon.getContext('webgl2').getError()===0")

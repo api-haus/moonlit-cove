@@ -1,6 +1,7 @@
 """Draw the 3D bowl on a fixed path, then save frames or time each GPU pass.
 
   python bench_bowl.py capture OUT [--src DIR] [--size 1280x800] [--quality auto] [--frames 60,64,68]
+  python bench_bowl.py pace    [--src DIR] [--cdp URL]
   python bench_bowl.py profile [--src DIR] [--cdp http://127.0.0.1:9333] [--frames 600]
 
 The same poses, clock and strokes reach every run, so two source trees can be compared
@@ -88,7 +89,7 @@ function paced(ms,quality){
   requestAnimationFrame(function step(now){
    begin??=now;if(last)gaps.push(now-last);last=now;frame(quality);
    if(now-begin<ms)requestAnimationFrame(step);
-   else{gaps.sort((a,b)=>a-b);done({hz:1000*gaps.length/(now-begin),p95:gaps[gaps.length*.95|0],worst:gaps.at(-1)})}
+   else{gaps.sort((a,b)=>a-b);done({hz:1000*gaps.length/(now-begin),p95:gaps[gaps.length*.95|0],worst:gaps.at(-1),late:gaps.filter(v=>v>25).length})}
   })
  })
 }
@@ -110,7 +111,7 @@ def cut(source, name):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['capture', 'profile', 'close'])
+    ap.add_argument('mode', choices=['capture', 'profile', 'pace', 'close'])
     ap.add_argument('out', nargs='?', type=Path)
     ap.add_argument('--src', type=Path, default=Path(__file__).parent)
     ap.add_argument('--size', default='1280x800')
@@ -144,6 +145,11 @@ def main():
             for n in map(int, (a.frames or '90').split(',')):
                 data = p.evaluate('([n,q])=>capture(n,q)', [n, a.quality])
                 (a.out/f'{n:04}.png').write_bytes(base64.b64decode(data.split(',')[1]))
+        elif a.mode == 'pace':
+            p.evaluate('([n,q])=>burst(n,q,false)', [120, a.quality])
+            for run in range(3):
+                r = p.evaluate('([ms,q])=>paced(ms,q)', [4000, a.quality])
+                print(f"paced {run+1}: {r['hz']:.1f} Hz, p95 {r['p95']:.1f} ms, worst {r['worst']:.1f} ms, late {r['late']}")
         else:
             count = int(a.frames or 400)
             p.evaluate('([n,q])=>burst(n,q,false)', [120, a.quality])
@@ -152,13 +158,21 @@ def main():
             for run in range(3):
                 r = p.evaluate('([n,q])=>burst(n,q,false)', [count, a.quality])
                 print(f"run {run+1}: {r['frame']:.2f} ms per frame at full load, {r['js']:.2f} ms JavaScript")
+            client = context.new_cdp_session(p)
+            client.send('Profiler.enable'); client.send('Profiler.setSamplingInterval', dict(interval=100))
+            client.send('Profiler.start')
+            p.evaluate('([n,q])=>burst(n,q,false)', [count, a.quality])
+            trace = client.send('Profiler.stop')['profile']
+            own, names = {}, {n['id']: n['callFrame']['functionName'] or '(anonymous)' for n in trace['nodes']}
+            for node, dt in zip(trace['samples'], trace['timeDeltas']):
+                own[names[node]] = own.get(names[node], 0) + dt/1000/count
+            for name, ms in sorted(own.items(), key=lambda kv: -kv[1])[:12]:
+                print(f'  {name:26} {ms:6.3f} ms JavaScript per frame')
             r = p.evaluate('([n,q])=>burst(n,q,true)', [count, a.quality])
             total = sum(r['passes'].values())
             for name, ms in sorted(r['passes'].items(), key=lambda kv: -kv[1]):
                 print(f'  {name:10} {ms:6.3f} ms GPU per frame')
             print(f'  {"sum":10} {total:6.3f} ms GPU per frame')
-            r = p.evaluate('([ms,q])=>paced(ms,q)', [5000, a.quality])
-            print(f"paced: {r['hz']:.1f} Hz, p95 {r['p95']:.1f} ms, worst {r['worst']:.1f} ms")
         print('GL error', p.evaluate('gl.getError()'))
         context.close()
 

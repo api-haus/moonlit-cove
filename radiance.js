@@ -2,6 +2,25 @@
 // scalar transmission. Based on Freeman, Sannikov & Margel's 2D HRC
 // and the ray extension method in github.com/Yaazarai/Volumetric-HRC.
 function radiancePrograms({pass}){
+ // One rectangle per quadrant, trimmed to the bowl. Outside it the medium is
+ // opaque and dark, which is what an untouched texel already holds.
+ const quadrant=`
+ uniform int span,side,stride;
+ uniform vec2 live;
+ void main(){
+  ivec2 lane=ivec2(gl_InstanceID&1,gl_InstanceID>>1);
+  bool world=stride==0;
+  vec2 reach=world||lane.y==0?live:live.yx;
+  vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vec2 at=clamp(float(side)*.5+corner*(float(side)*reach+2.),0.,float(side));
+  float block=float(side);
+  if(!world){
+   float cut=at.x/float(span);
+   at.x=(corner.x<0.?floor(cut):ceil(cut))*float(stride);
+   block*=float(stride)/float(span);
+  }
+  gl_Position=vec4((at+vec2(lane)*vec2(block,side))/vec2(block,side)-1.,0.,1.);
+ }`;
  const layoutCode=`
  uniform int span;
  uniform int side;
@@ -35,7 +54,7 @@ function radiancePrograms({pass}){
   int plane=p.x/(span+1),index=p.x%(span+1);
   int lo=index/2,hi=(index+1)/2;
   color=.5*(chain(plane,p.y,lo,hi)+chain(plane,p.y,hi,lo));
- }`);
+ }`,quadrant);
  const merge=pass(layoutCode+`
  uniform sampler2D segments,farther;
  vec3 distant(int x,int y,int index){
@@ -67,7 +86,7 @@ function radiancePrograms({pass}){
   vec3 arc=atan(vec3(2*i,2*i+1,2*i+2)/float(span)-1.);
   float weight=(arc.y-arc.x)/(arc.z-arc.x);
   color=vec4(mix(edge(plane,p.y,i+1,2*i+1),edge(plane,p.y,i,2*i),weight),through);
- }`);
+ }`,quadrant);
  return {extend,merge}
 }
 function createRadiance(g,n,{extend,merge}=radiancePrograms(g)){
@@ -79,11 +98,12 @@ function createRadiance(g,n,{extend,merge}=radiancePrograms(g)){
  const cones=[target(size,size),target(size,size)];
  return {
   update(shader,uniforms){
+   const live=uniforms.bounds.map(v=>Math.min(.5,(v+.05)/uniforms.extent));
    draw(shader,medium,uniforms);
    for(let i=1;i<levels;i++)
-    draw(extend,rays[i],{side:n,span:1<<i,source:rays[i-1]});
+    draw(extend,rays[i],{side:n,span:1<<i,stride:(1<<i)+1,live,source:rays[i-1]},4);
    for(let i=levels-1;i>=0;i--)
-    draw(merge,cones[i%2],{side:n,span:1<<i,segments:rays[i],farther:cones[1-i%2]});
+    draw(merge,cones[i%2],{side:n,span:1<<i,stride:i&&1<<i,live,segments:rays[i],farther:cones[1-i%2]},4);
    return cones[0]
   },
   dispose(){[...rays,...cones].forEach(release)}

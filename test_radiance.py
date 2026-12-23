@@ -16,13 +16,14 @@ with sync_playwright() as p:
  if(abs(uv.x-.55)<.02&&abs(uv.y-.5)<.08)color=vec4(0,0,0,glass);
  }`);
  const params={flow:g.texture(1,1),bounds:[1,1],extent:2,glass:0};
- h.update(shader,params,0);
- const data=new Uint8Array(4);
- function get(x,y){gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,data);return [...data]}
+ h.update(shader,params);
+ const data=new Float32Array(4);
+ // Readings stay on the 0 to 255 scale the bounds below were set in.
+ function get(x,y){gl.readPixels(x,y,1,1,gl.RGBA,gl.FLOAT,data);return [...data].map(v=>255*v)}
  const probes=[get(26,32),get(64+26,32),get(64+44,32),get(64+44,42),get(8,32)];
  probes.push(get(18,64+18),get(64+18,64+18),get(64+18,64+46));
- params.glass=.6;h.update(shader,params,0);probes.push(get(64+44,32));
- params.glass=1;h.update(shader,params,0);probes.push(get(64+44,32));
+ params.glass=.6;h.update(shader,params);probes.push(get(64+44,32));
+ params.glass=1;h.update(shader,params);probes.push(get(64+44,32));
  return [gl.getError(),...probes]
 }''')
 
@@ -39,22 +40,22 @@ with sync_playwright() as p:
  error,profiles=page.evaluate('''()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
  const shaders=bowlShaders(g),programs=radiancePrograms(g);
- const neutral=g.texture(1,1,new Uint8Array([128,128,128,128]));
+ const neutral=g.texture(1,1,new Uint8Array([128,128,128,128])),still=g.texture(1,1);
  function sample(n){
   const h=createRadiance(g,n,programs);
   const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],
-   flow:neutral,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
+   flow:still,grain:neutral,lightShift:[0,0],priorShift:[0,0],night:1,lightSize:n,count:1,irradiance:g.target(n,n),
    sphere:[0,0,0,.26],finish:[0,0,0,0],pigment:[0,0,1,0]};
   function solve(age){
    params.feedbackAge=age;
-   params.radiance=h.update(shaders.medium,params,0);
+   params.radiance=h.update(shaders.medium,params);
    g.draw(shaders.integrate,params.irradiance,params);
-   const pixels=new Uint8Array(n*n*4);
-   gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+   const pixels=new Float32Array(n*n*4);
+   gl.readPixels(0,0,n,n,gl.RGBA,gl.FLOAT,pixels);
    // A patch of water just outside the unlit side of the bead.
    let local=0,count=0,total=0;
    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const blue=pixels[4*(y*n+x)+2];
+    const blue=255*pixels[4*(y*n+x)+2];
     if(x>=.65*n&&x<.71*n&&Math.abs(y-n/2)<.06*n){local+=blue;count++}
     total+=blue;
    }

@@ -15,11 +15,25 @@ function createBowlFlow(bounds, longSide){
   y[i]=.75+Math.floor(i/(nx*2))+.5*(i&1)
  }
  const limit=(value,max)=>Math.max(-max,Math.min(max,value));
- function scatter(a,b,X,Y,value){
-  const i=(X|0)+(Y|0)*w,s=X%1,t=Y%1;
-  const l=(1-s)*(1-t),r=s*(1-t),d=(1-s)*t,f=s*t;
-  a[i]+=l*value;a[i+1]+=r*value;a[i+w]+=d*value;a[i+w+1]+=f*value;
-  b[i]+=l;b[i+1]+=r;b[i+w]+=d;b[i+w+1]+=f
+ // One component of every particle onto its faces, then back. The faces sit
+ // half a cell along x for u and along y for v.
+ function scatter(a,mass,value,ox,oy){
+  for(let k=0;k<count;k++){
+   const X=x[k]+ox,Y=y[k]+oy,I=X|0,J=Y|0,i=I+J*w,j=i+w,s=X-I,t=Y-J,q=value[k];
+   const l=(1-s)*(1-t),r=s*(1-t),d=(1-s)*t,f=s*t;
+   a[i]+=l*q;a[i+1]+=r*q;a[j]+=d*q;a[j+1]+=f*q;
+   mass[i]+=l;mass[i+1]+=r;mass[j]+=d;mass[j+1]+=f
+  }
+ }
+ function gather(a,change,value,damping,ox,oy){
+  const flip=.91,rest=1-flip;
+  for(let k=0;k<count;k++){
+   const X=x[k]+ox,Y=y[k]+oy,I=X|0,J=Y|0,i=I+J*w,j=i+w,s=X-I,t=Y-J,g=1-s,h=1-t;
+   const gained=(change[i]*g+change[i+1]*s)*h+(change[j]*g+change[j+1]*s)*t;
+   const carried=(a[i]*g+a[i+1]*s)*h+(a[j]*g+a[j+1]*s)*t;
+   const q=damping*(flip*(value[k]+gained)+rest*carried);
+   value[k]=q>2?2:q<-2?-2:q
+  }
  }
  function sample(a,X,Y){
   const i=(X|0)+(Y|0)*w,s=X%1,t=Y%1;
@@ -50,11 +64,9 @@ function createBowlFlow(bounds, longSide){
  function step(poses,dt,viscosity){
   // Staggered grid. The first interior cell is centred at (1,1).
   u.fill(0);v.fill(0);massU.fill(0);massV.fill(0);density.fill(0);
-  for(let i=0;i<count;i++){
-   scatter(u,massU,x[i]+.5,y[i],vx[i]);
-   scatter(v,massV,x[i],y[i]+.5,vy[i]);
-   density[Math.round(x[i])+Math.round(y[i])*w]++
-  }
+  scatter(u,massU,vx,.5,0);
+  scatter(v,massV,vy,0,.5);
+  for(let i=0;i<count;i++)density[(x[i]+.5|0)+(y[i]+.5|0)*w]++;
   for(let i=0;i<size;i++){
    if(massU[i])u[i]/=massU[i];
    if(massV[i])v[i]/=massV[i]
@@ -76,20 +88,20 @@ function createBowlFlow(bounds, longSide){
   for(let pass=0;pass<7;pass++){
    for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
     const div=u[k+1]-u[k]+v[k+w]-v[k]-.011*(density[k]-2);
-    const p=-1.55*div/((i>1)+(i<nx)+(j>1)+(j<ny));
+    const p=-1.55*div/((i>1?1:0)+(i<nx?1:0)+(j>1?1:0)+(j<ny?1:0));
     if(i>1)u[k]-=p;if(i<nx)u[k+1]+=p;
     if(j>1)v[k]-=p;if(j<ny)v[k+w]+=p;
     pressure[k]+=p
    }
   }
   for(let k=0;k<size;k++){du[k]=u[k]-du[k];dv[k]=v[k]-dv[k]}
-  const damping=Math.exp(-dt*viscosity*1.3),flip=.91;
+  const damping=Math.exp(-dt*viscosity*1.3),travel=dt*scale,right=nx+.499,bottom=ny+.499;
+  gather(u,du,vx,damping,.5,0);
+  gather(v,dv,vy,damping,0,.5);
   for(let i=0;i<count;i++){
-   const X=x[i],Y=y[i];
-   vx[i]=limit(damping*(flip*(vx[i]+sample(du,X+.5,Y))+(1-flip)*sample(u,X+.5,Y)),2);
-   vy[i]=limit(damping*(flip*(vy[i]+sample(dv,X,Y+.5))+(1-flip)*sample(v,X,Y+.5)),2);
-   x[i]=Math.min(nx+.499,Math.max(.501,X+dt*scale*vx[i]));
-   y[i]=Math.min(ny+.499,Math.max(.501,Y+dt*scale*vy[i]))
+   const X=x[i]+travel*vx[i],Y=y[i]+travel*vy[i];
+   x[i]=X<.501?.501:X>right?right:X;
+   y[i]=Y<.501?.501:Y>bottom?bottom:Y
   }
   // Damped surface waves. Limit propagation to half a cell per step.
   const speed=Math.min(.5,scale*dt*.52);
