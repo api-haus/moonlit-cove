@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     p.click('#action')
     p.wait_for_function('stats.draw.length>=8&&window.film')
     assert p.get_by_role('button',name='Switch to 2D').count()==1
-    assert p.evaluate('film.length===66&&poses.length===110&&project[0]>0')
+    assert p.evaluate('film.length===88&&poses.length===110&&project[0]>0')
     print(p.evaluate("""()=>{const gl=lagoon.getContext('webgl2');
       return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
               lagoon.width,lagoon.height]}"""),flush=True)

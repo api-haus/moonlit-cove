@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 import sys
 with sync_playwright() as pw:
     exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'),None)
-    b=pw.chromium.launch(executable_path=str(exe) if exe else None,headless=True,args=['--mute-audio'])
+    b=pw.chromium.launch(executable_path=str(exe) if exe else None,headless=True,args=['--mute-audio']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
     p=b.new_page(viewport=dict(width=1280,height=790))
     p.set_default_timeout(12000)
     errors=[]
