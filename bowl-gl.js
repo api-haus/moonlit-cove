@@ -14,7 +14,7 @@ function bowlGL(gl){
  function pass(body,vs=vertex){
   if(shaders.has(body))return shaders.get(body);
   const program=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+body]]){
+  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; out vec4 color;\n'+body]]){
    const s=gl.createShader(type);
    gl.shaderSource(s,header+src);gl.compileShader(s);
    gl.attachShader(program,s);gl.deleteShader(s)
@@ -55,23 +55,18 @@ function bowlGL(gl){
  function texture(w,h,data=null,repeat=false,format='RGBA8'){
   const tex=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,format==='RG16F'?gl.RG:gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
    gl.texParameteri(gl.TEXTURE_2D,key,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
   if(repeat)gl.generateMipmap(gl.TEXTURE_2D);
   return {tex,w,h}
  }
- function target(w,h,formats=['RGBA16F'],depth=false){
-  const [t,extra]=formats.map(format=>texture(w,h,null,false,format));
+ function target(w,h,format='RGBA16F',depth=false){
+  const t=texture(w,h,null,false,format);
   t.fb=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
-  if(extra){
-   t.extra=extra;
-   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,extra.tex,0);
-   gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
-  }
   if(depth){
    t.depth=gl.createRenderbuffer();
    gl.bindRenderbuffer(gl.RENDERBUFFER,t.depth);
@@ -85,7 +80,6 @@ function bowlGL(gl){
   if(!t)return;
   if(t.fb)gl.deleteFramebuffer(t.fb);
   if(t.depth)gl.deleteRenderbuffer(t.depth);
-  release(t.extra);
   gl.deleteTexture(t.tex)
  }
  function draw(shader,dest,params,instances=0){

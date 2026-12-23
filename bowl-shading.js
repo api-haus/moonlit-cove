@@ -1,7 +1,6 @@
-// Fixed lighting in camera space. Channels store soft irradiance, a
-// warm area light, the broad wet lobe and a cool grazing reflection.
+// One tile of value noise in two channels, a caustic net and white noise.
 async function bakeBowlMaps(caustics,softened,yieldFrame){
- const n=256,cap=new Uint8ClampedArray(n*n*4),tile=new Uint8ClampedArray(n*n*4);
+ const n=256,tile=new Uint8ClampedArray(n*n*4);
  let seed=1907;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const grids=[4,8,16,32,64,128].map(d=>Float32Array.from({length:d*d},rand));
@@ -18,21 +17,14 @@ async function bakeBowlMaps(caustics,softened,yieldFrame){
  const field=caustics(n,17),soft=softened(field,n);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   if(yieldFrame&&!i&&j%24===0)await yieldFrame();
-  const k=(j*n+i)*4,x=(i+.5)*2/n-1,y=(j+.5)*2/n-1,z=Math.sqrt(Math.max(0,1-x*x-y*y));
-  const key=Math.max(0,(.32-.54*x-.65*y+.53*z)/1.32);
-  const spot=(u,v,a,b)=>Math.exp(-(((x-u)/a)**2+((y-v)/b)**2));
-  cap[k]=24+223*key**.85;
-  cap[k+1]=255*(spot(-.32,-.42,.084,.065)+.77*spot(-.44,-.345,.046,.046)
-     +.73*spot(.51,-.67,.23,.034)+.29*spot(-.27,-.43,.27,.11));
-  cap[k+2]=255*(.81*spot(-.31,-.4,.33,.25)+.45*spot(.46,-.63,.39,.16));
-  cap[k+3]=255*((.46+.42*y)*(1-z)**1.7+.45*spot(-.81,.24,.065,.36)+.68*spot(.62,.52,.21,.105));
+  const k=(j*n+i)*4;
   tile[k]=255*cloud(i,j);tile[k+1]=255*cloud((i+104)%n,(j+77)%n);
   const edge=Math.min(1,i/11,j/11,(255-i)/11,(255-j)/11);
   // A shoulder instead of a clip, so a bright fold keeps its shape.
   tile[k+2]=255*edge*(1-Math.exp(-(soft[k/4]*9+field[k/4]*7)/230));
   tile[k+3]=255*rand()
  }
- return {n,cap:new Uint8Array(cap.buffer),grain:new Uint8Array(tile.buffer)}
+ return {n,grain:new Uint8Array(tile.buffer)}
 }
 
 // Transfer the baked bytes once. Keep the worker self-contained so the
@@ -40,7 +32,7 @@ async function bakeBowlMaps(caustics,softened,yieldFrame){
 async function prepareBowlMaps(){
  let worker,url;
  try{
-  const source=`(${bakeBowlMaps})(${caustics},${softened}).then(m=>postMessage(m,[m.cap.buffer,m.grain.buffer]))`;
+  const source=`(${bakeBowlMaps})(${caustics},${softened}).then(m=>postMessage(m,[m.grain.buffer]))`;
   url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   worker=new Worker(url);
   return await new Promise((resolve,reject)=>{
@@ -63,7 +55,6 @@ function bowlShaders(g){
  uniform sampler2D flow,grain;
  uniform vec3 accent;
  uniform vec4 sphere[22],finish[22],pigment[22];
- uniform vec2 lightShift;
  // camera = scale, sin(tilt), cos(tilt), inverse distance
  vec2 project(vec3 p){
   float w=1.-dot(camera.yz,p.yz)*camera.w;
@@ -104,6 +95,27 @@ function bowlShaders(g){
   vec2 d=abs(p)-bounds+.125;
   return length(max(d,0.))+min(max(d.x,d.y),0.)-.125;
  }
+ // The key lamp, and the drift of its rays per unit of depth once the
+ // surface has bent them. Shadows, shafts and rainbows all lean this way.
+ const vec3 SUN=vec3(-.407,-.488,.772);
+ const vec2 SLANT=vec2(.347,.417);
+ vec3 absorb(){return mix(vec3(1.9,.62,.3),vec3(2.3,1.25,.42),night);}
+ // A basin: relief on the bed, and a fillet where the bed meets the wall.
+ float bed(vec2 p){
+  float lift=clamp(1.+wall(p)/.42,0.,1.);
+  return (.3+.62*depthAt(p))*sqrt(max(.03,1.-lift*lift));
+ }
+ // Follow a ray from the surface down to the bed.
+ vec3 descend(vec2 p,vec2 slope){
+  float z=bed(p);
+  z=bed(p+slope*z);z=bed(p+slope*z);
+  return vec3(p+slope*z,z);
+ }
+ vec2 viewSlope(vec2 p,vec2 tilt){
+  vec3 dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
+  dir=refract(dir,normalize(vec3(-tilt,1.)),.752);
+  return dir.xy/-dir.z;
+ }
  // How strongly each finish answers ultraviolet, by its milky, clear and
  // amber relatives: ivory most, jade and glaze some, wood barely.
  float fluoresce(float kind){
@@ -126,10 +138,9 @@ function bowlShaders(g){
  const medium=g.pass(common+`
  uniform int count,lightSize;
  uniform sampler2D irradiance;
- uniform vec2 priorShift;
  uniform float feedbackAge;
  void main(){
-  vec2 p=(uv-.5)*extent+lightShift;
+  vec2 p=(uv-.5)*extent;
   float d=wall(p),cell=extent/float(lightSize);
   if(d>.05){color=vec4(0);return;}
   vec4 f=fluid(p);
@@ -171,7 +182,7 @@ function bowlShaders(g){
    // Read last solve just outside the surface. The gain stays below
    // unity and stale irradiance is disabled after a pause or resize.
    vec2 sampleAt=sphere[i].xy+radial*(r+1.9*cell);
-   vec4 prior=texture(irradiance,.5+(sampleAt-priorShift-f.rg*feedbackAge)/extent);
+   vec4 prior=texture(irradiance,.5+(sampleAt-f.rg*feedbackAge)/extent);
    vec3 incoming=prior.rgb*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
    vec3 albedo=pigment[i].rgb;
    vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft;
@@ -204,38 +215,34 @@ function bowlShaders(g){
  }`);
  const lighting=`
  uniform sampler2D radiance,irradiance;
- uniform float age;
  // Keep the whole cubic footprint inside one quadrant of the atlas.
  vec2 probe(vec2 p){
   vec2 inset=vec2(3)/vec2(textureSize(radiance,0));
-  return clamp(.5+(p-lightShift)/extent,inset,1.-inset)*.5;
+  return clamp(.5+p/extent,inset,1.-inset)*.5;
  }
+ // The solver works in the palette's display range. Everything that reads it
+ // is linear, where lamps, caustics and glints may exceed one.
+ vec3 linear(vec3 c){return pow(max(c,0.),vec3(2.2));}
+ vec3 tint(){return mix(vec3(.95),vec3(.5,.86,1.04),night);}
  vec3 incident(vec2 p,vec2 n){
   vec2 q=probe(p);
   vec3 x=cubic(radiance,q+vec2(n.x<0.?.5:0.,0.)).rgb;
   vec3 y=cubic(radiance,q+vec2(n.y<0.?.5:0.,.5)).rgb;
-  return mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001))*mix(vec3(.9),vec3(.5,.84,.96),night);
+  return linear(mix(x,y,abs(n.y)/(abs(n.x)+abs(n.y)+.0001))*tint());
  }
- vec3 diffuse(vec2 p){
-  return cubic(irradiance,.5+(p-lightShift)/extent).rgb*mix(vec3(.9),vec3(.42,.72,.86),night);
+ vec3 diffuse(vec2 p){return linear(cubic(irradiance,.5+p/extent).rgb*tint());}
+ vec3 lamp(){return mix(vec3(1.25,1.08,.86),vec3(.92,.34,1.5),night);}
+ // The room above: one large soft lamp, a cool strip opposite, a dim dome.
+ vec3 sky(vec3 d,float blur){
+  vec3 right=normalize(cross(SUN,vec3(0.,0.,1.))),up=cross(right,SUN);
+  vec2 k=vec2(dot(d,right),dot(d,up))/max(.05,dot(d,SUN));
+  vec2 box=smoothstep(vec2(.3,.17)+blur,vec2(.3,.17)-blur,abs(k));
+  float key=dot(d,SUN)>0.?box.x*box.y:0.;
+  float strip=exp(-sq((d.x-.62)/(.05+blur)))*smoothstep(.75,.1,abs(d.y-.1))*max(0.,d.z);
+  float low=1.-clamp(d.z,0.,1.);
+  vec3 dome=mix(vec3(.16,.34,.52)+vec3(.5,.52,.5)*low*low,vec3(.012,.012,.075)+vec3(.09,.012,.34)*low*low,night);
+  return dome+lamp()*key*11./(1.+9.*blur)+mix(vec3(.9,1.1,1.2),vec3(.05,.85,1.7),night)*strip*2.4;
  }
- // Integrate two samples along the eye ray through the shallow fog.
- vec3 mist(vec3 base,vec2 p,float z,vec3 low){
-  float height=max(0.,.43-z);
-  vec2 slope=(vec2(0.,camera.y)-camera.w*p)/(camera.z-camera.w*z);
-  vec2 q=p+height*.75*slope;
-  vec2 drift=eddy(q*.71+clock*.014);
-  float band=exp(-sq(1.83*(.57*p.x+.39*p.y+.26+drift.x*.53)));
-  float tau=height*max(.04,.14+.99*band+.62*drift.x+.36*drift.y);
-  vec3 high=diffuse(q+drift*.093);
-  float tr=exp(-.5*tau);
-  vec3 scatter=(high+tr*low)*mix(vec3(.93,1.,1.08),vec3(.86,.64,1.),night);
-  scatter+=night*high.b*band*vec3(.31,.092,.23);
-  return base*tr*tr+(1.-tr)*scatter;
- }
- // The palette is authored as displayed. Carry it into linear light, where
- // highlights, caustics and glints may exceed one.
- vec3 linear(vec3 c){return pow(max(c,0.),vec3(2.2));}
  float dust(vec2 p){
   vec2 q=p*17.+.57*eddy(p)+vec2(.05,.19)*clock;
   float k=textureLod(grain,(floor(q)+.5)/256.,0.).a;
@@ -252,21 +259,46 @@ function bowlShaders(g){
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   gl_Position=vec4(QUAD,0.,1.);
  }`;
+ // What each floating piece does to the surface: the light it blocks, its
+ // wet ring, and the slope of the water climbing its side.
  const contact=g.pass(common+`
  flat in int bead;
  void main(){
   vec2 v=uv*2.12;
-  float d=length(v),w=finish[bead].z;
-  float shade=1.-smoothstep(.55,1.77,length(v-vec2(.34,.44)));
-  float rim=exp(-sq((d-1.012)*13.5));
-  float ring=exp(-sq((d-1.09)*5.));
-  color=vec4(shade,rim*(.68-.32*v.y),ring,w*(1.-smoothstep(1.,2.,d)));
+  float d=length(v),wake=finish[bead].z;
+  float climb=exp(-max(0.,d-.97)*8.5)*smoothstep(2.1,1.5,d)*step(.6,d);
+  color=vec4(1.-smoothstep(.62,1.28,d),exp(-sq((d-1.03)*13.))*(.5+wake),v/max(d,.01)*climb);
  }`,quad.replace('QUAD','(b.xy+uv*b.w*2.12)/bounds'));
 
- const water=g.pass(common+lighting+`
+ // Light inside the water, at half resolution. Each step looks back up along
+ // the lamp to the surface, so a piece casts a shaft of shade through the
+ // depth and the caustic net hangs from the surface in curtains.
+ const volume=g.pass(common+lighting+`
  uniform sampler2D contacts;
- uniform vec2 resolution,jitter;
- layout(location=1) out vec4 motion;
+ void main(){
+  vec2 p=plane(uv*2.-1.);
+  if(wall(p)>.02){color=vec4(0);return;}
+  vec2 slope=viewSlope(p,.05*fluid(p).rg);
+  vec3 end=descend(p,slope),k=absorb();
+  float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
+  vec3 sum=vec3(0);
+  const int steps=9;
+  float dz=end.z/float(steps);
+  for(int i=0;i<steps;i++){
+   float z=(float(i)+.5)*dz;
+   vec2 top=p+(slope-SLANT)*z;
+   float open=1.-.94*min(1.,texture(contacts,tank(top)).r);
+   vec2 q=top*.49+.13*eddy(top)+vec2(.018,.009)*clock;
+   float curtain=textureLod(grain,q,1.5+2.*z).b;
+   sum+=open*(.16+2.3*curtain*curtain)*exp(-k*z*2.2);
+  }
+  vec3 blue=mix(vec3(.05,.5,.62),vec3(.035,.09,.92),night)+night*vec3(.12,0.,.16)*(1.-shaft);
+  vec3 near=diffuse(p+slope*end.z*.3);
+  color=vec4(sum*dz*shaft*blue*1.55+near*blue*(1.-exp(-2.6*end.z))*.5,1.);
+ }`);
+
+ const water=g.pass(common+lighting+`
+ uniform sampler2D contacts,volume;
  vec3 lip(vec2 p,float d){
   float t=d*24.;
   vec2 v=p/bounds;
@@ -283,228 +315,306 @@ function bowlShaders(g){
   vec3 gleam=mix(vec3(.04,.23,.33),vec3(.18,.024,.63),night);
   return wood*bevel+finishLight+gleam*exp(-sq(t*4.))+vec3(.009,.004,.026);
  }
- void main(){
-  vec2 p=plane((uv+jitter/resolution)*2.-1.);
-  float d=wall(p);
-  motion=vec4(0);
-  if(d>0.){color=vec4(linear(lip(p,d)),1.);return;}
-  vec4 wet=texture(contacts,tank(p));
-  vec4 f=fluid(p);
-  vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
-  vec2 tilt=clamp(.012*dh+.1*f.rg,vec2(-.3),vec2(.3));
-  vec2 ripple=eddy(p*1.7+tilt*.18);
-  vec2 bend=tilt+.16*ripple+.03*wet.b;
-  vec2 q=p+bend*.24;
-  float depth=depthAt(q);
-  vec3 prism=caustic(q+.26*bend+.09*f.rg,.005+.035*bend);
+ // Fine sand combed by the current, with a few grains of mica in it.
+ vec3 sand(vec3 at,vec2 tilt,float open,vec3 prism){
+  vec2 q=at.xy;
+  vec4 a=texture(grain,q*.9),b=texture(grain,q*3.7);
+  float comb=dot(q,vec2(9.,21.))+5.5*(a.r-.5)+2.2*(b.g-.5);
+  float e=.012;
+  vec2 fall=vec2(bed(q+vec2(e,0.))-bed(q-vec2(e,0.)),bed(q+vec2(0.,e))-bed(q-vec2(0.,e)))/(2.*e);
+  vec2 slope=fall+vec2(.39,.92)*cos(comb)*.2*(.4+a.g)+(b.rg-.5)*.5;
+  vec3 n=normalize(vec3(slope,1.));
+  float face=max(0.,dot(n,normalize(vec3(-SLANT,1.))));
+  vec3 body=mix(vec3(.62,.55,.4),vec3(.2,.13,.42),night)*(.55+.55*b.r+.25*a.g+.14*sin(comb));
   float focus=dot(prism,vec3(1./3.));
-  // Colour is what the three focal sheets disagree on.
   vec3 fringe=prism-focus;
-  float shaft=exp(-sq((.62*p.x+.43*p.y+.21+eddy(p).x*.31)*1.46));
-  float sun=.32+.68*shaft;
-  float light=clamp(1.-depth+.23*eddy(q).x,0.,1.);
-  vec3 pool=mix(vec3(.015,.042,.223),vec3(.0,.36,.83),smoothstep(.0,.77,light));
-  pool=mix(pool,vec3(.034,.94,.96),light*light*.93);
-  pool*=.62+.43*sun;
-  pool+=focus*(.17+.56*light)*sun*vec3(.36,.93,.83);
-  pool+=.13*accent*(.3+shaft);
-  vec3 indigo=mix(vec3(.012,.003,.113),vec3(.014,.034,.83),light);
-  indigo+=vec3(.056,.015,.53)*focus*(.39+.87*light);
-  indigo+=vec3(.0,.3,.54)*sq(shaft)*light;
-  indigo+=vec3(.14,.008,.19)*(1.-shaft)*light;
-  pool=mix(pool,indigo*(.41+.42*shaft+.17*light),night);
-  pool*=1.-.49*exp(d*11.);
-  vec2 lookup=p-f.rg*age*.81;
-  vec3 bounce=diffuse(lookup);
-  vec3 eye=normalize(vec3(-p*camera.w+vec2(0.,camera.y),camera.z));
-  vec3 normal=normalize(vec3(-bend,1.));
-  vec3 reflection=incident(lookup+bend*.19,reflect(-eye,normal).xy);
-  float slope=length(bend);
-  pool*=.66*(1.-night*.31*(1.-shaft));
-  pool+=bounce*(.31+.24*focus)+reflection*(.14+.78*slope);
-  pool*=1.-.69*wet.r-.19*wet.b;
-  float line=exp(-sq((d+.018+.006*ripple.y)*127.));
-  float glint=clamp(.41+.97*ripple.y+.26*f.b,0.,1.);
-  float crest=pow(clamp(.35+dot(bend,vec2(2.,2.))+.19*f.b,0.,1.),5.);
-  pool+=vec3(.38,.86,1.)*(line*.14+.18*wet.a*focus+crest*.91);
-  pool+=(reflection+.64*bounce)*(wet.g*(.28+1.65*glint)+wet.b*(.16+focus)+.24*exp(d*29.));
-  pool+=wet.g*sq(glint)*reflection.b*vec3(.38,.61,.68);
-  pool=mist(pool,p,.012*f.b,bounce);
-  pool+=dust(p+f.rg*.025)*(.25+.54*light)*vec3(.65,.95,1.);
-  vec3 lit=linear(pool);
-  // Focused light is the scene's brightest water. Take its strength from
-  // the solved field, so a caustic dims in a shadow and warms by the rim.
-  float power=dot(bounce,vec3(.2,.3,.5));
-  float sheet=smoothstep(.2,2.1,focus);
-  lit+=max(vec3(0),focus*vec3(.05,.24,.6)+3.4*fringe)*sq(sheet)*(.06+1.5*power)*sun*(1.-.8*wet.r)*mix(.6,1.,night);
-  // Ultraviolet: violet leaks from the lamp and everything alive answers cyan.
-  float uvLight=night*(.35+.65*shaft)*bounce.b;
-  lit+=uvLight*(vec3(.1,0.,.5)*.22+vec3(0.,.27,1.)*(.5*sq(wet.g)+.16*sq(wet.b)));
-  color=vec4(lit,1.);
+  vec3 net=max(vec3(0),.2+1.5*focus*focus+2.2*fringe*sqrt(max(focus,0.)));
+  vec3 key=lamp()*mix(vec3(1.),vec3(.4,1.05,1.),night)*1.5;
+  vec3 c=body*(key*face*open*net+diffuse(q)*1.1+mix(vec3(.12,.2,.22),vec3(.008,.012,.07),night));
+  float mica=textureLod(grain,(floor(q*61.)+.5)/256.,0.).a;
+  vec2 cell=fract(q*61.)-.5;
+  float flash=smoothstep(.982,1.,mica)*exp(-dot(cell,cell)*22.)*(.5+.5*sin(mica*9e3+clock*.7+dot(tilt,vec2(60.))));
+  return c+spectrum(fract(mica*713.))*flash*open*(.4+5.*focus);
+ }
+ void main(){
+  vec2 p=plane(uv*2.-1.);
+  float d=wall(p);
+  if(d>0.){color=vec4(linear(lip(p,d)),1.);return;}
+  vec4 wet=texture(contacts,tank(p)),f=fluid(p);
+  // Slope of the surface: solved waves, wind on top, and the climb at every
+  // edge the water touches.
+  vec2 dh=vec2(dFdx(f.b),-dFdy(f.b))/max(fwidth(p),vec2(.0001));
+  vec2 inward=vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.;
+  vec2 tilt=clamp(.03*dh,-.4,.4)+.06*f.rg+.2*eddy(p*1.7)+.11*eddy(p*4.6-.4*f.rg)
+           -.55*wet.ba+.5*inward*exp(d*30.);
+  vec2 slope=viewSlope(p,tilt);
+  vec3 hit=descend(p,slope);
+  vec2 top=hit.xy-SLANT*hit.z;
+  float open=1.-.93*min(1.,texture(contacts,tank(top)).r);
+  float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
+  // Deeper water spreads the colours of a caustic further apart.
+  vec3 prism=caustic(top+.12*f.rg,.004+vec2(.012,.009)*hit.z);
+  vec3 through=exp(-absorb()*hit.z*1.9);
+  vec3 c=sand(hit,tilt,open,prism)*through*(.35+shaft);
+  c+=texture(volume,uv).rgb;
+  c+=dust(p+slope*.2)*(.1+open)*mix(vec3(.5,.8,.8),vec3(.12,.4,1.),night)*.7;
+  // Wet surface. Looking down it is a window; tilted, it is a mirror.
+  vec3 n=normalize(vec3(-tilt,1.));
+  vec3 eye=normalize(vec3(0.,camera.yz)/camera.w-vec3(p,0.)),r=reflect(-eye,n);
+  float fresnel=.02+.98*pow(1.-max(0.,dot(eye,n)),5.);
+  vec3 mirror=sky(r,.05)*(1.-.6*min(1.,wet.r));
+  c=c*(1.-fresnel)+mirror*fresnel*1.5;
+  vec3 near=incident(p+tilt*.12,r.xy);
+  c+=near*(.05+1.1*dot(tilt,tilt));
+  float ring=wet.g+.55*exp(d*46.);
+  c+=ring*(near*.8+diffuse(p)*.5)*(.35+1.6*max(0.,dot(tilt,-SUN.xy)));
+  // Ultraviolet: everything wet and alive answers the violet in cyan.
+  c+=night*ring*(.3+.7*shaft)*vec3(.004,.1,.24);
+  color=vec4(c,1.);
  }`);
- // Rainbows under the cut stones. Each facet throws one beam, spread along
- // its own direction from red near the stone to violet far from it.
+ // Rainbows on the bed under the cut stones. Each facet throws one beam,
+ // spread along its own direction from red by the stone to violet far out.
  const rainbow=g.pass(common+lighting+`
  flat in int bead;
- uniform vec2 resolution,jitter;
- layout(location=1) out vec4 motion;
+ uniform vec2 resolution;
  void main(){
-  motion=vec4(0);
   vec4 b=sphere[bead];
-  vec2 p=plane((gl_FragCoord.xy+jitter)/resolution*2.-1.),v=(p-b.xy)/b.w;
-  float far=length(v),d=wall(p);
-  if(d>0.||far>3.6){color=vec4(0);return;}
-  vec2 away=vec2(.6,.8);
-  float down=dot(v,away)/max(far,.01),az=atan(v.y,v.x);
+  vec2 p=plane(gl_FragCoord.xy/resolution*2.-1.);
+  if(wall(p)>0.){color=vec4(0);return;}
+  vec2 ripple=.2*eddy(p*1.7);
+  vec3 hit=descend(p,viewSlope(p,ripple));
+  vec2 v=(hit.xy-b.xy-SLANT*hit.z*.8)/b.w;
+  float out1=length(v);
+  if(out1>3.6){color=vec4(0);return;}
+  float az=atan(v.y,v.x);
   vec3 sum=vec3(0);
   for(int i=0;i<7;i++){
    float k=float(i),turn=finish[bead].y*(i%2==0?1.:-.6)+k*.8976;
    float off=mod(az-turn+3.14159,6.28318)-3.14159;
-   float start=.95+.28*sin(k*2.4+finish[bead].y),span=1.05+.4*sin(k*1.7);
-   float t=(far-start)/span;
-   float beam=exp(-sq(off*(3.6+1.3*sin(k*3.1))))*smoothstep(0.,.16,t)*(1.-smoothstep(.62,1.,t));
+   float start=.55+.28*sin(k*2.4+finish[bead].y),span=1.25+.5*sin(k*1.7);
+   float t=(out1-start)/span;
+   float beam=exp(-sq(off*(3.2+1.3*sin(k*3.1))))*smoothstep(0.,.2,t)*(1.-smoothstep(.55,1.,t));
    sum+=spectrum(1.-t)*beam;
   }
-  vec2 ripple=eddy(p*1.7);
-  float weave=.55+1.5*caustic(p+.05*ripple,vec2(0)).g;
-  float seat=smoothstep(.0,.9,.62+down);
-  vec3 light=diffuse(b.xy+away*b.w*1.3);
-  color=vec4(sum*weave*seat*(.12+dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.36*far)*1.5,0.);
- }`,quad.replace('QUAD','finish[bead].x==9.?project(vec3(b.xy+uv*b.w*3.6,0.)):vec2(2)'));
- // Analytic spheres on instanced bounds. Intersect the actual perspective
- // ray, so normals, the moving waterline, depth and picking all agree.
+  float weave=.45+1.7*caustic(hit.xy-SLANT*hit.z,vec2(0)).g;
+  vec3 light=diffuse(b.xy+SLANT*b.w);
+  color=vec4(sum*weave*(.2+1.4*dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.3*out1)*mix(.9,.75,night),0.);
+ }`,quad.replace('QUAD','finish[bead].x==9.?project(vec3(b.xy+SLANT*.5+uv*(b.w*3.6+.3),-.5)):vec2(2)'));
+ // Solid pieces on instanced bounds. Every pattern is cut from a block in
+ // the piece's own space, so rolling one brings its far side into view.
  const beads=g.pass(common+lighting+`
  flat in int bead;
- uniform sampler2D cap;
- uniform vec2 resolution,jitter;
- uniform vec4 prior[22];
- layout(location=1) out vec4 motion;
+ uniform int count;
+ uniform vec2 resolution;
+ uniform vec4 spin[22];
+ vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+ vec3 toLocal(vec3 v){return turn(vec4(-spin[bead].xyz,spin[bead].w),v);}
+ vec3 toWorld(vec3 v){return turn(spin[bead],v);}
+ vec3 pigmentOf(int i){return linear(pigment[i].rgb)*mix(vec3(1.),vec3(.8,.34,1.3),night);}
+ // Share of the lamp that reaches a point past every other piece.
+ float unshaded(vec3 at){
+  float open=1.;
+  for(int i=0;i<22;i++){
+   if(i>=count)break;
+   if(i==bead)continue;
+   vec3 o=sphere[i].xyz-at;
+   float t=dot(o,SUN);
+   if(t<=0.)continue;
+   open*=smoothstep(.72,1.3,length(o-SUN*t)/sphere[i].w);
+  }
+  return open;
+ }
+ // One mirror ray: the other pieces, else the water, else the room.
+ vec3 surroundings(vec3 at,vec3 d,float blur){
+  float best=1e3;int which=-1;
+  for(int i=0;i<22;i++){
+   if(i>=count)break;
+   if(i==bead)continue;
+   vec3 o=at-sphere[i].xyz;
+   float h=dot(o,d),k=h*h-dot(o,o)+sphere[i].w*sphere[i].w;
+   if(k<0.)continue;
+   float t=-h-sqrt(k);
+   if(t>0.&&t<best){best=t;which=i;}
+  }
+  if(which>=0){
+   vec3 q=at+d*best,m=(q-sphere[which].xyz)/sphere[which].w;
+   if(q.z>-.01)return pigmentOf(which)*(lamp()*max(0.,dot(m,SUN))*1.3+diffuse(q.xy)*.8)+
+                      sky(reflect(d,m),.2)*(.04+.5*pow(1.-abs(dot(d,m)),5.));
+  }
+  if(d.z<-.02){
+   vec2 q=at.xy+d.xy*min(1.2,max(0.,at.z)/-d.z);
+   return diffuse(q)*1.15+mix(vec3(.01,.1,.14),vec3(.002,.006,.05),night);
+  }
+  return mix(diffuse(at.xy+d.xy*sphere[bead].w)*.7,sky(d,blur),smoothstep(-.02,.3,d.z));
+ }
+ // A cut stone: thirteen pairs of parallel facets, polished flat.
+ const vec4 CUT[13]=vec4[13](
+  vec4(1,0,0,.9),vec4(0,1,0,.9),vec4(0,0,1,.84),
+  vec4(.7071,.7071,0,.93),vec4(.7071,-.7071,0,.93),vec4(.7071,0,.7071,.91),
+  vec4(-.7071,0,.7071,.91),vec4(0,.7071,.7071,.91),vec4(0,-.7071,.7071,.91),
+  vec4(.5774,.5774,.5774,.93),vec4(-.5774,.5774,.5774,.93),vec4(.5774,-.5774,.5774,.93),vec4(-.5774,-.5774,.5774,.93));
+ vec2 facets(vec3 o,vec3 d,out vec3 enter,out vec3 leave){
+  vec2 t=vec2(-1e3,1e3);
+  for(int i=0;i<13;i++){
+   float a=dot(CUT[i].xyz,o),b=dot(CUT[i].xyz,d);
+   b=abs(b)<1e-4?1e-4:b;
+   float s=b>0.?1.:-1.,x=(-s*CUT[i].w-a)/b,y=(s*CUT[i].w-a)/b;
+   if(x>t.x){t.x=x;enter=-s*CUT[i].xyz;}
+   if(y<t.y){t.y=y;leave=s*CUT[i].xyz;}
+  }
+  return t;
+ }
+ // Follow one wavelength through the stone and out of its back.
+ vec3 inside(vec3 at,vec3 d,vec3 n,float eta){
+  vec3 dir=refract(d,n,1./eta),a,b;
+  for(int k=0;k<3;k++){
+   vec2 t=facets(at,dir,a,b);
+   at+=dir*t.y;
+   vec3 leave=refract(dir,-b,eta);
+   if(dot(leave,leave)>0.)return leave;
+   dir=reflect(dir,b);
+  }
+  return dir;
+ }
+ vec3 stone(vec3 at,vec3 d,vec3 n,vec3 home){
+  vec3 world=toWorld(n),view=toWorld(d);
+  float facing=max(0.,-dot(view,world)),fresnel=.17+.83*pow(1.-facing,5.);
+  vec3 c=vec3(0);
+  vec3 eta=vec3(2.3,2.42,2.56);
+  for(int i=0;i<3;i++){
+   vec3 leave=toWorld(inside(at,d,n,eta[i]));
+   c[i]=surroundings(home,leave,.06)[i];
+  }
+  // The violet lamp has little green. Give the fire its full spectrum.
+  float bright=max(c.r,max(c.g,c.b));
+  c=mix(c,c*vec3(1.15,1.5,.95)+bright*vec3(.03,.05,.05),night);
+  return c*(1.-fresnel)*mix(vec3(.92,.98,1.),vec3(.86,.95,1.),night)*1.25+surroundings(home,reflect(view,world),.05)*fresnel;
+ }
  void main(){
   vec4 b=sphere[bead],style=finish[bead];
   int kind=int(style.x);
-  vec2 p=plane((gl_FragCoord.xy+jitter)/resolution*2.-1.);
-  vec3 eye=vec3(0.,camera.yz)/camera.w;
-  vec3 dir=normalize(vec3(p,0.)-eye);
-  vec3 offset=(vec3(p,0.)-b.xyz)/b.w;
-  vec3 foot=offset-dot(offset,dir)*dir;
-  float dist=dot(foot,foot);
-  if(dist>1.)discard;
-  float facing=sqrt(1.-dist);
-  vec3 n=foot-facing*dir;
-  vec3 pos=b.xyz+n*b.w;
-  gl_FragDepth=.5-.35*(dot(pos.yz,camera.yz)/max(bounds.x,bounds.y));
-  float angle=style.y;
-  // Where this point of the wood was one frame ago, turn included.
-  float turned=prior[bead].w-angle,cs=cos(turned),sn=sin(turned);
-  vec3 before=vec3(cs*n.x-sn*n.y,sn*n.x+cs*n.y,n.z);
-  motion.rg=.5*(project(pos)-project(prior[bead].xyz+before*b.w));
-  vec3 local=vec3(mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*n.xy,n.z);
-  vec2 st=local.xy*.38+local.z*vec2(.14,-.22)+float(bead)*.315;
-  vec4 fleck=texture(grain,st,-.6);
-  float glint=0.;
-  vec3 fire=vec3(0);
-  vec3 base=pigment[bead].rgb;
-  vec2 norm=vec2(n.x,dot(n.yz,vec2(camera.z,-camera.y)));
-  float polish=pigment[bead].a;
-  if(kind<5){
-   float ring=length(local.xy+vec2(.43,-.35)+.17*fleck.rg);
-   float vein=kind==3?ring:local.y+.23*local.z+.31*fleck.r+.12*sin(3.*local.x);
-   float phase=vein*(kind==3?47.:38.)+fleck.g*7.+2.*sin(13.*vein+fleck.r*5.);
-   float line=sin(phase)*(.64+.36*sin(phase*.62));
-   float thin=smoothstep(.82,.98,line);
-   base*=.61+.48*fleck.r+.17*line+.08*thin+.17*fleck.a+.055*sin(phase*3.);
-   base+=vec3(.073,.04,.016)*thin;
-   norm+=.006*line;
-  }else if(kind==5||kind==6){
-   float marble=sin(6.*local.x+fleck.r*12.+fleck.g*7.);
-   base*=.75+.27*fleck.r+.074*marble;
-   base+=vec3(.14,.18,.12)*smoothstep(.89,1.,marble)*fleck.g;
-   base+=vec3(.23,.32,.19)*pow(1.-facing,1.2);
-  }else if(kind==7){
-   float band=abs(local.x+.22*local.z);
-   base=mix(base,vec3(.94,.79,.46),1.-smoothstep(.009,.028,abs(band-.53)));
-  }else if(kind==8){
-   base+=vec3(.07,.04,.066)*sin(11.*local.y+fleck.r*8.);
-  }else if(kind==9){
-   float az=atan(local.y,local.x),r=length(local.xy);
-   float section=floor(az*1.91+.5);
-   float edge=cos(az-section*.5236)*r;
-   float facet=step(.49,edge)+step(.82,edge);
-   float turn=angle+section*.5236+.22*facet;
-   vec2 face=vec2(cos(turn),sin(turn));
-   norm=mix(norm,face*(.23+.31*facet),.68);
-   // Diamond splits light widely. Read the field along three exits.
-   vec2 side=vec2(-face.y,face.x)*.42,at=b.xy+face*b.w*1.54;
-   vec3 glass=vec3(incident(at-side*b.w,face-side).r,incident(at,face).g,incident(at+side*b.w,face+side).b);
-   float flash=.5+.5*cos(section*6.91+facet*3.+4.*dot(b.xy,vec2(3.,2.))+angle*2.);
-   base=base*.61+glass*.57+vec3(.11,.26,.3)*(.54+.46*cos(section*6.91+facet*3.));
-   float seam=exp(-sq(95.*(edge-.82)))+.5*exp(-sq(70.*(edge-.49)));
-   base+=vec3(.37,.65,.74)*seam;
-   base*=.42;
-   fire=spectrum(fract(section*.31+facet*.37+.9*dot(local.xy,face)+angle*.6))*
-        pow(flash,6.)*(.25+2.2*dot(glass,vec3(.33)))*smoothstep(1.,.86,r);
-   glint=pow(flash,40.)*exp(-sq(9.*(r-.5-.2*facet)))*smoothstep(.985,1.,cos(7.*(az-section*.5236)));
+  vec2 p=plane(gl_FragCoord.xy/resolution*2.-1.);
+  vec3 dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
+  vec3 offset=(vec3(p,0.)-b.xyz)/b.w,foot=offset-dot(offset,dir)*dir;
+  float dist=dot(foot,foot),cover;
+  vec3 n,pos,local,down=toLocal(dir);
+  if(kind==9){
+   vec3 enter,leave,o=toLocal(foot);
+   vec2 t=facets(o,down,enter,leave);
+   cover=smoothstep(0.,max(fwidth(t.y-t.x),.001),t.y-t.x);
+   if(t.y<=t.x)discard;
+   local=o+down*t.x;n=enter;
+   pos=b.xyz+b.w*(foot+dir*t.x);
   }else{
-   float band=abs(local.y+.23*local.z);
-   float lathe=sin(130.*band);
-   base*=.84+.21*fleck.g+.05*lathe;
-   base+=vec3(.24,.28,.32)*smoothstep(.67,.78,band);
-   vec3 pole=style.w<0.?vec3(.11,.79,.96):vec3(1.,.55,.21);
-   base=mix(base,pole,1.-smoothstep(.018,.036,abs(band-.61)));
+   if(dist>1.)discard;
+   cover=smoothstep(0.,max(fwidth(dist),.001),1.-dist);
+   n=foot-sqrt(1.-dist)*dir;
+   pos=b.xyz+n*b.w;local=toLocal(n);
   }
-  // A fixed area light seen from the local viewing direction.
-  vec4 light=texture(cap,.5+.496*norm+.092*b.xy/bounds*facing);
-  float z=pos.z-.012*fluid(pos.xy).b;
-  float edge=length(n.xy);
-  // As the normal turns towards the eye the footprint moves onto
-  // the bead. Avoid stretching a single rim sample to its centre.
-  vec2 sampleAt=b.xy+n.xy*b.w*(1.66-.46*edge);
-  vec3 bounced=diffuse(sampleAt);
-  vec2 mirror=reflect(dir,n).xy;
-  vec3 reflected=mix(bounced,incident(sampleAt,mirror),smoothstep(.08,.62,edge)*polish);
-  float fresnel=.035+.965*pow(1.-facing,5.);
-  float keyField=exp(-sq(.84*b.x+.58*b.y+.29));
-  vec3 tint=mix(vec3(1.06,1.,.94),vec3(.66,.15,1.22),night);
-  vec3 key=mix(vec3(1.,.9,.77),vec3(.79,.14,1.),night);
-  float direct=mix(.9+.29*keyField,.31+.63*keyField,night);
-  vec3 skin=base*tint*(.11+light.r)*direct+night*vec3(.06,.007,.31)*sq(light.r)*direct;
-  skin+=base*bounced*(.19+.54*edge);
-  skin+=reflected*(.035+.48*polish*edge*edge+fresnel*.91);
-  skin+=light.a*(.19+.53*polish)*(reflected+.26*vec3(.21,.53,1.));
-  skin+=key*light.b*(.12+.26*polish)*direct;
-  skin+=light.g*(.54+.65*light.g)*mix(vec3(1.,.98,.89),vec3(.93,.73,1.),night)*direct*(.83+.5*polish+.16*style.z);
-  if(kind==5||kind==9)skin+=bounced*base*.42;
-  if(kind==10)skin+=smoothstep(.49,.71,base.g)*vec3(.012,.3,.42)*night;
-  // A shallow bevel around the bore in turned wood. Its axis follows
-  // the grain so the drilled opening rotates with the floating piece.
-  if(kind<5&&bead%3!=1){
-   vec3 axis=normalize(vec3(.29+.18*sin(float(bead)*4.),.2*cos(float(bead)),1.));
-   float bore=length(cross(local,axis));
-   float hole=1.-smoothstep(.126,.17,bore);
-   vec3 interior=base*vec3(.19,.095,.077)+.067*bounced;
-   skin=mix(skin,interior,hole);
-   skin+=vec3(.48,.32,.23)*exp(-sq((bore-.175)*34.))*(.56+.4*n.x)*(1.-night*.63);
+  gl_FragDepth=.5-.35*(dot(pos.yz,camera.yz)/max(bounds.x,bounds.y));
+  vec3 base=pigmentOf(bead),c;
+  float open=unshaded(pos),polish=pigment[bead].a;
+  float seat=.62+.38*exp(-sq(.84*b.x+.58*b.y+.29));
+  vec3 key=lamp()*seat*2.1,bounced=diffuse(b.xy+n.xy*b.w*1.25);
+  if(kind==9){
+   c=stone(local,down,n,pos);
+   n=toWorld(n);
+  }else{
+   vec4 fleck=texture(grain,local.xy*.38+local.z*vec2(.14,-.22)+float(bead)*.315,-.5);
+   float facing=max(0.,-dot(n,dir)),lit=max(0.,dot(n,SUN))*open,f0=.045,gloss=.6+.4*polish,blur=.12;
+   float occlusion=.45+.55*smoothstep(-.35,.75,n.z);
+   vec3 deep=vec3(0);
+   if(kind<5){
+    // Growth rings about a pith that runs off centre through the ball.
+    vec2 pith=local.xz+vec2(.42,.23)+.16*(fleck.rg-.5)+.05*sin(2.*local.y);
+    float ring=length(pith)*(kind==3?15.:12.)+1.4*fleck.g,late=fract(ring);
+    float line=smoothstep(.1,.85,late)*smoothstep(1.,.9,late);
+    float pore=texture(grain,vec2(atan(pith.y,pith.x)*1.3,local.y*.32)+float(bead)*.1,-.5).a;
+    base*=.55+.85*line*line+.3*(fleck.r-.4)-.22*smoothstep(.72,.95,pore);
+    base+=base*vec3(.5,.24,.1)*line*(1.-night*.6);
+    f0=.05;blur=.1;gloss=.75;
+   }else if(kind==8){
+    base*=.12;f0=.07;blur=.05;gloss=1.;
+   }else if(kind==10){
+    float band=abs(local.y+.23*local.z);
+    base=mix(base*.35,vec3(.32,.38,.5),smoothstep(.66,.7,band)*.5);
+    base*=.86+.14*sin(130.*band);
+    vec3 pole=style.w<0.?vec3(.01,.55,.95):vec3(1.,.2,.03);
+    float mark=1.-smoothstep(.02,.034,abs(band-.61));
+    base=mix(base,pole,mark);
+    deep+=pole*mark*(.12+.5*night);
+    f0=.32;blur=.08;gloss=1.;
+   }else{
+    // Clear and milky pieces are lit through. March the bent ray and ask how
+    // much stone the lamp crossed to reach each point.
+    vec3 bent=refract(dir,n,.68),ray=toLocal(bent),lampLocal=toLocal(SUN);
+    float reach=-2.*dot(bent,n);
+    vec3 k=kind==5?vec3(2.6,.55,1.3):kind==6?vec3(.7,1.,1.7):vec3(.9,.5,.28),clear=vec3(1);
+    k*=mix(vec3(1.),vec3(.8,1.,.45),night);
+    float milk=kind==5?1.5:kind==6?3.4:.35;
+    for(int i=0;i<6;i++){
+     float t=(float(i)+.5)*reach/6.;
+     vec3 q=local+ray*t;
+     float h=dot(q,lampLocal),path=-h+sqrt(max(0.,h*h+1.-dot(q,q)));
+     vec4 cloud=texture(grain,q.xy*.31+q.z*vec2(.27,.19)+float(bead)*.21);
+     float body=milk*(.35+1.3*cloud.r*cloud.r);
+     vec3 colour=vec3(.85);
+     if(kind==7){
+      // A twisted ribbon of colour cast into the glass.
+      float a=2.6*q.y,s=dot(q.xz,vec2(cos(a),sin(a))),w=dot(q.xz,vec2(-sin(a),cos(a)));
+      float ribbon=exp(-sq(s*15.))*smoothstep(.62,.5,abs(w))*smoothstep(.85,.6,abs(q.y));
+      body+=ribbon*9.;
+      colour=mix(colour,spectrum(.5+.75*w),min(1.,ribbon*2.));
+     }else if(kind==5)body+=2.6*smoothstep(.6,.8,cloud.g);
+     vec3 light=key*open*exp(-k*path)*1.1+bounced*(.6+.5*exp(-2.*(1.+q.z)))+.02;
+     vec3 step1=exp(-(k*.5+body)*reach/6.);
+     deep+=clear*(1.-step1)*light*colour*body/(k*.5+body);
+     clear*=step1;
+    }
+    // Whatever is left is the water behind, seen upside down.
+    vec3 far=b.xyz+b.w*(n+bent*reach);
+    deep+=clear*(diffuse(far.xy)*.9+mix(vec3(.02,.2,.26),vec3(.004,.014,.09),night));
+    // The far wall gathers the lamp into a bright spot low on the piece.
+    float lens=max(0.,dot(normalize(n+.75*SUN),-SUN)+.12);
+    deep+=key*open*pow(lens,1.4)*mix(vec3(1.),base*3.,.7)*(kind==6?.12:.4);
+    base*=kind==6?.4:.1;
+    f0=.055;blur=.045;gloss=1.;
+   }
+   // Bored through. Look down the hole to the wall the ray would meet.
+   if(kind<5&&bead%3!=1){
+    vec3 axis=normalize(vec3(.29+.18*sin(float(bead)*4.),.2*cos(float(bead)),1.));
+    float bore=length(cross(local,axis)),hole=1.-smoothstep(.15,.17,bore);
+    if(hole>0.){
+     vec3 o=local-axis*dot(local,axis),v=down-axis*dot(down,axis);
+     float a=max(1e-4,dot(v,v)),h=dot(o,v),t=(-h+sqrt(max(0.,h*h-a*(dot(o,o)-.028))))/a;
+     float sunk=abs(t*dot(down,axis));
+     vec3 wall1=-normalize(o+v*t+1e-5);
+     vec3 inner=base*(key*max(0.,dot(toWorld(wall1),SUN))*exp(-5.*sunk)+bounced*.4*exp(-2.4*sunk));
+     base=mix(base,vec3(0),hole);deep+=inner*hole;gloss*=1.-hole;
+    }
+    // The chamfer round it catches the lamp on its far lip.
+    float lip1=exp(-sq((bore-.19)*30.));
+    vec3 outward=normalize(local-axis*dot(local,axis)+1e-5);
+    lit=mix(lit,max(0.,dot(normalize(n-.8*toWorld(outward)),SUN))*open,lip1*.8);
+   }
+   float fresnel=f0+(1.-f0)*pow(1.-facing,5.);
+   vec3 mirror=surroundings(pos,reflect(dir,n),blur);
+   vec3 ambient=mix(vec3(.2,.3,.36),vec3(.016,.012,.07),night)*(.4+.6*n.z);
+   c=base*(key*lit+ambient*occlusion+bounced*(.55+.5*(1.-facing))*occlusion)+deep;
+   c=c*(1.-fresnel)+mirror*fresnel*gloss;
+   // Lacquer and glaze hold a film that runs through the spectrum at the rim.
+   float fade=1.-facing,film=kind==8?1.:kind==10?.6:kind<5?.12:.3;
+   c+=film*spectrum(fract(.15+1.5*fade+.22*n.x+.13*fleck.g))*pow(fade,1.6)*(1.-.55*fade)*dot(mirror+bounced,vec3(.12));
+   c+=night*(.3*seat+dot(bounced,vec3(.1,.2,.7)))*fluoresce(style.x)*vec3(0.,.27,1.)*(.12+.5*fade)*(.35+.65*fleck.r);
   }
-  float surfaceZ=z-.075*b.w-.002*sin(14.*n.x+clock);
-  float sub=1.-smoothstep(-.028,.014,surfaceZ);
-  skin=mix(skin,mix(vec3(.015,.37,.58),vec3(.032,.069,.76),night)+reflected*.49,sub*.74);
-  skin*=1.-.23*exp(-sq((surfaceZ-.008)*105.));
-  skin+=vec3(.53,.92,.96)*exp(-sq(surfaceZ/max(.004,fwidth(surfaceZ))))*(.47+.29*sin(7.*n.x));
-  skin=mist(skin,pos.xy,max(0.,pos.z),bounced);
-  vec3 lit=linear(skin);
-  // Highlights keep their true height above the diffuse body.
-  lit+=key*direct*(sq(light.g)*(2.6+5.*style.z)*(.3+polish)+sq(light.b)*.12);
-  lit+=(fire*1.6+glint*vec3(14.,15.,18.))*mix(.8,1.,night);
-  // Lacquer and glaze hold a film that turns through the spectrum towards
-  // the rim. Wood keeps a trace of it, like oil on water.
-  float film=kind==7||kind==8?1.:kind==10?.7:kind<5?.12:.35;
-  float fade=1.-facing;
-  lit+=film*spectrum(fract(.15+1.5*fade+.22*norm.x+.13*fleck.g))*pow(fade,1.6)*(1.-.55*fade)*dot(reflected+bounced,vec3(.16));
-  float uvLight=night*(.25*keyField+dot(bounced,vec3(.1,.2,.7)));
-  lit+=uvLight*(fluoresce(style.x)*vec3(0.,.27,1.)*(.35+.65*fleck.r)*(.1+.5*fade)+vec3(.1,0.,.5)*.3*pow(fade,2.));
-  float cover=smoothstep(0.,max(fwidth(dist),.001),1.-dist);
-  color=vec4(lit,cover);
-  motion.a=cover;
+  // Below the waterline the piece is seen through the water in front of it.
+  float level=.03*fluid(pos.xy).b+.05*b.w*exp(-9.*max(0.,1.-length(n.xy)));
+  float under=max(0.,level-pos.z)/max(.25,-dir.z);
+  vec3 veil=exp(-absorb()*under*5.);
+  c=c*veil+(1.-veil)*(diffuse(pos.xy)*.5+mix(vec3(.0,.12,.17),vec3(.004,.012,.11),night));
+  float line=exp(-sq((pos.z-level)/max(.006,1.3*fwidth(pos.z))));
+  c+=line*(bounced*.8+night*vec3(.01,.09,.2))*(.4+.6*max(0.,.5+n.y));
+  color=vec4(max(c,0.),cover);
  }`,quad.replace('QUAD','project(b.xyz)+uv*b.w*camera.x*1.12/(bounds*(1.-dot(camera.yz,b.yz)*camera.w))'));
- return {water,rainbow,beads,contact,medium,integrate}
+ return {water,volume,rainbow,beads,contact,medium,integrate}
 }
