@@ -1,6 +1,6 @@
 # From gesture to splash
 
-The bowl is a reduced acoustic model. Sixteen discs move in a plane while each disc carries a small state for vertical motion and wetting. The hand has a separate film state. The model advances at 120 Hz and the resonators render at the audio sample rate. Follow the functions below in [`bowl.h`](../bowl.h).
+The bowl is a reduced acoustic model. Up to 64 discs move in a plane while each disc carries a small state for vertical motion and wetting. The hand has a separate film state. The model advances at 120 Hz and the resonators render at the audio sample rate. Follow the functions below in [`bowl.h`](../bowl.h).
 
 ## Motion and contact
 
@@ -31,7 +31,7 @@ Each active pocket has a decaying voiced component, a brief lower component, a s
 
 ## Materials, fluid and palette
 
-The live bowl draws 6–22 pieces from weighted material populations. Each start gets a new seed for material assignment, bead size, grain and layout. Size spread changes the radius distribution. The material mix changes the draw weights, and **Magnet chance** gives each piece its own chance of becoming a magnet. It defaults to 42% and ranges from 0% to 100%. Population controls under **Next bowl** take effect the next time you start playback. **Mood**, **Palette**, **Water viscosity** and **Floor relief** are live controls.
+The live bowl draws 6–64 pieces, 64 by default, from weighted material populations. Each start gets a new seed for material assignment, bead size, grain and layout. Size spread changes the radius distribution. The material mix changes the draw weights, and **Magnet chance** gives each piece its own chance of becoming a magnet. It defaults to 42% and ranges from 0% to 100%. Population controls under **Next bowl** take effect the next time you start playback. **Mood**, **Palette**, **Water viscosity** and **Floor relief** are live controls.
 
 [Material profiles](../materials.h) couple each finish to relative mass, mobility, modal frequency, damping, contact brightness and restitution. Blackwood has heavier, darker knocks and lower mobility. Cocobolo, golden burl and redwood have different grain and voicing. Jade has a green rim glow, ivory-look resin has a bright clank, ceramic has longer modes, and obsidian is dark with a hard attack. Faceted glass uses colored interior polygons and a concise ring. The sprite renderer caches these approximations of visible grain, light transmission and internal reflection. The profiles are artistic coefficients. [African blackwood](https://www.wood-database.com/african-blackwood/) · [Cocobolo](https://www.wood-database.com/cocobolo/) · [Jensen et al., *A Practical Model for Subsurface Light Transport*](https://graphics.stanford.edu/~srm/publications/SG01-subsurf-abstract.html)
 

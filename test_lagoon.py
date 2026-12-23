@@ -16,14 +16,16 @@ instrument = """
 window.stats={draw:[],poses:[],tiers:[],strokes:[],grabs:[]};
 const draw=WebGL2RenderingContext.prototype.drawArraysInstanced;
 WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
- if(this.canvas.id==='lagoon' && this.isEnabled(this.DEPTH_TEST)){
+ // The pieces are the one alpha-blended draw in a frame.
+ if(this.canvas.id==='lagoon' && this.isEnabled(this.BLEND) && this.getParameter(this.BLEND_SRC_RGB)===this.SRC_ALPHA){
   stats.draw.push(performance.now());stats.tiers.push(this.canvas.dataset.quality);
  }
  return draw.apply(this,args)
 };
 const upload=WebGL2RenderingContext.prototype.texSubImage2D;
 WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
- if(this.canvas.id==='lagoon')window.flowField=args.at(-1);
+ // The other upload is the table of pieces, twelve rows high.
+ if(this.canvas.id==='lagoon' && args[5]!==12)window.flowField=args.at(-1);
  return upload.apply(this,args)
 };
 const post=MessagePort.prototype.postMessage;

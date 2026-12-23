@@ -49,6 +49,10 @@ Midnight is the darker 3D look with blue light at the waterline, violet wood and
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
 - [Forward shading](../bowl-shading.js) writes linear HDR colour at canvas resolution. Each piece carries a full orientation: it rolls with travel, rocks with the water slope and settles over 0.22 seconds. Grain, bores, facets and marks are cut from solid space, so rolling brings the far side into view. Cut stones trace each colour through 13 pairs of facets. Jade, ivory and glass march the lamp through their volume.
 - **Water** has a wave surface with exact slopes, a refracted view of a sand bed, and shadows, caustics and rainbows projected along the bent lamp rays. A half-resolution pass marches nine steps for shafts of shade and light. Subsurface light crosses thin crests as turquoise and falls to azure with distance.
+- **Surface and foam** come from the fluid solver. A half-resolution pass turns its height into slopes and ripples round moving pieces. Reflections and glints have a stylised hard edge. Foam rides the flow, breaks into bubbles and fades with a 1.1-second time constant.
+- **Waterlines** are simulated at eight points round every piece. Water climbs the leading side, sloshes, and sinks. It leaves foam and a wet film that drains. Wood, jade and ivory have pores: dull pits when dry, glossy drops when wet.
+- **Crowding** past 22 pieces grows the radii towards 87% nominal cover. Pieces squeezed from both sides rise over their neighbours, up to 0.85 of their radius, and sink back when there is room. Bowls of 22 or fewer stay flat.
+- **Per-piece data** lives in one 64 × 12 float texture, with eight nearest neighbours for shadows and mirror images. A depth-only pass skips water hidden behind pieces.
 - **Fluorescent marks** are chosen by the bowl seed: seven sites per piece, six shapes, five dyes. The gel has thickness and slope. A key lamp and a circling tube light it through a moving film of water, and its glow feeds the cascades. Under Azure the marks are nearly plain paint.
 - [Frame](../bowl-frame.js) turns the scene into the picture. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR. There is no temporal pass: it left ghosts behind moving pieces.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
@@ -75,15 +79,16 @@ The profile uses headless Chromium with a 390 × 844 CSS viewport at DPR 3, 22 b
 
 ## Results on the Steam Deck
 
-`bench_bowl.py` draws a fixed path of poses, clock and strokes, so two source trees can be compared. `deck_bench.sh` runs it in headless Chrome 154 on the Deck at 1280 × 800, Adaptive tier, 22 beads. Per-pass GPU timers on 300 frames, one run per tree. JavaScript is the range of medians over three runs.
+`bench_bowl.py` draws a fixed path of poses, clock and strokes, so two source trees can be compared. `deck_bench.sh` runs it in headless Chrome 154 on the Deck at 1280 × 800, Adaptive tier, 22 beads except where stated. Per-pass GPU timers on 200 to 300 frames, one run per tree. JavaScript is the range of medians over three runs.
 
 | Renderer | GPU ms per frame, lower is better | JavaScript ms per frame, lower is better | Paced Hz | Late frames |
 | --- | ---: | ---: | ---: | ---: |
 | Before, light at 15 Hz, no antialiasing | 1.21 | 2.1–3.0 | 60.0 | 0 |
 | HDR, light every frame, temporal resolve (removed) | 2.91 | 1.3–2.0 | 60.0 | 0 |
 | Rolling pieces, water volume, wave surface, fluorescent marks | 4.37 | 1.3–1.5 | 60.0 | 0 |
+| 64 pieces, foam, waterlines, stacking | 6.50 | 2.0 | 60.0 | 0 |
 
-Water takes 2.20 ms of the current frame and the pieces 0.82 ms. Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
+The pieces take 3.41 ms of the current frame and the water 1.32 ms. Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
 
 ```sh
 processqueue deck:1 bash deck_bench.sh profile
