@@ -14,7 +14,7 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 - [x] Start playback in Midnight 3D. Keep the painted 2D bowl selectable and use it automatically if WebGL2 fails.
 - [x] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
 - [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
-- [x] Light rotating material detail with fixed matcaps and a wet coat for all 11 finishes.
+- [x] Light rotating material detail and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
 - [x] Implement projected volumetric HRC with emission, absorption and directional light.
 - [x] Reproject light into coloured reflections and responsive mist with occlusion.
@@ -47,10 +47,12 @@ Tap Play to enter Midnight. Tap **2D** in the upper left to see the painted bowl
 Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. Append `#2d` to start in the painted view. Existing `#3d` links still open Midnight.
 
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
-- [Forward shading](../bowl-shading.js) intersects analytic spheres inside instanced quads and writes linear HDR colour with a motion vector per bead. A fixed matcap stores the soft key and two highlight widths. Grain, bores, veins, facets and magnet bands turn in object space. Caustics focus three times along the refraction, once per colour channel. Cut stones read the light field along three exits and throw a rainbow on the water beneath them. Finishes answer ultraviolet in cyan by a fixed yield each, against a violet lamp leak.
-- [Frame](../bowl-frame.js) turns the sub-canvas scene into the picture. **Resolve** upsamples Halton-jittered samples into a canvas-sized history, reprojected by bead motion and clipped to distance-weighted moments. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies contrast-adaptive sharpening, the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR.
+- [Forward shading](../bowl-shading.js) writes linear HDR colour at canvas resolution. Each piece carries a full orientation: it rolls with travel, rocks with the water slope and settles over 0.22 seconds. Grain, bores, facets and marks are cut from solid space, so rolling brings the far side into view. Cut stones trace each colour through 13 pairs of facets. Jade, ivory and glass march the lamp through their volume.
+- **Water** has a wave surface with exact slopes, a refracted view of a sand bed, and shadows, caustics and rainbows projected along the bent lamp rays. A half-resolution pass marches nine steps for shafts of shade and light. Subsurface light crosses thin crests as turquoise and falls to azure with distance.
+- **Fluorescent marks** are chosen by the bowl seed: seven sites per piece, six shapes, five dyes. The gel has thickness and slope. A key lamp and a circling tube light it through a moving film of water, and its glow feeds the cascades. Under Azure the marks are nearly plain paint.
+- [Frame](../bowl-frame.js) turns the scene into the picture. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR. There is no temporal pass: it left ghosts behind moving pieces.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
-- [Projected HRC](../radiance.js) packs four directional fields into a half-float atlas. It extends dyadic rays, then merges angular cones, drawing only the part of each quadrant the bowl covers. Sources are never narrower than the grid can carry, the grid slides by part of a cell on each solve, and every lookup is a cubic B-spline, so light follows a bead without stepping between texels. The transport domain is a water-plane cross-section. It cannot resolve stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
+- [Projected HRC](../radiance.js) packs four directional fields into a half-float atlas. It extends dyadic rays, then merges angular cones, drawing only the part of each quadrant the bowl covers. Sources are never narrower than the grid can carry and every lookup is a cubic B-spline, so light follows a bead without stepping between texels. The transport domain is a water-plane cross-section. It cannot resolve stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
 - **Diffuse bounce** uses the previous light update. Each bead samples the flow-adjusted irradiance just outside its surface, tints it with its material colour and returns a bounded fraction to the next solve. A cold start, resize or long gap clears this contribution. Extinction scales with cell length so a bead stays similarly opaque as resolution changes.
 - **Lighting budget** ranges from 64 × 64 at 30 Hz to 256 × 256 at 60 Hz during interaction, and 12 Hz at rest. The default tier solves 128 × 128 on every displayed frame.
 - The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock. Switching the view never reseeds the bowl.
@@ -78,9 +80,10 @@ The profile uses headless Chromium with a 390 × 844 CSS viewport at DPR 3, 22 b
 | Renderer | GPU ms per frame, lower is better | JavaScript ms per frame, lower is better | Paced Hz | Late frames |
 | --- | ---: | ---: | ---: | ---: |
 | Before, light at 15 Hz, no antialiasing | 1.21 | 2.1–3.0 | 60.0 | 0 |
-| HDR, light every frame, temporal resolve | 2.91 | 1.3–2.0 | 60.0 | 0 |
+| HDR, light every frame, temporal resolve (removed) | 2.91 | 1.3–2.0 | 60.0 | 0 |
+| Rolling pieces, water volume, wave surface, fluorescent marks | 4.37 | 1.3–1.5 | 60.0 | 0 |
 
-Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
+Water takes 2.20 ms of the current frame and the pieces 0.82 ms. Late frames count intervals over 25 ms in 12-second paced runs. The fluid step returns the same surface as its earlier version over 400 steps.
 
 ```sh
 processqueue deck:1 bash deck_bench.sh profile
@@ -108,7 +111,7 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 
 ## Switching without a loading screen
 
-The first 3D request starts shader compilation and bakes the matcap and grain in a worker. Browsers without workers can bake in short batches. The first return to 2D builds any missing bead and lamp textures across frames. Subsequent switches reuse these assets. The visible canvas, picking and stereo projection change together after the destination draws the current poses. An active drag stays in its original view through release.
+The first 3D request starts shader compilation and bakes the grain in a worker. Browsers without workers can bake in short batches. The first return to 2D builds any missing bead and lamp textures across frames. Subsequent switches reuse these assets. The visible canvas, picking and stereo projection change together after the destination draws the current poses. An active drag stays in its original view through release.
 
 In earlier desktop tests at 390 × 844 CSS pixels and DPR 2, the packaged page took 76 ms in Chromium and 60 ms in WebKit to switch from 2D to 3D for the first time. Starting from Midnight, the first switch to 2D took 68 ms and 66 ms respectively. With workers disabled, the 3D switch took 209 ms and 207 ms. These measurements cover the click through the canvas visibility change on this Mac.
 
