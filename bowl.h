@@ -157,6 +157,7 @@ static void displace(int i,int j,float normal,float tangent,float pan){
   a->pan=pan;
  }
 }
+static float bounded(float value,float low,float high);
 static void wetWood(int i,float slip,float acceleration){
  slip*=1-.75f*packed;acceleration*=1-.9f*packed;
  Patch *a=patches+i;
@@ -179,7 +180,9 @@ static void wetWood(int i,float slip,float acceleration){
  float power=curve(2.4f*impact+.85f*bob+.59f*agitation+.32f*roll);
  float radius=.48f+4.6f*p->r+1.3f*impact+.45f*bob;
  float pan=mix(screenPan(p->x,p->y),a->pan,impact);
- shed(a,flux*(1-.8f*packed),radius*(1+.8f*packed),power*(1-.66f*packed),rough*(1-.7f*packed),pan);
+ // In a full bowl only a real plunge lets go of a drop.
+ flux=mix(flux,.3f*bounded(flux-.22f,0,1),packed);
+ shed(a,flux,radius*(1+.8f*packed),power*(1-.66f*packed),rough*(1-.7f*packed),pan);
 }
 static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
@@ -466,11 +469,11 @@ static void poolStep(void){
  draining=.961f*draining+spill;
  if(speed>0)trail+=.19f*(screenPan(px,py)-trail);
  float spray=curve(3*travel+5*turn+draining);
- shed(patches+PIECES,(travel*.33f+turn*.9f+spill*15)*(1-.5f*packed),
+ shed(patches+PIECES,(travel*.33f+turn*.9f+spill*15)*(1-.93f*packed),
       (.52f+carried+.75f*draining)*(1+.8f*packed),curve(1.4f*travel+draining+spill*15)*(1-.6f*packed),
       spray*(1-.6f*packed),trail);
  pressure*=.86f;
- float current=.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl);
+ float current=(.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl))*(1-.4f*packed);
  float energy=0,spread=0,where=0;
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
@@ -637,9 +640,10 @@ static void bowlFrame(float *sea){
  }
  surface+=(.61f*flow+.54f*activity-surface)*(24/sr);
  waterPan+=(foamPan-waterPan)*(14/sr);
- float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*ring(wash+1,grit));
+ float air=1-.8f*packed; // The bright half of the wash.
+ float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*air*ring(wash+1,grit));
  float rush=activity*(__builtin_sqrt(sr/48000)*surface);
- float texture=rush*(.0037f*ring(eddy,grit)+.00115f*ring(eddy+1,grit));
+ float texture=rush*(.0037f*ring(eddy,grit)+.00115f*air*ring(eddy+1,grit));
  float bedGainBowl=waterGainBowl*bedLevel*(1-.6f*packed);
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;

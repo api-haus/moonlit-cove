@@ -31,15 +31,17 @@ Each active pocket has a decaying voiced component, a brief lower component, a s
 
 ## Materials, fluid and palette
 
-Past 22 pieces the bowl packs, and pieces lean on each other all the time. The sound then changes with `packed`, from 0 at 22 pieces to 1 at 64. Pressure below a small closing speed makes no splash. Fewer, larger air pockets detach, the water bed drops, magnet clicks are spaced out, and the wood strikes lower and softer. Bowls of 22 or fewer sound as before.
+Past 22 pieces the bowl packs, and pieces lean on each other all the time. The sound then changes with `packed`, from 0 at 22 pieces to 1 at 64. Pressure below a small closing speed makes no splash, and only a real plunge lets go of an air pocket. The water bed drops and loses its bright half, the current slows by 40%, magnet clicks are spaced out, and the wood strikes lower and softer. The Water rustle layer breathes more slowly and hardly crackles. Bowls of 22 or fewer sound as before.
 
-| 64 pieces at rest, sea and drone off | Level, dB | Air pockets per second | Spectral centroid, Hz |
-| --- | ---: | ---: | ---: |
-| Before the retune | -33.6 | 721.5 | 2215 |
-| After the retune | -44.5 | 12.5 | 699 |
-| 22 pieces, unchanged | -42.2 | 40.8 | 792 |
+| Water alone, sea and drone off | Level, dB | Air pockets per second | Audible drips per second | Spectral centroid, Hz |
+| --- | ---: | ---: | ---: | ---: |
+| 64 pieces at rest, first retune | -51.4 | 11.7 | 3.6 | 1623 |
+| 64 pieces at rest, now | -55.3 | 0.6 | 0.6 | 1245 |
+| 64 pieces stirred, first retune | -49.8 | 15.4 | 1.6 | 1808 |
+| 64 pieces stirred, now | -53.7 | 1.1 | 0.8 | 1406 |
+| 22 pieces at rest, unchanged | -50.7 | 31.6 | 5.8 | 2213 |
 
-One seed (82487), ten seconds at 48 kHz after a four-second start.
+One seed (82487), twenty seconds at 48 kHz after a four-second start, page defaults with Water rustle at 24%. An audible drip is a sudden rise above 700 Hz. Three more seeds gave 0.1 drips per second at rest and 0.1–0.3 stirred.
 
 The live bowl draws 6–64 pieces, 64 by default, from weighted material populations. Each start gets a new seed for material assignment, bead size, grain and layout. Size spread changes the radius distribution. The material mix changes the draw weights, and **Magnet chance** gives each piece its own chance of becoming a magnet. It defaults to 42% and ranges from 0% to 100%. Population controls under **Next bowl** take effect the next time you start playback. **Mood**, **Palette**, **Water viscosity** and **Floor relief** are live controls.
 

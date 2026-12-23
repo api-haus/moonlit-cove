@@ -19,7 +19,7 @@ static void ambienceInit(U key){
  airSeed=key^0xcb70471u;if(!airSeed)airSeed=1;
  roomInit(sr);wallsInit();
  for(int i=0;i<2;i++){
-  tune(&banks[i].wash,410+105*i,475);
+  tune(&banks[i].wash,(410+105*i)*(1-.4*packed),475-215*packed);
   tune(&banks[i].edge,1640+320*i,1280);
  }
 }
@@ -31,14 +31,15 @@ static void lapFrame(float *pair){
   if(--p->wait<=0){
    float draw=rand1(&airSeed);
    p->goal=draw*draw;
-   p->wait=sr*(.38f+3.7f*rand1(&airSeed));
+   p->wait=sr*(.38f+3.7f*rand1(&airSeed))*(1+packed);
   }
-  p->pressure+=(p->goal-p->pressure)*(2.1/sr);
-  if(rand1(&airSeed)<(1+8*p->pressure)/sr)p->film+=rand1(&airSeed);
+  // A full bowl breathes slowly and hardly crackles.
+  p->pressure+=(p->goal-p->pressure)*((2.1-1.5*packed)/sr);
+  if(rand1(&airSeed)<(1+8*p->pressure)*(1-.97f*packed)/sr)p->film+=rand1(&airSeed);
   p->film*=1-19/sr;
   float grit=2*rand1(&airSeed)-1;
-  float hush=(.31f+.56f*p->pressure+.13f*activity)*ring(&p->wash,grit);
-  float foam=(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
+  float hush=(.31f+.56f*p->pressure+.13f*activity)*(1-.25f*packed)*ring(&p->wash,grit);
+  float foam=(1-.9f*packed)*(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
   float patch=.0038f*wet*foleyLevel*__builtin_sqrt(sr/48000)*(hush+foam);
   pair[i]+=patch;pair[1-i]+=.36f*patch;
  }
