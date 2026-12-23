@@ -162,7 +162,7 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 <details><summary>Next bowl</summary>
 <p>Population changes apply the next time you start a session.</p>
 <div class="rangeHead"><label for="beadCount">Bead count</label><output id="beadCountValue" for="beadCount"></output></div>
-<input type="range" id="beadCount" min="6" max="64" step="1" value="64">
+<input type="range" id="beadCount" min="6" max="64" step="1" value="58">
 <div class="rangeHead"><label for="sizeSpread">Size spread</label><output id="sizeSpreadValue" for="sizeSpread"></output></div>
 <input type="range" id="sizeSpread" min="0" max="150" step="1" value="100">
 <div class="rangeHead"><label for="magnetChance">Magnet chance</label><output id="magnetChanceValue" for="magnetChance"></output></div>

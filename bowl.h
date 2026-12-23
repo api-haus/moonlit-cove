@@ -31,16 +31,16 @@ static float grabX,grabY;
 static float halfX=1,halfY=1;
 #include "spatial.h"
 static float given[PIECES],lift[PIECES];
-// From 0 at 22 pieces to 1 in a full bowl. Pieces there lean on each other all
+// From 0 at 22 pieces to 1 at 58, the default. Pieces there lean on each other all
 // the time, so the sound keeps to real impacts and grows lower and rounder.
 static float packed;
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
-// where the pieces would cover 87% of the water side by side. They cannot, so
-// a few ride on top. No bowl is ever fuller than that.
+// where 64 pieces would cover 87% of the water side by side. They cannot, so
+// a few ride on top. Fewer pieces keep that size and leave water between them.
 static float crowding(float x,float y){
  float covered=0;
  for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
- float most=.87f*4*x*y/covered,least=most*packed;
+ float most=.87f*4*x*y/covered,least=most*packed*beadCount/PIECES;
  return __builtin_sqrtf(most<1?most:least>1?least:1);
 }
 // Preserve relative position on rotation without imparting velocity.
@@ -198,7 +198,7 @@ void bowlPopulation(int count,float spread,int style,float magnets){
  sizeSpread=bounded(spread,0,1.5f);
  mixStyle=style<0||style>2?0:style;
  magnetChance=bounded(magnets,0,1);
- populated=1;packed=s((beadCount-22)/42.f);
+ populated=1;packed=s((beadCount-22)/36.f);
 }
 int beadMaterial(int i){return wood[i].material;}
 void bowlFluid(float thickness,float floorRelief){

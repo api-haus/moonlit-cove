@@ -31,7 +31,9 @@ Each active pocket has a decaying voiced component, a brief lower component, a s
 
 ## Materials, fluid and palette
 
-Past 22 pieces the bowl packs, and pieces lean on each other all the time. The sound then changes with `packed`, from 0 at 22 pieces to 1 at 64. Pressure below a small closing speed makes no splash, and only a real plunge lets go of an air pocket. The water bed drops and loses its bright half, the current slows by 40%, magnet clicks are spaced out, and the wood strikes lower and softer. The Water rustle layer breathes more slowly and hardly crackles. Bowls of 22 or fewer sound as before.
+Past 22 pieces the bowl packs, and pieces lean on each other all the time. The sound then changes with `packed`, from 0 at 22 pieces to 1 at 58. Pressure below a small closing speed makes no splash, and only a real plunge lets go of an air pocket. The water bed drops and loses its bright half, the current slows by 40%, magnet clicks are spaced out, and the wood strikes lower and softer. The Water rustle layer breathes more slowly and hardly crackles. Bowls of 22 or fewer sound as before.
+
+Pieces past 22 also grow towards the size at which 64 would cover 87% of the water. Fewer pieces keep that size, so 58 cover 79% and leave water between them.
 
 | Water alone, sea and drone off | Level, dB | Air pockets per second | Audible drips per second | Spectral centroid, Hz |
 | --- | ---: | ---: | ---: | ---: |
@@ -39,11 +41,13 @@ Past 22 pieces the bowl packs, and pieces lean on each other all the time. The s
 | 64 pieces at rest, now | -55.3 | 0.6 | 0.6 | 1245 |
 | 64 pieces stirred, first retune | -49.8 | 15.4 | 1.6 | 1808 |
 | 64 pieces stirred, now | -53.7 | 1.1 | 0.8 | 1406 |
+| 58 pieces at rest, the default | -57.3 | 0.5 | 0.6 | 1324 |
+| 58 pieces stirred, the default | -55.1 | 0.6 | 0.4 | 1388 |
 | 22 pieces at rest, unchanged | -50.7 | 31.6 | 5.8 | 2213 |
 
 One seed (82487), twenty seconds at 48 kHz after a four-second start, page defaults with Water rustle at 24%. An audible drip is a sudden rise above 700 Hz. Three more seeds gave 0.1 drips per second at rest and 0.1–0.3 stirred.
 
-The live bowl draws 6–64 pieces, 64 by default, from weighted material populations. Each start gets a new seed for material assignment, bead size, grain and layout. Size spread changes the radius distribution. The material mix changes the draw weights, and **Magnet chance** gives each piece its own chance of becoming a magnet. It defaults to 42% and ranges from 0% to 100%. Population controls under **Next bowl** take effect the next time you start playback. **Mood**, **Palette**, **Water viscosity** and **Floor relief** are live controls.
+The live bowl draws 6–64 pieces, 58 by default, from weighted material populations. Each start gets a new seed for material assignment, bead size, grain and layout. Size spread changes the radius distribution. The material mix changes the draw weights, and **Magnet chance** gives each piece its own chance of becoming a magnet. It defaults to 42% and ranges from 0% to 100%. Population controls under **Next bowl** take effect the next time you start playback. **Mood**, **Palette**, **Water viscosity** and **Floor relief** are live controls.
 
 [Material profiles](../materials.h) couple each finish to relative mass, mobility, modal frequency, damping, contact brightness and restitution. Blackwood has heavier, darker knocks and lower mobility. Cocobolo, golden burl and redwood have different grain and voicing. Jade has a green rim glow, ivory-look resin has a bright clank, ceramic has longer modes, and obsidian is dark with a hard attack. Faceted glass uses colored interior polygons and a concise ring. The sprite renderer caches these approximations of visible grain, light transmission and internal reflection. The profiles are artistic coefficients. [African blackwood](https://www.wood-database.com/african-blackwood/) · [Cocobolo](https://www.wood-database.com/cocobolo/) · [Jensen et al., *A Practical Model for Subsurface Light Transport*](https://graphics.stanford.edu/~srm/publications/SG01-subsurf-abstract.html)
 

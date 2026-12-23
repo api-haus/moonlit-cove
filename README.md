@@ -21,7 +21,7 @@ Playback starts in **Midnight · 3D**. Tap **2D** in the upper left to switch to
 
 Under **Settings → Bowl view**, choose **Midnight · 3D** for a violet bowl under ultraviolet lamps, **Azure · 3D** for bright shallows, or **Painted · 2D** for the original scene. The quick switch remembers your last 3D look until you reload. Append `#2d` to the page URL to start in the painted view. Both 3D looks use WebGL2 and fall back to the painted view if needed.
 
-The bowl starts full, with 64 pieces and water only in the gaps. Squeezed pieces ride up over their neighbours and slide back. Lower **Bead count** under **Bowl tuning** for open water.
+The bowl starts nearly full, with 58 pieces and water in the gaps. Squeezed pieces ride up over their neighbours and slide back. Lower **Bead count** under **Bowl tuning** for open water.
 
 In 3D the pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow in Midnight and look like plain paint in Azure.
 

@@ -24,8 +24,8 @@ with sync_playwright() as pw:
         ''')
         p.goto(url.split('#')[0]+'#2d')
         assert p.is_checked('#pool')
-        expected_count=11 if w>500 else 64
-        if expected_count!=64:
+        expected_count=11 if w>500 else 58
+        if expected_count!=58:
             p.click('#settings')
             p.get_by_text('Bowl tuning', exact=True).click()
             p.get_by_text('Next bowl', exact=True).click()
