@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+import sys
 
 from playwright.sync_api import sync_playwright
 
@@ -42,7 +43,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             exe = next(browser_cache.glob(
                 "chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell"
             ), None)
-            browser = pw.chromium.launch(executable_path=str(exe) if exe else None, args=["--mute-audio"])
+            browser = pw.chromium.launch(executable_path=str(exe) if exe else None, args=["--mute-audio"]+(["--enable-gpu","--use-angle=metal"] if sys.platform=="darwin" else []))
             context = browser.new_context()
             page = context.new_page()
             page.set_default_timeout(10000)

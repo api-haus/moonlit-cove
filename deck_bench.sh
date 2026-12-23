@@ -13,10 +13,11 @@ cleanup(){
 }
 python=${PYTHON:-.venv/bin/python}
 trap cleanup EXIT
-ssh -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port" "$host" "flatpak run --user com.google.Chrome --headless=new --remote-debugging-port=$port \
+ssh -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port" "$host" "timeout 240 flatpak run --user com.google.Chrome --headless=new --remote-debugging-port=$port \
  --user-data-dir=\$HOME/.var/app/com.google.Chrome/cache/bowl-bench --no-first-run --ignore-gpu-blocklist --enable-gpu \
  --use-angle=${ANGLE:-vulkan} --enable-features=Vulkan about:blank" >/dev/null 2>&1 &
 tunnel=$!
+# The limit above ends the browser on the Deck even if this script is killed.
 for _ in $(seq 40); do curl -sf "http://127.0.0.1:$port/json/version" >/dev/null && ours=1 && break; kill -0 "$tunnel"; sleep .5; done
 kill -0 "$tunnel"
 [[ -n "${ours:-}" ]]
