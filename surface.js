@@ -615,7 +615,7 @@ function runCoveWorker(createRenderer){
  function tick(now){
   frame=0;
   if(!visualsOn)return;
-  const moving=!still.matches&&!(mode==='live'&&pool.checked);
+  const moving=!still.matches&&!(mode==='live'&&document.body.classList.contains('lagoon'));
   if(moving&&previousTick!==undefined)seconds+=(now-previousTick)/1000;
   previousTick=moving?now:undefined;
   if(!inFlight&&(readySize||lastSize&&moving&&now>=nextFrameAt)){
@@ -664,71 +664,3 @@ function runCoveWorker(createRenderer){
  window.addEventListener('resize',resize);
  measure()
 })();
-
-// Distant veils of refracted sky. Draw once per size, then move the two
-// transparent layers independently of the shoreline and the audio clock.
-let depthSize='',depthTimer;
-function paintDepth(){
- if(!visualsOn)return;
- const w=innerWidth,h=innerHeight;
- if(!w||!h||depthSize===w+'x'+h)return;
- depthSize=w+'x'+h;
- let seed=60932;
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- function layer(name,limit){
-  const canvas=document.querySelector('#depth .'+name);
-  const k=Math.min(devicePixelRatio||1,limit/Math.max(w,h));
-  canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
-  const c=canvas.getContext('2d');
-  c.scale(k,k);c.globalCompositeOperation='lighter';return c
- }
- const water=layer('veil',1280),stars=layer('dust',2000);
- const palette=['#80ccff','#9d92ff','#f1a4cf','#ffc994','#81ffda','#40ccff'];
- function mist(c,x,y,rx,ry,color,alpha,angle){
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(rx,ry);
-  const g=c.createRadialGradient(0,0,0,0,0,1);
-  g.addColorStop(0,color);g.addColorStop(1,color+'00');
-  c.globalAlpha=alpha;c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
- }
- mist(water,.43*w,.62*h,.59*w,.30*h,'#005eaf',.42,-.18);
- mist(water,.72*w,.4*h,.39*w,.21*h,'#157bbe',.22,-.49);
- const prism=['#42cfff','#41efd9','#ffd093','#ff87b9','#aa7dff','#48cbff'];
- for(let band=0;band<3;band++){
-  const direction=band===1?-1:1;
-  for(let j=0;j<190;j++){
-   const t=j/189;
-   const x=t*w,y=h*(.62-.25*t+.102*Math.sin(6.5*t+band*.73)+.07*band);
-   const tilt=Math.atan(h/w*(-.25+.663*Math.cos(6.5*t+band*.73)));
-   const color=prism[Math.floor((t*.92+band*.13)%1*6)];
-   const strength=Math.sin(Math.PI*t)**2*(.48+.52*Math.sin(t*15+band)**2);
-   mist(water,x,y,w*.053,h*(.012+.035*random()),color,.028*strength,tilt);
-   mist(water,x,y-direction*h*.05,w*.006,h*(.05+.12*random()),color,.052*strength,.42);
-  }
- }
- // A few long, reflected strands give the colours a common current.
- for(let j=0;j<32;j++){
-  const t=j/31;
-  const x=w*(.12+.76*t),y=h*(.69-.23*t+.055*Math.sin(t*5));
-  const angle=Math.atan(h/w*(-.23+.275*Math.cos(t*5))/.76);
-  mist(water,x,y,.083*w,.032*h,prism[Math.floor(t*5)],.055*Math.sin(t*Math.PI),angle)
- }
- for(let i=0;i<Math.min(1800,Math.max(420,w*h/900));i++){
-  const x=random()*w,y=random()*h,size=.27+random()**9*1.25;
-  const col=palette[i%6];
-  if(size>1)mist(stars,x,y,size*8,size*8,col,.14,0);
-  stars.fillStyle=i%3?col:'#fff3d9';stars.globalAlpha=.16+random()*.55;
-  stars.beginPath();stars.ellipse(x,y,size,size*1.16,0,0,Math.PI*2);stars.fill();
-  if(i%57===0){
-   stars.globalAlpha=.44;
-   stars.beginPath();stars.moveTo(x,y-5);stars.quadraticCurveTo(x,y,x+3,y);
-   stars.quadraticCurveTo(x,y,x,y+5);stars.quadraticCurveTo(x,y,x-3,y);
-   stars.quadraticCurveTo(x,y,x,y-5);stars.fill()
-  }
- }
-}
-window.addEventListener('cove-picture',()=>clearTimeout(depthTimer));
-window.addEventListener('resize',()=>{
- if(!visualsOn)return;
- clearTimeout(depthTimer);
- depthTimer=setTimeout(()=>{if(mode==='live')paintDepth()},180)
-});

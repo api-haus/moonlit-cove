@@ -43,7 +43,7 @@ with sync_playwright() as p:
  const neutral=g.texture(1,1,new Uint8Array([128,128,128,128])),still=g.texture(1,1);
  function sample(n){
   const h=createRadiance(g,n,programs);
-  const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],
+  const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],ultra:1,dial:[1,0],
    flow:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
    pieces:g.texture(1,3,new Float32Array([0,0,0,.26, 0,0,0,0, 0,0,1,0]),false,'RGBA32F')};
   function solve(age){

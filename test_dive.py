@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     exe = next((Path.home()/'Library/Caches/ms-playwright').glob(
         'chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'), None)
     browser = pw.chromium.launch(executable_path=str(exe) if exe else None,
-                                args=['--mute-audio', '--autoplay-policy=user-gesture-required'])
+                                args=['--mute-audio', '--autoplay-policy=user-gesture-required']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
     url=(Path(__file__).parent/(sys.argv[1] if len(sys.argv)>1 else 'dist/index.html')).resolve().as_uri()
     for touch in [False, True]:
         page = browser.new_page(has_touch=touch, viewport=dict(width=390 if touch else 1080,height=760))
@@ -30,8 +30,8 @@ with sync_playwright() as pw:
             page.mouse.click(24,84)
         page.wait_for_function("document.body.classList.contains('playing')")
         page.wait_for_timeout(6000)
-        assert page.locator('#depth').evaluate("d=>getComputedStyle(d).opacity==='1' && d.firstChild.width>0")
-        assert page.locator('main').evaluate("m=>getComputedStyle(m).opacity==='0'")
+        assert page.locator('body.lagoon').count()==1
+        assert page.locator('#rail').evaluate("m=>getComputedStyle(m).opacity==='0'")
         page.mouse.move(15,15)
         action.click()
         page.wait_for_function("document.querySelector('#action').ariaLabel==='Resume'")

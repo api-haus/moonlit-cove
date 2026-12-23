@@ -43,6 +43,7 @@ static float approach(float current,float target,float step){
 #include "rim.h"
 #include "shore.h"
 #include "bowl.h"
+#include "sandbox.h"
 #include "ambience.h"
 // Long arcs share a dark, quiet seam. High colour returns over a larger
 // fraction of later arcs. The night never starts over after a fixed count.

@@ -22,10 +22,11 @@ WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
  }
  return draw.apply(this,args)
 };
+window.order=[];
 const upload=WebGL2RenderingContext.prototype.texSubImage2D;
 WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
- // The other upload is the table of pieces, twelve rows high.
- if(this.canvas.id==='lagoon' && args[5]!==12)window.flowField=args.at(-1);
+ // The other upload is the table of pieces, fourteen rows high.
+ if(this.canvas.id==='lagoon' && args[5]!==14)window.flowField=args.at(-1);
  return upload.apply(this,args)
 };
 const post=MessagePort.prototype.postMessage;
@@ -42,7 +43,7 @@ window.AudioWorkletNode=class extends AudioWorkletNode{
   window.audio=this.context;
   this.port.addEventListener('message',({data})=>{
    if(data.poses){
-    stats.poses.push(performance.now());window.poses=data.poses;
+    stats.poses.push(performance.now());window.poses=data.poses;window.order=data.ids;
     window.film=data.surface;
    }
   })
@@ -66,19 +67,21 @@ with sync_playwright() as pw:
     p.set_default_timeout(10000)
     p.add_init_script(instrument)
     p.goto(target)
-    assert p.input_value('#bowlView')=='lagoon'
-    p.eval_on_selector('#beadCount',"(e)=>e.value=22")
-    p.eval_on_selector('#screen',"(e)=>e.value=1")
+    p.click('#rail [data-topic=Bowl]')
+    p.get_by_role('slider',name='Balls',exact=True).fill('22')
+    p.click('#rail [data-topic=Rest]')
+    p.click('#screen [value="1"]')
+    p.click('#close')
     p.click('#action')
     p.wait_for_function('stats.draw.length>=8&&window.film')
-    assert p.get_by_role('button',name='Switch to 2D').count()==1
+    assert p.locator('canvas:not(.face)').count()==3 and '2D' not in p.locator('body').inner_text()
     assert p.evaluate('film.length===88&&poses.length===110&&project[0]>0')
     print(p.evaluate("""()=>{const gl=lagoon.getContext('webgl2');
       return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
               lagoon.width,lagoon.height]}"""),flush=True)
     if profile:
         for mode in ['auto','battery','high']:
-            p.eval_on_selector('#quality',"(e,mode)=>{e.value=mode;e.dispatchEvent(new Event('change'))}",mode)
+            p.eval_on_selector(f'#quality [value={mode}]','e=>e.click()')
             p.mouse.move(165,410)
             p.mouse.down()
             p.evaluate("""()=>{stats.draw=[];stats.poses=[];stats.tiers=[];stats.strokes=[];
@@ -118,7 +121,7 @@ with sync_playwright() as pw:
          return choice
         }""")
         touch('Start',x,y)
-        assert p.evaluate("stats.grabs.at(-1)?.[0]")==i
+        assert p.evaluate("stats.grabs.at(-1)?.[0]===order[%d]"%i)
         tx=x+(.26*w if x<w/2 else -.26*w)
         for j in range(1,15):
             touch('Move',x+(tx-x)*j/14,y)
@@ -127,18 +130,17 @@ with sync_playwright() as pw:
                             arg=[i,*p.evaluate("stats.strokes.at(-1).slice(0,2)")])
         assert p.evaluate('flowField.some((v,i)=>i%4===2&&v>.06)')
         touch('End')
-        assert not p.evaluate("document.body.classList.contains('holding-bead')")
+        assert not p.evaluate("document.body.classList.contains('handling')")
         assert p.evaluate("lagoon.getContext('webgl2').getError()===0")
         print(w,h,'projected drag, wake and release passed')
     p.mouse.move(37,72)
-    p.click('#settings')
-    p.select_option('#bowlView','azure')
-    p.wait_for_function("window.film && project[0]>0 && bowlView.value==='azure'")
-    p.select_option('#bowlView','flat')
-    p.wait_for_function('!window.film && !project[0] && basin.width>300')
-    p.select_option('#bowlView','lagoon')
-    p.wait_for_function('window.film&&project[0]>0')
-    p.select_option('#quality','battery')
+    # Night and day, then the lighter picture.
+    p.click('#rail [data-topic=Light]')
+    p.click('#sky [value=day]')
+    p.wait_for_timeout(500)
+    p.click('#sky [value=night]')
+    p.click('#rail [data-topic=Rest]')
+    p.click('#quality [value=battery]')
     p.wait_for_function('Number(lagoon.dataset.quality)<=1')
     p.emulate_media(reduced_motion='reduce')
     p.click('#close')
@@ -159,9 +161,12 @@ with sync_playwright() as pw:
     assert p.evaluate('stats.draw.length')==frozen and p.evaluate('audio.currentTime')>t
     p.evaluate("hiddenFlag=false;document.dispatchEvent(new Event('visibilitychange'))")
     p.wait_for_function('n=>stats.draw.length>n',arg=frozen)
-    p.evaluate("lagoon.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
-    p.wait_for_function("bowlView.value==='flat'&&getComputedStyle(basin).display!=='none'&&!window.film")
+    p.evaluate("window.lose=lagoon.getContext('webgl2').getExtension('WEBGL_lose_context');lose.loseContext()")
+    p.wait_for_function("getComputedStyle(lagoon).display==='none'&&document.querySelector('#error').textContent")
+    frozen=p.evaluate('stats.draw.length')
+    p.evaluate('lose.restoreContext()')
+    p.wait_for_function('n=>stats.draw.length>n&&getComputedStyle(lagoon).display==="block"&&!document.querySelector("#error").textContent',arg=frozen)
     assert p.evaluate("audio.state==='running'")
     assert not errors,errors
-    print('Switching, reduced motion, pause, hidden playback and context loss passed')
+    print('Day, saver, reduced motion, pause, hidden playback, context loss and recovery passed')
     browser.close()

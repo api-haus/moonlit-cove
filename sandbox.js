@@ -1,0 +1,319 @@
+// Hands on the bowl: the tray of balls, the tools, and the card that opens on a
+// ball. Everything goes through the toybox, so everything can be undone.
+//
+// water: {point(event), pick(x,y), stir(x,y,down), grab(id,x,y), locate(id)}
+// in bowl coordinates, except locate, which answers in screen pixels.
+const swatches=['#ff3b3b','#ff8a1f','#ffd21f','#7dff3a','#19e0a0','#22c7ff','#3a62ff','#9a4dff','#ff4fc3','#fff4e0','#15131f'];
+const drawnMarks=[
+ [-1,'As it came','<path d="M12 3c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9Z"/>'],
+ [-2,'No mark','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
+ [0,'Target','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>'],
+ [1,'Flower','<path d="M12 12C7 6 9 3 12 3s5 3 0 9c6-5 9-3 9 0s-3 5-9 0c5 6 3 9 0 9s-5-3 0-9c-6 5-9 3-9 0s3-5 9 0Z"/>'],
+ [2,'Moon','<path d="M19 15A8 8 0 1 1 10 4a6.5 6.5 0 0 0 9 11Z"/>'],
+ [3,'Spiral','<path d="M12 12c1-2 4 0 3 2.5-1.5 3-7 2-7-2.500C8 6 17 5 19 11c1 5-3 9-8 9"/>'],
+ [4,'Zigzag','<path d="m3 9 4 5 4-5 4 5 4-5M5 15l4 5 4-5 4 5"/>'],
+ [5,'Splash','<path d="M12 5c3-3 5 0 4 3 4-1 6 2 3 4 2 3 0 6-3 4 0 5-4 5-5 1-3 3-7 1-5-2-5 0-5-5-1-5-1-4 3-7 7-5Z"/>']
+];
+const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
+const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
+// Whole bowls to start from.
+const bowls=[
+ {name:'Mixed',kinds:[0,6,7],deal:{}},
+ {name:'Woods',kinds:[2,0,1],deal:{mix:1,magnets:0}},
+ {name:'Stones',kinds:[5,9,8],deal:{mix:2,magnets:0}},
+ {name:'Magnets',kinds:[10,10,10],deal:{count:40,magnets:1}},
+ {name:'Pebbles',kinds:[4,3,6],deal:{count:96,spread:.35,magnets:.1}},
+ {name:'A handful',kinds:[3,9,5],deal:{count:12,spread:1.4,magnets:.2}}
+];
+function createSandbox({host,water,toys,controls,playing}){
+ let tool='hand',press=null,picked=null,scope='one',portraits=[],quiet;
+ const anyKind=()=>Math.random()*10|0;
+ const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
+ function tell(text){
+  say.textContent=text;say.classList.add('on');
+  clearTimeout(quiet);quiet=setTimeout(()=>say.classList.remove('on'),3200)
+ }
+ const newcomer=(kind,x,y)=>({kind,x,y,r:.095+.075*Math.random(),charge:+(kind===magnetKind)});
+ function anywhere(){
+  const [w,h]=water.size();
+  return newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85))
+ }
+ function place(kind,x,y,key){
+  const [id]=toys.add([newcomer(kind,x,y)],key);
+  if(id===undefined)tell('The bowl is full. Scoop a few out first.');
+  return id
+ }
+ // Tools share one contract. down, move and up get {x, y, event, hit}, where
+ // hit is the id of the piece under the pointer, or null.
+ const tools={
+  // Drag a ball, stir the water, tap a ball to open it.
+  hand:{
+   down(at){
+    water.stir(at.x,at.y,1);
+    if(at.hit!==null)water.grab(at.hit,at.x,at.y)
+   },
+   move(at){water.stir(at.x,at.y,1)},
+   up(at){
+    water.stir(0,0,0);
+    if(press.still&&performance.now()-press.since<400)pick(press.held)
+   }
+  },
+  // Every ball the pointer crosses leaves the bowl.
+  scoop:{
+   down(at){press.key='scoop'+performance.now();this.move(at)},
+   move(at){
+    // Fast strokes skip pixels, so look along the way too.
+    const [x,y]=press.last??[at.x,at.y],steps=Math.ceil(Math.hypot(at.x-x,at.y-y)/.05)||1,gone=new Set();
+    for(let i=1;i<=steps;i++){
+     const hit=water.pick(x+(at.x-x)*i/steps,y+(at.y-y)*i/steps);
+     if(hit!==null)gone.add(hit)
+    }
+    toys.drop([...gone],press.key);
+    press.last=[at.x,at.y]
+   },
+   up(){}
+  },
+  // Tap to drop one, hold to blow it up, drag to pour.
+  add:{
+   down(at){
+    press.key='pour'+performance.now();press.last=[at.x,at.y];
+    press.id=place(press.kind??tool,at.x,at.y,press.key);
+    if(press.id===undefined)return;
+    water.stir(at.x,at.y,1);water.grab(press.id,at.x,at.y);
+    let size=toys.get(press.id).r;const id=press.id,mine=press;
+    mine.swell=setInterval(()=>{
+     if(performance.now()-mine.since<280||size>=.46)return;
+     size+=.012;toys.change([id],{r:size})
+    },40)
+   },
+   move(at){
+    if(press.still)return;
+    clearInterval(press.swell);
+    if(press.carry){water.stir(at.x,at.y,1);return}
+    water.stir(0,0,0);
+    const [x,y]=press.last;
+    if(Math.hypot(at.x-x,at.y-y)<.2)return;
+    press.last=[at.x,at.y];
+    if(toys.size<mostPieces)place(tool,at.x,at.y,press.key)
+   },
+   up(){clearInterval(press.swell);water.stir(0,0,0)}
+  }
+ };
+ const current=()=>tools[press?.with??(typeof tool==='number'?'add':tool)];
+ function choose(next){
+  tool=next;
+  host.dataset.tool=typeof next==='number'?'add':next;
+  for(const b of tray.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===String(next)));
+  if(next!=='hand')pick(null)
+ }
+ function read(event){
+  const [x,y]=water.point(event);
+  return {x,y,event,hit:press&&event.type!=='pointerdown'&&event.type!=='pointerup'?null:water.pick(x,y)}
+ }
+ function start(event,extra={}){
+  press={pointer:event.pointerId,from:[event.clientX,event.clientY],since:performance.now(),still:true,...extra};
+  host.classList.add('handling');
+  const at=read(event);
+  press.held=at.hit;
+  current().down(at)
+ }
+ function release(event){
+  if(!press)return;
+  if(event)current().up(read(event));else{clearInterval(press.swell);water.stir(0,0,0)}
+  press=null;
+  host.classList.remove('handling')
+ }
+ function pointer(event){
+  if(event.type==='pointerdown'){
+   if(press||!playing()||event.button||!event.isPrimary||event.target.closest('.ui'))return;
+   controls.show(null);
+   event.target.setPointerCapture(event.pointerId);
+   start(event);
+   return
+  }
+  if(event.pointerId!==press?.pointer)return;
+  if(event.type==='pointermove'){
+   if(Math.hypot(event.clientX-press.from[0],event.clientY-press.from[1])>8)press.still=false;
+   current().move(read(event))
+  }else release(event.type==='pointerup'?event:null)
+ }
+ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,pointer);
+ window.addEventListener('blur',()=>release());
+ // A wheel over a ball blows it up or lets it down.
+ document.addEventListener('wheel',event=>{
+  if(!playing()||event.ctrlKey||event.target.closest('.ui'))return;
+  const [x,y]=water.point(event),id=picked??water.pick(x,y);
+  if(id===null)return;
+  event.preventDefault();
+  toys.change([id],p=>({r:p.r*Math.exp(-event.deltaY*.0012)}),'wheel');
+  refresh()
+ },{passive:false});
+
+ // ---- The tray
+ const face=kind=>make('canvas',{width:112,height:112,class:'face','data-kind':kind});
+ const button=(name,icon,onclick,more={})=>make('button',{title:name,'aria-label':name,innerHTML:drawn(icon)+`<span>${more.label??name}</span>`,onclick,...more.set});
+ const hand=button('Hand','<path d="M8 12V5.500a1.5 1.5 0 0 1 3 0V11m0-6.500a1.5 1.5 0 0 1 3 0V11m0-4.500a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-7-5l-1.5-3a1.5 1.5 0 0 1 2.7-1.300L8 13"/>',()=>choose('hand'),{set:{'data-tool':'hand'}});
+ const scoop=button('Scoop out','<path d="m14 10 7-7M4 11l9 9c-3 2-6 1-8-1s-3-5-1-8Z"/><path d="m7 9 8 8"/>',()=>choose(tool==='scoop'?'hand':'scoop'),{label:'Scoop',set:{'data-tool':'scoop'}});
+ const strip=make('div',{class:'toys'});
+ beadKinds.forEach(({name},kind)=>{
+  const b=make('button',{title:name,'aria-label':'Add '+name,'data-tool':kind},face(kind),make('span',{},name));
+  // Tap to keep dropping this kind, or pull one straight into the water.
+  let drag=null,pulled=false;
+  b.onpointerdown=e=>{if(!e.button&&e.isPrimary&&playing()){drag={y:e.clientY,id:e.pointerId};pulled=false;b.setPointerCapture(e.pointerId)}};
+  b.onpointermove=e=>{
+   if(drag?.id!==e.pointerId||press||drag.y-e.clientY<34||e.clientY>tray.getBoundingClientRect().top)return;
+   drag=null;pulled=true;pick(null);
+   start(e,{with:'add',kind,carry:true})
+  };
+  b.onpointerup=b.onpointercancel=()=>{drag=null};
+  b.onclick=()=>{if(pulled){pulled=false;return}choose(tool===kind?'hand':kind)};
+  strip.append(b)
+ });
+ const undo=button('Undo','<path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/>',()=>{if(toys.undo()){say.classList.remove('on');refresh()}});
+ tray.append(
+  make('div',{class:'group'},hand,scoop),strip,
+  make('div',{class:'group'},
+   button('Shake','<path d="M7 5 4 8l3 3-3 3 3 3M17 5l3 3-3 3 3 3-3 3"/><circle cx="12" cy="11" r="2.5"/>',()=>water.shake()),
+   button('New bowl','<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>',()=>deal(bowls[0]),{label:'New'}),
+   undo));
+ function deal(bowl){
+  pick(null);toys.deal(bowl.deal);tell(bowl.name);
+  controls.set('magnets',100*(bowl.deal.magnets??.42),true)
+ }
+ // Whole bowls sit on top of the Bowl panel.
+ const shelf=make('div',{class:'shelf'});
+ for(const bowl of bowls)shelf.append(make('button',{'aria-label':'New bowl: '+bowl.name,onclick:()=>deal(bowl)},make('i',{},...bowl.kinds.map(face)),make('span',{},bowl.name)));
+ const empty=make('button',{class:'wide',onclick(){pick(null);toys.drop(toys.all());tell('Empty. Pick a ball below and pour.')}},'Empty the bowl');
+ controls.section('Bowl').prepend(shelf);
+ controls.section('Bowl').append(empty);
+
+ // ---- The card on one ball
+ const parts={};
+ const reach=()=>{
+  const p=toys.get(picked);
+  return scope==='one'?[picked]:scope==='kind'?toys.all().filter(id=>toys.get(id).kind===p.kind):toys.all()
+ };
+ // Sizes keep their proportions when several balls change together.
+ const edit=(patch,key)=>{if(picked!==null){toys.change(reach(),patch,key);refresh()}};
+ const scaled=(field,value,key)=>{const ratio=value/toys.get(picked)[field];edit(p=>({[field]:p.id===picked?value:p[field]*ratio}),key)};
+ const tile=(face,title,pressed,onclick,style)=>{
+  const b=make('button',{title,'aria-label':title,style,innerHTML:face,onclick});
+  b.pressed=pressed;return b
+ };
+ const heading=make('h2'),name=make('div',{class:'name'},heading);
+ const bin=button('Take out','<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',()=>{const gone=reach();pick(null);toys.drop(gone)});
+ const pin=button('Hold still','<path d="M9 4h6l-1 6 3 3H7l3-3ZM12 13v7"/>',()=>edit({still:+!toys.get(picked).still},'still'));
+ const twin=button('Copy','<rect x="4" y="4" width="11" height="11" rx="3"/><path d="M9 19h7a4 4 0 0 0 4-4V8"/>',()=>{
+  const p=toys.get(picked),[x,y]=toys.where(picked);
+  const [id]=toys.add([{...p,x:x+(x>0?-1:1)*p.r*1.5,y}]);
+  if(id===undefined)tell('The bowl is full. Scoop a few out first.')
+ });
+ parts.scope=createChips({id:'scope',name:'What to change',value:scope,options:[['one','This ball'],['kind','All like it'],['all','Every ball']],change:v=>{scope=v}});
+ const kinds=make('div',{class:'tiles kinds'},...beadKinds.map((k,kind)=>{
+  const b=tile('',k.name,p=>p.kind===kind,()=>edit(p=>({kind,charge:kind===magnetKind?p.charge||1:p.kind===magnetKind?0:p.charge}),'kind'));
+  b.append(face(kind));return b
+ }));
+ const colours=make('div',{class:'tiles dots'},
+  tile('','Its own colour',p=>p.tint==null,()=>edit({tint:null},'tint'),'--dot:conic-gradient(#ab6b42,#99413d,#21705d,#557795,#ab6b42)'),
+  ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16)},'tint'),'--dot:'+c)));
+ const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));
+ const inks=make('div',{class:'tiles dots'},...dyes.map(([v,title,dot])=>tile('',title,p=>p.dye===v,()=>edit(p=>({dye:v,mark:p.mark===-2?-1:p.mark}),'dye'),'--dot:'+dot)));
+ const bar=(field,options)=>(parts[field]=createBar({id:'ball-'+field,home:null,value:options.min,...options})).row;
+ parts.charge=createChips({id:'ball-charge',name:'Magnet',value:'0',options:poles,change:v=>edit({charge:+v},'charge')});
+ card.append(
+  make('header',{},name,twin,pin,bin,make('button',{class:'shut','aria-label':'Done',innerHTML:drawn('<path d="m5 13 4 4L19 7"/>'),onclick:()=>pick(null)})),
+  make('div',{class:'body'},
+   parts.scope.row,
+   bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
+   kinds,colours,
+   make('h3',{},'Glowing mark'),marks,inks,
+   bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
+   make('h3',{},'Feel and sound'),
+   bar('weight',{name:'Weight',min:-3,max:3,step:.1,show:v=>v?'×'+(2**v).toFixed(v<0?2:1):'Natural',home:0,change:v=>edit({weight:2**v},'weight')}),
+   bar('bounce',{name:'Bounce',min:0,max:100,show:share,change:v=>edit({bounce:v/100},'bounce')}),
+   bar('pitch',{name:'Pitch',min:-24,max:24,step:1,show:signed(' st'),home:0,change:v=>edit({pitch:v},'pitch')}),
+   make('h3',{},'Magnet'),parts.charge.row));
+ function refresh(){
+  undo.disabled=!toys.canUndo;
+  if(picked===null)return;
+  const p=toys.get(picked);
+  if(!p){pick(null);return}
+  heading.textContent=beadKinds[p.kind].name;
+  parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
+  parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
+  pin.setAttribute('aria-pressed',String(!!p.still));
+  for(const group of [kinds,colours,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+ }
+ function pick(id){
+  if(id===picked)return;
+  const was=picked;
+  picked=id;
+  ring.hidden=card.hidden=id===null;
+  host.classList.toggle('editing',id!==null);
+  if(id===null){if(was!==null)controls.toggled?.();return}
+  controls.show(null);
+  if(scope!=='one'){scope='one';parts.scope.set('one')}
+  refresh();
+  card.lastChild.scrollTop=0;
+  seat=null;
+  follow()
+ }
+ // The card sits beside the ball, on the roomier side, and moves over only
+ // when the ball grows or drifts under it. Narrow screens dock it below.
+ let seat=null;
+ function makeRoom([x,y,r]){
+  if(innerWidth<=640){card.style.left=card.style.top='';return}
+  if(seat&&(x+r+20<seat.left||x-r-20>seat.left+seat.width))return;
+  const {width,height}=card.getBoundingClientRect();
+  const left=Math.max(12,Math.min(innerWidth-width-12,x>innerWidth/2?x-r-34-width:x+r+34));
+  if(left===seat?.left)return;
+  card.style.left=left+'px';
+  if(!seat)card.style.top=Math.max(12,Math.min(innerHeight-height-12,y-height/2))+'px';
+  seat={left,width}
+ }
+ // The ring stays on the ball, and its knob pulls the size.
+ function follow(){
+  if(picked===null)return;
+  const spot=water.locate(picked);
+  if(!spot)return;
+  const [x,y,r]=spot;
+  if(!knob.pull)makeRoom(spot);
+  ring.style.transform=`translate(${x}px,${y}px)`;
+  ring.style.setProperty('--r',Math.max(18,r)+'px')
+ }
+ const knob=ring.querySelector('button');
+ knob.onpointerdown=e=>{knob.setPointerCapture(e.pointerId);knob.pull=[...water.locate(picked),toys.get(picked).r]};
+ knob.onpointermove=e=>{
+  if(!knob.pull)return;
+  const [,,shown,r]=knob.pull,[x,y]=water.locate(picked);
+  scaled('r',Math.max(.05,Math.min(.48,r*Math.max(12,Math.hypot(e.clientX-x,e.clientY-y)-8)/shown)),'size')
+ };
+ knob.onpointerup=knob.onpointercancel=()=>{knob.pull=null};
+ knob.onkeydown=e=>{
+  const way={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];
+  if(way){e.preventDefault();scaled('r',toys.get(picked).r*1.08**way,'size')}
+ };
+ document.addEventListener('keydown',e=>{
+  if(!playing())return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(toys.undo()){say.classList.remove('on');refresh()}}
+  else if((e.key==='Delete'||e.key==='Backspace')&&picked!==null){const gone=[picked];pick(null);toys.drop(gone)}
+ });
+ choose('hand');refresh();
+ return {anywhere,refresh,follow,release,tell,
+  get grabbed(){return press?.id??(press&&current()===tools.hand?press.held:null)},
+  get held(){return press!==null},
+  get busy(){return picked!==null},
+  // Step back once: close the card, then put the tool away.
+  back(){
+   if(picked!==null){pick(null);return true}
+   if(tool!=='hand'){choose('hand');return true}
+   return false
+  },
+  // Small pictures of each kind, taken from the real renderer.
+  portraits(canvases){
+   for(const c of document.querySelectorAll('canvas.face')){
+    const to=c.getContext('2d');
+    to.clearRect(0,0,c.width,c.height);to.drawImage(canvases[c.dataset.kind],0,0,c.width,c.height)
+   }
+  }}
+}

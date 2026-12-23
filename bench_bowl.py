@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
-const chooser={value:LOOK},controls={floorRelief:{value:32},viscosity:{value:100}},id=k=>controls[k];
+const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,sparkle:1};
 const names=new Map(),spans=new Map(),live=[],spare=[];
 let gl,timer,timing=false;
 function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)names.set(o[k],k);return o}}
@@ -32,7 +32,9 @@ bowlGL=(make=>context=>{
  return g
 })(bowlGL);
 const N=COUNT,poses=new Float32Array(N*5),wet=new Float32Array(N*4);
-const session={seed:82487,palette:makeBowlPalette(82487,'auto','auto'),materials:Array.from({length:N},(_,i)=>i%11)};
+const session={seed:82487,palette:makeBowlPalette(82487)};
+const bowl={ids:Array.from({length:N},(_,i)=>i),poses,surface:wet,
+ pieces:Array.from({length:N},(_,i)=>({look:i,kind:i%11,tint:null,mark:-1,dye:-1,glow:1}))};
 function place(t){
  const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
  for(let i=0;i<N;i++){
@@ -49,7 +51,7 @@ async function start(){view=await createBowlView(document.querySelector('canvas'
 function frame(quality){
  const t=index/60,[bx,by]=waterSize();place(t);
  if(index%6===0)view.touch(.7*bx*Math.sin(t*2.1),.62*by*Math.cos(t*1.7));
- view.render(5000+index*1000/60,poses,wet,session,false,true,quality);index++
+ view.render(5000+index*1000/60,bowl,session,{...light,quality},{held:true});index++
 }
 function capture(until,quality){
  while(index<until)frame(quality);
@@ -96,18 +98,10 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    player = (src/'player.js').read_text()
-    # The caustic baker lives between two painted-bowl helpers in player.js.
-    helpers = ''.join(cut(player, name) for name in ('caustics', 'softened'))
     parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
-    script = '\n'.join([*parts, helpers, PAGE.replace('LOOK', json.dumps(look)).replace('COUNT', str(count))]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count))]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
-
-def cut(source, name):
-    begin = source.index(f'function {name}(')
-    end = source.index('\n}', begin) + 2
-    return source[begin:end] + '\n'
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -116,8 +110,8 @@ def main():
     ap.add_argument('--src', type=Path, default=Path(__file__).parent)
     ap.add_argument('--size', default='1280x800')
     ap.add_argument('--ratio', type=float, default=1)
-    ap.add_argument('--count', type=int, default=22)
-    ap.add_argument('--look', default='lagoon', choices=['lagoon', 'azure'])
+    ap.add_argument('--count', type=int, default=58)
+    ap.add_argument('--look', default='night', choices=['night', 'day'])
     ap.add_argument('--quality', default='auto')
     ap.add_argument('--frames', default='')
     ap.add_argument('--cdp')

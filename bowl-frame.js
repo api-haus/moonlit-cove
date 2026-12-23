@@ -38,7 +38,7 @@ function framePrograms({pass}){
  }`);
  const finish=pass(`
  uniform sampler2D frame,glamour;
- uniform float exposure;
+ uniform float exposure,sparkle;
  // Rolls highlights off along their own hue. Below the knee it is almost
  // the identity, so the authored blues and violets stay where they were.
  vec3 neutral(vec3 c){
@@ -62,7 +62,7 @@ function framePrograms({pass}){
  }
  vec3 encode(vec3 c){return mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,step(c,vec3(.0031308)));}
  void main(){
-  vec3 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb+texture(glamour,uv).rgb;
+  vec3 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb+texture(glamour,uv).rgb*sparkle;
   c=encode(clamp(grade(c),0.,1.));
   // Half a step of ordered noise keeps the night gradients from banding.
   float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -79,10 +79,10 @@ function createFrame(g,{glisten,star,finish}){
    small=[0,1].map(()=>g.target(Math.ceil(w/4),Math.ceil(h/4)));
    return scene
   },
-  present(exposure){
+  present(exposure,sparkle){
    g.draw(glisten,small[0],{frame:scene});
    g.draw(star,small[1],{glints:small[0],span:Math.min(small[0].w,small[0].h)*.13});
-   g.draw(finish,null,{frame:scene,glamour:small[1],exposure})
+   g.draw(finish,null,{frame:scene,glamour:small[1],exposure,sparkle})
   }
  }
 }

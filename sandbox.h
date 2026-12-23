@@ -1,0 +1,97 @@
+// Hands in the bowl. Pieces arrive, leave and change while it plays. The page
+// names pieces by its own ids and mirrors the order kept here: an arrival goes
+// last, and the last piece takes the place of one that leaves. Sizes are
+// natural ones, before the stretch that suits them to the water.
+int beadLimit(void){return PIECES;}
+static void settle(void){
+ stretch=crowding(halfX,halfY);
+ packedTarget=s((beadCount-22)/36.f);
+}
+// One round drop of air as a piece breaks the surface.
+static void plop(int i,float lift){
+ FloatPose *p=poses+i;
+ if(!wet)return;
+ detach(screenPan(p->x,p->y),(1.3f+7*radius(i))*lift,1.1f,.12f,0);
+ foam+=.12f;p->wake=1;
+}
+// How far a dealt bowl grows to fill the water. Saved along with its pieces.
+float bowlCrowd(void){return crowd;}
+void setCrowd(float share){crowd=share;settle();}
+void bowlGirth(float scale){girth=bounded(scale,.3f,3);settle();}
+// charge: 0 none, 1 flips by itself, 2 and 3 hold one pole.
+void beadShape(int i,int material,float r,float weight,float bounce,int charge,int still){
+ if(i<0||i>=beadCount)return;
+ Timber *b=wood+i;
+ b->material=material<0||material>=MATERIAL_COUNT?MAPLE:material;
+ given[i]=bounded(r,.05f,.48f);
+ b->weight=bounded(weight,.1f,10);
+ b->bounce=bounce<0?materials[b->material].bounce:bounded(bounce,0,1);
+ if(charge!=b->charge){
+  if(charge&&!b->charge)magnetise(b);
+  b->charge=charge;
+  b->polarity=charge==0?0:charge==3?-1:1;
+  b->flipAt=t+1.4+4*rand1(&b->fieldSeed);
+ }
+ if(still&&!b->still){b->homeX=poses[i].x;b->homeY=poses[i].y;}
+ b->still=still;
+ carve(i);voice(i);
+ if(still)b->mass*=40;
+ settle();
+}
+int beadAdd(float x,float y,int material,float r,float weight,float bounce,int charge,int still){
+ if(beadCount>=PIECES)return -1;
+ static const Timber fresh;
+ static const Patch calm;
+ int i=beadCount++;
+ wood[i]=fresh;patches[i]=calm;lift[i]=wake[i]=shear[i]=0;
+ Timber *b=wood+i;
+ for(int k=0;k<3;k++)b->draw[k]=poolRand();
+ b->lowered=b->pitchTarget=1;b->last=-1;
+ b->fieldSeed=(U)(poolRand()*4e9f)|1;
+ patches[i].remaining=.1f+.9f*waterRand();
+ poses[i]=(FloatPose){x,y,.02f,6*poolRand(),1};
+ beadShape(i,material,r,weight,bounce,charge,still);
+ poses[i].r=.3f*radius(i);
+ plop(i,1);
+ return i;
+}
+void beadDrop(int i){
+ if(i<0||i>=beadCount)return;
+ plop(i,.55f);
+ int last=--beadCount;
+ poses[i]=poses[last];wood[i]=wood[last];patches[i]=patches[last];
+ given[i]=given[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
+ for(int k=0;k<PIECES;k++)magneticLatch[k][0]=magneticLatch[k][1]=0;
+ grabbed=grabbed==i?-1:grabbed==last?i:grabbed;
+ settle();
+}
+// Tip everything out and fill the bowl again. Radii swell from nothing.
+void restock(U key){
+ for(int i=0;i<beadCount;i++){
+  Timber *b=wood+i;
+  b->polarity=b->charge=b->still=0;b->dx=b->dy=b->spin=0;
+  lift[i]=wake[i]=shear[i]=0;
+ }
+ grabbed=-1;
+ populate(key);
+ bounds(halfX,halfY);
+ for(int i=0;i<beadCount;i++){
+  poses[i].r*=.3f;
+  if(i%9==0)plop(i,.8f+.05f*(i%7));
+ }
+}
+void shakeBowl(float force){
+ for(int i=0;i<beadCount;i++){
+  wood[i].dx+=force*(2*poolRand()-1);wood[i].dy+=force*(2*poolRand()-1);
+  wood[i].spin+=2*force*(2*poolRand()-1);
+ }
+ foam+=.4f*force;swirl+=.5f*force*(2*poolRand()-1);
+}
+// What the page needs to know about a piece it did not place itself.
+float *beadSpec(int i){
+ static float spec[6];
+ const Timber *b=wood+i;
+ spec[0]=b->material;spec[1]=given[i];spec[2]=b->weight;
+ spec[3]=b->bounce;spec[4]=b->charge;spec[5]=b->still;
+ return spec;
+}

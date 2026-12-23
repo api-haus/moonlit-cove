@@ -14,15 +14,17 @@ with sync_playwright() as pw:
     p.goto((Path(__file__).parent/'Night Water.html').resolve().as_uri())
     p.wait_for_url("**/Moonlit%20Cove.html")
     assert p.title()=="Moonlit Cove"
-    assert p.locator("body").inner_text().strip()==""
+    assert p.locator("body").inner_text().split()==["Bowl","Water","Light","Sound","Rest"]
     assert p.get_by_role("button",name="Play Moonlit Cove").count()==1
     click=lambda k:p.locator('#'+k).click()
+    topic=lambda name:p.click(f'#rail [data-topic={name}]')
+    slide=lambda name:p.get_by_role('slider',name=name,exact=True)
     run=p.evaluate
     # Tap away from the glyph on the far side of the water.
     p.mouse.click(120,round(790*.70))
     p.wait_for_function("mode==='live'||id('error').textContent")
     assert run("mode==='live'"),p.inner_text('#error')
-    assert run("id('level').value==='21' && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
+    assert run("world.level===21 && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
     assert run("seconds()===0 && surf()===0 && session.node.channelCount===2")
     first=run("session.seed")
     run("""()=>{
@@ -34,9 +36,12 @@ with sync_playwright() as pw:
     print('live signal',run('[session.played,peak(),session.ctx.sampleRate]'),flush=True)
     # Wake the controls after they recede into the underwater view.
     p.mouse.move(22,42)
-    click('settings')
-    purr = p.get_by_role('slider', name='Purr depth')
-    assert purr.get_attribute('aria-valuetext') == '1.000'
+    topic('Sound')
+    # The purr shapes the surf, so it shows up along with it.
+    purr=slide('Purr in the surf')
+    assert not purr.is_visible() and not slide('Drone flutter').is_visible()
+    slide('Surf').fill('57')
+    assert purr.is_visible() and run('purrDepth()')==1
     run("""()=> {
       const port = session.node.port;
       const post = port.postMessage.bind(port);
@@ -48,36 +53,35 @@ with sync_playwright() as pw:
     }""")
     for position, depth in [('0', '0.000'), ('50', '0.456'), ('100', '1.100'), ('93.3', '1.000')]:
         purr.fill(position)
-        assert purr.get_attribute('aria-valuetext') == depth
+        assert run('purrDepth()')==float(depth)
     assert run('purrMessages') == [0, .456, 1.1, 1]
     # Isolate the drone, then check its live mute and restore.
-    drone = p.get_by_role('slider', name='Drone volume')
+    drone = slide('Drone')
     assert drone.input_value() == '0'
     drone.fill('100')
     p.wait_for_function('peak()>.001')
-    p.locator('#pool').uncheck()
-    run("id('shore').value=0;id('shore').oninput()")
-    drone.fill('0')
-    assert p.locator('#droneValue').inner_text() == '0%'
+    assert slide('Drone flutter').is_visible()
+    for name in ['Surf','Balls','Water','Drone']:slide(name).fill('0')
+    assert drone.get_attribute('aria-valuetext')=='0%'
     # The opening surf control eases toward zero independently.
     p.wait_for_function('peak()<1e-6')
     drone.fill('100')
     p.wait_for_function('peak()>.001')
-    p.locator('#pool').check()
-    run("id('shore').value=57;id('shore').oninput()")
-    p.select_option('#length','90')
+    for name in ['Balls','Water']:slide(name).dblclick()
+    assert run('world.woodVolume===100&&world.water===100')
+    for name,value in [('Volume',32),('Drone flutter',83),('Surf',0),('Surf',61)]:slide(name).fill(str(value))
+    assert run("surf()===.61") and slide('Surf').get_attribute('aria-valuetext')=='61%'
+    topic('Rest')
+    p.click('#length [value="90"]')
     assert run('seconds()===5400')
-    p.select_option('#length','0')
-    for field,value in [('level',32),('character',83),('shore',0),('shore',61)]:
-        run("id('%s').value=%d;id('%s').oninput()"%(field,value,field))
-    assert run("surf()===.61 && id('shoreValue').textContent==='61%'")
-    p.select_option('#screen','1')
+    p.click('#length [value="0"]')
+    p.click('#screen [value="1"]')
     click('close')
     p.wait_for_function("document.body.classList.contains('dim')")
     assert run("getComputedStyle(id('sea')).opacity==='1' && peak()>.001")
     p.mouse.move(12,12)
-    click('settings')
-    p.select_option('#screen','20')
+    topic('Rest')
+    p.click('#screen [value="20"]')
     click('close');click('action')
     p.wait_for_function("mode==='paused'")
     at=run("session.ctx.currentTime")
@@ -110,8 +114,8 @@ with sync_playwright() as pw:
     p.focus('#action')
     p.keyboard.press('Enter')
     p.wait_for_function("mode==='live'")
-    click('settings')
-    click('stop')
-    p.wait_for_function("mode==='idle' && prefs.hidden")
+    topic('Rest')
+    p.click('text=End playback')
+    p.wait_for_function("mode==='idle' && panel.hidden")
     assert not errors,errors
     b.close()

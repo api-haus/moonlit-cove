@@ -1,7 +1,7 @@
 // Surface coordinates in bowl radii. Fixed 120 Hz horizontal disc dynamics.
 // Vertical buoyancy is assumed at equilibrium. The finger entrains the water.
 #include "materials.h"
-enum { PIECES=64 };
+enum { PIECES=96 };
 static int beadCount=16,populated=0,mixStyle;
 static float sizeSpread=1,magnetChance;
 typedef struct {
@@ -10,7 +10,8 @@ typedef struct {
 typedef struct {
  float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
  float slip,filmLoss,edgeGain,hardness;
- int release,material,polarity;
+ int release,material,polarity,charge,still;
+ float weight,bounce,lowered,draw[3],homeX,homeY;
  double flipAt;
  U fieldSeed;
  float fieldStrength,reach;
@@ -22,7 +23,7 @@ static Timber wood[PIECES];
 static Mode glass[2],wash[2],magnetModes[2];
 static float magneticClick,magneticPan;
 static double lastMagneticHit=-1;
-static unsigned long long magneticLatch[PIECES]; // One bit per partner.
+static unsigned long long magneticLatch[PIECES][2]; // One bit per partner.
 static U poolSeed;
 static double poolTick;
 static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
@@ -33,22 +34,26 @@ static float halfX=1,halfY=1;
 static float given[PIECES],lift[PIECES];
 // From 0 at 22 pieces to 1 at 58, the default. Pieces there lean on each other all
 // the time, so the sound keeps to real impacts and grows lower and rounder.
-static float packed;
+static float packed,packedTarget;
+// Every radius is stretched to suit the water. The page can scale them all.
+static float stretch=1,girth=1,crowd;
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
 // where 64 pieces would cover 87% of the water side by side. They cannot, so
 // a few ride on top. Fewer pieces keep that size and leave water between them.
 static float crowding(float x,float y){
- float covered=0;
+ float covered=.0001f;
  for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
- float most=.87f*4*x*y/covered,least=most*packed*beadCount/PIECES;
- return __builtin_sqrtf(most<1?most:least>1?least:1);
+ float most=.87f*4*x*y/covered,least=crowd*4*x*y;
+ least=(least>1?least:1)*girth*girth;
+ return __builtin_sqrtf(most<least?most:least);
 }
+static float radius(int i){float r=given[i]*stretch;return r<.6f?r:.6f;}
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
- float stretch=crowding(x,y);
+ stretch=crowding(x,y);
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;
-  float r=given[i]*stretch;
+  float r=radius(i);
   p->x*=(x-r)/(halfX-p->r);
   p->y*=(y-r)/(halfY-p->r);
   p->r=r;
@@ -187,18 +192,18 @@ static void wetWood(int i,float slip,float acceleration){
 static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
 static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
-static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0;
+static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0,currentGain=1,currentGainTarget=1;
 
 
 static float bounded(float value,float low,float high){
  return value<low?low:value>high?high:value;
 }
 void bowlPopulation(int count,float spread,int style,float magnets){
- beadCount=count<6?6:count>PIECES?PIECES:count;
+ beadCount=count<0?0:count>PIECES?PIECES:count;
  sizeSpread=bounded(spread,0,1.5f);
  mixStyle=style<0||style>2?0:style;
  magnetChance=bounded(magnets,0,1);
- populated=1;packed=s((beadCount-22)/36.f);
+ populated=1;packed=packedTarget=s((beadCount-22)/36.f);
 }
 int beadMaterial(int i){return wood[i].material;}
 void bowlFluid(float thickness,float floorRelief){
@@ -206,6 +211,8 @@ void bowlFluid(float thickness,float floorRelief){
  reliefTarget=bounded(floorRelief,-1,1);
  if(!wet){viscosity=viscosityTarget;relief=reliefTarget;}
 }
+// How strongly the water moves by itself.
+void bowlCurrent(float gain){currentGainTarget=bounded(gain,0,5);if(!wet)currentGain=currentGainTarget;}
 static void tuneWood(Timber *b,float pitch){
  b->pitch=pitch;
  tune(&b->body,bounded(b->bodyHz*pitch,20,.42*sr),b->bodyWidth);
@@ -224,11 +231,11 @@ void woodScale(int i,float ratio){
  if(!wet)tuneWood(b,b->pitchTarget);
 }
 void bowlMix(float timber,float water){
- woodGainTarget=bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,1.5f);
+ woodGainTarget=bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,4);
  if(!wet){woodGain=woodGainTarget;waterGainBowl=waterGainTarget;}
 }
 void waterBed(float level,float pitch,float width,float texture){
- bedLevelTarget=bounded(level,0,1.5f);bedTextureTarget=bounded(texture,0,2);
+ bedLevelTarget=bounded(level,0,4);bedTextureTarget=bounded(texture,0,2);
  bedPitchTarget=bounded(pitch,.5f,2);bedWidthTarget=bounded(width,.25f,2);
  if(!wet){
   bedLevel=bedLevelTarget;bedTexture=bedTextureTarget;
@@ -284,6 +291,37 @@ static int pickMaterial(U *rng){
  }
  return FACETED_GLASS;
 }
+// What a piece weighs, how it moves and how it rings, from its size and finish.
+static void carve(int i){
+ Timber *b=wood+i;
+ const BeadMaterial *m=materials+b->material;
+ float r=given[i],depth=s((r-.16f)/.06f),large=s((r-.22f)/.08f);
+ b->mass=r*r*(1+.85f*depth)*m->mass*b->weight;
+ b->drag=(1-.50f*depth-.14f*large)*m->mobility;
+ b->drift=(1-.61f*depth-.15f*large)*m->mobility;
+ b->softness=depth+.14f*large;
+ float f=(76+17*b->draw[0])/r*(1-.24f*depth)*m->pitch;
+ b->bodyHz=f*1.35f;b->bodyWidth=(49+21*b->draw[1])*(1-.46f*depth)*m->bandwidth;
+ b->edgeHz=f*(1.92+.38*b->draw[2]);b->edgeWidth=(79-22*depth)*m->bandwidth;
+ b->grainHz=3.6f*f;
+}
+// Give the larger bodies a lower, longer note. Keep a little more of
+// the original edge so the contact still reads through the water.
+static void voice(int i){
+ Timber *b=wood+i;
+ b->bodyHz*=b->lowered;b->edgeHz*=b->lowered;b->grainHz*=b->lowered;
+ float size=s((given[i]-.17f)/.055f);
+ b->bodyHz*=1-.32f*size;
+ b->edgeHz*=1-.21f*size;
+ b->grainHz*=1-.12f*size;
+ // A narrower body mode loses attack level, so restore part of that energy.
+ float low=s((460-b->bodyHz)/260);
+ b->bodyWidth*=(1-.32f*low)*(1-.28f*size);
+ b->bodyGain=.126f*(1+1.35f*low)*(1+.25f*size)*(1+.55f*packed);
+ b->bodyHz*=1-.36f*packed;b->edgeHz*=1-.45f*packed;b->grainHz*=1-.5f*packed;
+ b->softness+=.55f*packed*(1-b->softness);
+ tuneWood(b,b->pitchTarget);
+}
 // Give the lower voices room even when the size draw is tightly clustered.
 // Rank once at startup, then voice the larger pieces by actual radius.
 static void voiceBowl(void){
@@ -296,33 +334,18 @@ static void voiceBowl(void){
    rank+=original[j]<original[i]||(original[j]==original[i]&&j<i);
   if(rank<(beadCount-1)/2){
    float ceilingHz=140+105*curve(original[i]/520)+1180.f*rank/beadCount;
-   if(b->bodyHz>ceilingHz){
-    float ratio=ceilingHz/b->bodyHz;
-    b->bodyHz=ceilingHz;b->edgeHz*=ratio;b->grainHz*=ratio;
-   }
+   if(b->bodyHz>ceilingHz)b->lowered=ceilingHz/b->bodyHz;
   }
-  // Give the larger bodies a lower, longer note. Keep a little more of
-  // the original edge so the contact still reads through the water.
-  float size=s((poses[i].r-.17f)/.055f);
-  float ratio=1-.32f*size;
-  b->bodyHz*=ratio;
-  b->edgeHz*=1-.21f*size;
-  b->grainHz*=1-.12f*size;
-  // A narrower body mode loses attack level, so restore part of that energy.
-  float low=s((460-b->bodyHz)/260);
-  b->bodyWidth*=(1-.32f*low)*(1-.28f*size);
-  b->bodyGain=.126f*(1+1.35f*low)*(1+.25f*size)*(1+.55f*packed);
-  b->bodyHz*=1-.36f*packed;b->edgeHz*=1-.45f*packed;b->grainHz*=1-.5f*packed;
-  b->softness+=.55f*packed*(1-b->softness);
-  tuneWood(b,1);
+  voice(i);
  }
 }
-static void bowlInit(U key){
- waterSeed=(key^0x5415b23u)|1;
- poolSeed=key^0xbead51;if(!poolSeed)poolSeed=17;
+// Independent field clocks leave the population and splash draws alone.
+static void magnetise(Timber *b){
+ b->fieldStrength=.64f+.66f*rand1(&b->fieldSeed);
+ b->reach=.19f+.16f*rand1(&b->fieldSeed);
+}
+static void populate(U key){
  U materialSeed=(key^0x795261bdu)|1;
- for(int i=0;i<beadCount;i++)patches[i].remaining=.1f+.9f*waterRand();
- patches[PIECES].remaining=.1f+.9f*waterRand();
  for(int i=0;i<beadCount;i++){
   float a=i*.381966f,d=.226f*__builtin_sqrtf(i+.35f);
   FloatPose *p=poses+i;Timber *b=wood+i;
@@ -344,29 +367,29 @@ static void bowlInit(U key){
    p->x=distance*sine(az);p->y=distance*sine(az+.25);
    b->material=pickMaterial(&materialSeed);
    if(b->material==MAGNET){
-    b->polarity=rand1(&materialSeed)<.5f?-1:1;
+    b->polarity=rand1(&materialSeed)<.5f?-1:1;b->charge=1;
     b->flipAt=t+1.2+7*rand1(&materialSeed);
-    // Independent field clocks leave the population and splash draws alone.
     b->fieldSeed=(key^((i+1)*0x9e3779b9u))|1;
-    b->fieldStrength=.64f+.66f*rand1(&b->fieldSeed);
-    b->reach=.19f+.16f*rand1(&b->fieldSeed);
+    magnetise(b);
    }
   }
   given[i]=p->r;
-  const BeadMaterial *m=materials+b->material;
-  float depth=s((p->r-.16f)/.06f);
-  float large=s((p->r-.22f)/.08f);
-  b->mass=p->r*p->r*(1+.85f*depth)*m->mass;
-  b->drag=(1-.50f*depth-.14f*large)*m->mobility;
-  b->drift=(1-.61f*depth-.15f*large)*m->mobility;
-  b->softness=depth+.14f*large;
-  float f=(76+17*poolRand())/p->r*(1-.24f*depth)*m->pitch;
-  b->bodyHz=f*1.35f;b->bodyWidth=(49+21*poolRand())*(1-.46f*depth)*m->bandwidth;
-  b->edgeHz=f*(1.92+.38*poolRand());b->edgeWidth=(79-22*depth)*m->bandwidth;
-  b->grainHz=3.6f*f;b->pitchTarget=1;
+  for(int k=0;k<3;k++)b->draw[k]=poolRand();
+  b->weight=b->lowered=b->pitchTarget=1;b->bounce=materials[b->material].bounce;
   b->last=-1;
+  carve(i);
  }
  voiceBowl();
+ float covered=.0001f;
+ for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
+ crowd=.87f*packed*beadCount/(64*covered);
+}
+static void bowlInit(U key){
+ waterSeed=(key^0x5415b23u)|1;
+ poolSeed=key^0xbead51;if(!poolSeed)poolSeed=17;
+ for(int i=0;i<beadCount;i++)patches[i].remaining=.1f+.9f*waterRand();
+ patches[PIECES].remaining=.1f+.9f*waterRand();
+ populate(key);
  tune(glass,879,12);tune(glass+1,2037,22);
  tuneBed(1,1);
  tune(magnetModes,1730,210);tune(magnetModes+1,3280,660);
@@ -451,6 +474,8 @@ static void poolStep(void){
  if(bedPitch!=bedPitchTarget||bedWidth!=bedWidthTarget)
   tuneBed(approach(bedPitch,bedPitchTarget,.06f),approach(bedWidth,bedWidthTarget,.06f));
  viscosity=approach(viscosity,viscosityTarget,.025f);
+ currentGain=approach(currentGain,currentGainTarget,.025f);
+ packed=approach(packed,packedTarget,.004f);
  relief=approach(relief,reliefTarget,.025f);
  float fluidRate=1/(.35f+.65f*viscosity);
  float ux=curve(37*dragX)*fluidRate,uy=curve(37*dragY)*fluidRate;
@@ -473,19 +498,20 @@ static void poolStep(void){
       (.52f+carried+.75f*draining)*(1+.8f*packed),curve(1.4f*travel+draining+spill*15)*(1-.6f*packed),
       spray*(1-.6f*packed),trail);
  pressure*=.86f;
- float current=(.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl))*(1-.4f*packed);
+ float current=(.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl))*(1-.4f*packed)*currentGain;
  float energy=0,spread=0,where=0;
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
   float x=p->x-px,y=p->y-py,d2=x*x+y*y;
   float catchment=1/(1+10*d2);
   float push=held?5*s(1-d2/.065f):0;
-  float vx=.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
-  float vy=.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
-  float oldX=b->dx,oldY=b->dy;
+  float vx=currentGain*.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
+  float vy=currentGain*.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
+  float oldX=b->dx,oldY=b->dy,full=radius(i);
+  if(absf(full-p->r)>1e-5f)p->r+=.05f*(full-p->r);
   float shoal=relief*(.55f*sine(.34f*p->x+.19f*p->y)+.45f*sine(.16f*p->x-.52f*p->y+.12f));
   float floorDrag=bounded(.3f+.7f*viscosity+.45f*shoal,.25f,3.6f);
-  if(b->polarity&&t>=b->flipAt){
+  if(b->charge==1&&t>=b->flipAt){
    b->polarity=-b->polarity;
    float dwell=rand1(&b->fieldSeed);
    b->flipAt=t+1.4+8*dwell*dwell;
@@ -493,6 +519,10 @@ static void poolStep(void){
   if(i==grabbed){
    b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r);
    b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r);
+   b->homeX=p->x;b->homeY=p->y;
+  }else if(b->still){
+   b->dx=followGrab(p->x,b->dx,b->homeX,halfX-p->r);
+   b->dy=followGrab(p->y,b->dy,b->homeY,halfY-p->r);
   }else{
    b->dx+=b->drag*(.018f*(b->drift*vx-b->dx*floorDrag+push*x)+.185f*b->drift*catchment*ux);
    b->dy+=b->drag*(.018f*(b->drift*vy-b->dy*floorDrag+push*y)+.185f*b->drift*catchment*uy);
@@ -520,8 +550,8 @@ static void poolStep(void){
    float above=lift[j]-lift[i];
    if(above)r=__builtin_sqrtf(r*r>above*above?r*r-above*above:0);
    int polarity=b->polarity*c->polarity;
-   unsigned long long contact=1ull<<j;
-   if(polarity>=0||d>r+.055f)magneticLatch[i]&=~contact;
+   unsigned long long contact=1ull<<(j&63),*latch=&magneticLatch[i][j>>6];
+   if(polarity>=0||d>r+.055f)*latch&=~contact;
    float reach=.5f*(b->reach+c->reach);
    if(d>=r&&(!polarity||d>r+reach))continue;
    x/=d;y/=d;
@@ -539,11 +569,11 @@ static void poolStep(void){
    float tangent=absf((b->dy-c->dy)*x-(b->dx-c->dx)*y+b->spin*p->r+c->spin*q->r);
    displace(i,j,v,tangent,screenPan(p->x+p->r*x,p->y+p->r*y));
    knock(i,v,tangent,0);knock(j,v,tangent,0);
-   float bounce=1+.5f*(materials[b->material].bounce+materials[c->material].bounce);
+   float bounce=1+.5f*(b->bounce+c->bounce);
    if(polarity<0){
     bounce=1.12f;
-    if(!(magneticLatch[i]&contact)){
-     magneticLatch[i]|=contact;
+    if(!(*latch&contact)){
+     *latch|=contact;
      if(v>.16f&&t-lastMagneticHit>.095+.7*packed){
       magneticClick+=(.16f-.1f*packed)*curve(1.6f*v);
       magneticPan=screenPan((p->x+q->x)*.5f,(p->y+q->y)*.5f);

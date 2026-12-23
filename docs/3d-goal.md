@@ -1,6 +1,6 @@
 # Moonlit Cove · 3D bowl
 
-Keep the original 2D scene selectable. A single fixed light and a gently tilted perspective make the same beads float on luminous water. Playback starts in Midnight 3D. Azure is the brighter alternative.
+A single fixed light and a gently tilted perspective make the beads float on luminous water. Playback starts at night. Day is the brighter alternative. The original 2D bowl was removed once this one replaced it.
 
 ## Motion and sound
 - [x] Locate the authoritative 120 Hz simulation, independent magnet flips, contacts and audio in `bowl.h`.
@@ -11,8 +11,9 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 - [x] Use the same camera for stereo projection, the visible bowl and picking.
 
 ## Picture and interaction
-- [x] Start playback in Midnight 3D. Keep the painted 2D bowl selectable and use it automatically if WebGL2 fails.
-- [x] Toggle between 2D and the last 3D look in one tap. Prepare the destination asynchronously while the current bowl keeps moving, then show its first complete frame without a loading screen. Keep audio and magnet timing continuous, respect rapid changes of mind and retain the painted view if preparation fails.
+- [x] Start playback at night. If WebGL2 fails or its context is lost, keep the sound going over the cove, say so, and return when the context does.
+- [x] Prepare the bowl while the cove is on screen and the sound plays, then show its first complete frame without a loading screen.
+- [x] Add, remove and change any piece by hand while it plays, up to 96.
 - [x] Fit a locked perspective to portrait and landscape. Unproject drag and stir input.
 - [x] Light rotating material detail and a wet coat for all 11 finishes.
 - [x] Render depth gradients, caustics, refraction, contact shadows, menisci and wakes.
@@ -23,7 +24,7 @@ Keep the original 2D scene selectable. A single fixed light and a gently tilted 
 
 ## Performance and verification
 - [x] Adapt resolution and update rates, handle reduced motion, pause, background and context loss.
-- [x] Exercise 3D touch, resize, mode switching, fallback and all existing browser checks.
+- [x] Exercise 3D touch, resize, night and day, context loss and all existing browser checks.
 - [x] Build and verify standalone and packaged releases. Document use and limitations.
 - [x] Profile frame pacing under sustained movement and at rest. Identify test hardware.
 - [ ] Verify sustained phone performance, thermal behaviour and power use on physical hardware.
@@ -36,15 +37,13 @@ Compared CHECK builds from `0b6108c` and the snapshot extension over two 30-seco
 
 ## Stereo specification
 
-Use the projected water-plane x coordinate for bead bodies, magnet snaps, impacts and local water. Nearer sources get up to 12% more direct level, farther sources send up to 32% more to the room. Early wall returns arrive at 3.2, 6.7 and 10.3 ms, with a quieter opposite-side return. Keep the late room diffuse. Room reverb at zero must silence all returns. The 2D mix stays unchanged.
+Use the projected water-plane x coordinate for bead bodies, magnet snaps, impacts and local water. Nearer sources get up to 12% more direct level, farther sources send up to 32% more to the room. Early wall returns arrive at 3.2, 6.7 and 10.3 ms, with a quieter opposite-side return. Keep the late room diffuse. Room reverb at zero must silence all returns.
 
 `test_spatial.mjs` measures the shared mixer and room at 44.1, 48 and 96 kHz. At 48 kHz the lateral probes gave a 7.7 dB direct channel difference, with early energy biased to the same side. This is a stereo speaker mix, without headphone-specific HRTFs.
 
 ## How the picture works
 
-Tap Play to enter Midnight. Tap **2D** in the upper left to see the painted bowl or **3D** to switch back. The button remembers the last 3D look for this page session. Tap the water to bring back hidden controls. Use **Settings → Bowl view** to choose the look.
-
-Midnight is the darker 3D look with blue light at the waterline, violet wood and a warm carved rim. Azure uses the same single fixed lighting arrangement with brighter water. Append `#2d` to start in the painted view. Existing `#3d` links still open Midnight.
+Night is the darker look, with blue light at the waterline, violet wood and a warm carved rim. Day uses the same single fixed lighting arrangement with brighter water. **Light** switches between them.
 
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
 - [Forward shading](../bowl-shading.js) writes linear HDR colour at canvas resolution. Each piece carries a full orientation: it rolls with travel, rocks with the water slope and settles over 0.22 seconds. Grain, bores, facets and marks are cut from solid space, so rolling brings the far side into view. Cut stones trace each colour through 13 pairs of facets. Jade, ivory and glass march the lamp through their volume.
@@ -52,14 +51,16 @@ Midnight is the darker 3D look with blue light at the waterline, violet wood and
 - **Surface and foam** come from the fluid solver. A half-resolution pass turns its height into slopes and ripples round moving pieces. Reflections and glints have a stylised hard edge. Foam rides the flow, breaks into bubbles and fades with a 1.1-second time constant.
 - **Waterlines** are simulated at eight points round every piece. Water climbs the leading side, sloshes, and sinks. It leaves foam and a wet film that drains. Wood, jade and ivory have pores: dull pits when dry, glossy drops when wet.
 - **Crowding** past 22 pieces grows the radii towards 87% nominal cover. Pieces squeezed from both sides rise over their neighbours, up to 0.85 of their radius, and sink back when there is room. Bowls of 22 or fewer stay flat.
-- **Per-piece data** lives in one 64 × 12 float texture, with eight nearest neighbours for shadows and mirror images. A depth-only pass skips water hidden behind pieces.
-- **Fluorescent marks** are chosen by the bowl seed: seven sites per piece, six shapes, five dyes. The gel has thickness and slope. A key lamp and a circling tube light it through a moving film of water, and its glow feeds the cascades. Under Azure the marks are nearly plain paint.
+- **Per-piece data** lives in one 96 × 14 float texture, with eight nearest neighbours for shadows and mirror images. A depth-only pass skips water hidden behind pieces.
+- **Fluorescent marks** are chosen by the bowl seed: seven sites per piece, six shapes, five dyes. The gel has thickness and slope. A key lamp and a circling tube light it through a moving film of water, and its glow feeds the cascades. By day the marks are nearly plain paint.
 - [Frame](../bowl-frame.js) turns the scene into the picture. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR. There is no temporal pass: it left ghosts behind moving pieces.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
 - [Projected HRC](../radiance.js) packs four directional fields into a half-float atlas. It extends dyadic rays, then merges angular cones, drawing only the part of each quadrant the bowl covers. Sources are never narrower than the grid can carry and every lookup is a cubic B-spline, so light follows a bead without stepping between texels. The transport domain is a water-plane cross-section. It cannot resolve stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
 - **Diffuse bounce** uses the previous light update. Each bead samples the flow-adjusted irradiance just outside its surface, tints it with its material colour and returns a bounded fraction to the next solve. A cold start, resize or long gap clears this contribution. Extinction scales with cell length so a bead stays similarly opaque as resolution changes.
 - **Lighting budget** ranges from 64 × 64 at 30 Hz to 256 × 256 at 60 Hz during interaction, and 12 Hz at rest. The default tier solves 128 × 128 on every displayed frame.
-- The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock. Switching the view never reseeds the bowl.
+- The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock.
+
+- **Paint, marks and size** belong to the piece, by number. What the view remembers, such as roll and wetness, follows the piece when others come and go. The pictures in the tray are taken from this renderer.
 
 ## Reproduce
 
@@ -114,14 +115,10 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 - The standalone and minified builds passed `test_lagoon.py` on Chromium. All existing browser checks passed, including both shoreline resize paths, playback and activation, touch, background audio and offline recovery. Desktop WebKit 27.2 rendered the packaged scene under a mobile viewport, resized it and switched to the painted view.
 - The headless `compare`, `water-test`, `stir-test`, `room-test` and `materials-test` runs passed. The stereo and HRC probes passed separately.
 
-## Switching without a loading screen
+## Arriving without a loading screen
 
-The first 3D request starts shader compilation and bakes the grain in a worker. Browsers without workers can bake in short batches. The first return to 2D builds any missing bead and lamp textures across frames. Subsequent switches reuse these assets. The visible canvas, picking and stereo projection change together after the destination draws the current poses. An active drag stays in its original view through release.
-
-In earlier desktop tests at 390 × 844 CSS pixels and DPR 2, the packaged page took 76 ms in Chromium and 60 ms in WebKit to switch from 2D to 3D for the first time. Starting from Midnight, the first switch to 2D took 68 ms and 66 ms respectively. With workers disabled, the 3D switch took 209 ms and 207 ms. These measurements cover the click through the canvas visibility change on this Mac.
-
-`test_switch.py` holds back the worker response and verifies that the painted bowl and audio keep advancing, a canceled request stays canceled, and each destination has drawn before it becomes visible. Both builds passed with one audio worklet and one texture bake. Repeat switches measured 14–35 ms in the final Chromium run. Blocking WebGL2 separately left the painted view and audio running in both browsers.
+Playback starts the shaders and bakes the grain in a worker while the cove stays on screen. The bowl appears once it has drawn the current poses. `test_switch.py` holds the worker's answer back and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
 
 ## Physical phone verification remaining
 
-No phone was available for this run. Keep display brightness, ambient conditions and the audio mix fixed. On a connected phone, set **Picture → Keep cove visible** and compare the same bead count and gesture sequence across the painted view and each 3D profile. Record model, OS, browser, refresh rate, elapsed time, frame intervals, thermal state and measured power for an active segment and an idle segment. Compare early and late samples after the device warms up. Check stereo placement and audible dropouts during the same run. Keep these results separate from the desktop table.
+No phone was available for this run. Keep display brightness, ambient conditions and the audio mix fixed. On a connected phone, set **Rest → When left alone, go dark** to **Never** and compare the same number of balls and gestures across the **Detail** settings. Record model, OS, browser, refresh rate, elapsed time, frame intervals, thermal state and measured power for an active segment and an idle segment. Compare early and late samples after the device warms up. Check stereo placement and audible dropouts during the same run. Keep these results separate from the desktop table.

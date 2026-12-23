@@ -17,16 +17,28 @@ An endless island nocturne. The browser plays a small C instrument as WebAssembl
 
 ### The bowl
 
-Playback starts in **Midnight · 3D**. Tap **2D** in the upper left to switch to the painted bowl and **3D** to switch back. The current bowl keeps moving while the next view prepares. Tap the water to reveal hidden controls.
+Tap **Play** and the cove opens into a bowl of balls under ultraviolet lamps. Everything in it is yours to touch.
 
-Under **Settings → Bowl view**, choose **Midnight · 3D** for a violet bowl under ultraviolet lamps, **Azure · 3D** for bright shallows, or **Painted · 2D** for the original scene. The quick switch remembers your last 3D look until you reload. Append `#2d` to the page URL to start in the painted view. Both 3D looks use WebGL2 and fall back to the painted view if needed.
+| Do this | To |
+| --- | --- |
+| Drag a ball, or drag the water | Throw it, or stir |
+| Pull a ball out of the tray at the bottom | Drop it wherever you let go |
+| Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
+| **Scoop**, then sweep | Take balls out |
+| Tap a ball | Change its size, material, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
+| Scroll over a ball, or pull its ring | Resize it |
+| **Shake**, **New**, **Undo** | Rattle the bowl, deal another, take back the last thing |
 
-The bowl starts nearly full, with 58 pieces and water in the gaps. Squeezed pieces ride up over their neighbours and slide back. Lower **Bead count** under **Bowl tuning** for open water.
+The five buttons at the side open **Bowl**, **Water**, **Light**, **Sound** and **Rest**. Drag anywhere on a bar to set it and double-click to put it back. **Bowl** has six ready-made bowls. The bowl and the settings stay on your device for the next visit. `Ctrl`/`⌘` + `Z` undoes, `Delete` takes out the chosen ball and `Escape` puts the tool down.
 
-In 3D the pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow in Midnight and look like plain paint in Azure.
+The scene needs WebGL2. Without it the sound still plays over the cove.
 
-**3D quality** adjusts the work spent on light and water. Adaptive targets 60 frames per second during interaction. Battery saver targets 30. High detail raises the pixel budget. All three slow down when untouched. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.
+The bowl starts nearly full, with 58 pieces and water in the gaps. Squeezed pieces ride up over their neighbours and slide back. Lower **Balls** for open water, or fill the bowl up to 96.
 
-Stir the bowl and listen as the beads settle. Open **Settings → Bowl tuning** to adjust **Room reverb** and **Water rustle**. Bring in a distant shore or a chord with **Opening surf** and **Drone volume**.
+The pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow at night and look like plain paint by day.
+
+**Rest → Detail** adjusts the work spent on light and water. Automatic targets 60 frames per second during interaction. Saver targets 30. High raises the pixel budget. All three slow down when untouched. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.
+
+Stir the bowl and listen as the beads settle. Under **Sound**, set the **Echo** of the room and the **Water**, or bring in a distant shore or a chord with **Surf** and **Drone**.
 
 Floating wood uses a 120 Hz disc simulation, contact-driven resonators and air-pocket acoustics. The [methodology](docs/bowl.md) follows each stage through `bowl.h` and identifies the ear-tuned parts. [Mirtich & Canny, rigid-body impulses](https://people.eecs.berkeley.edu/~jfc/mirtich/impulse.html) · [van den Doel, Kry & Pai, *FoleyAutomatic*](https://www.cs.ubc.ca/labs/lci/papers/docs2001/van-foleyautomatic.pdf) · [Minnaert, bubble resonance](https://doi.org/10.1080/14786443309462277) · [Moss et al., *Sounding Liquids*](https://doi.org/10.1145/1805964.1805965)

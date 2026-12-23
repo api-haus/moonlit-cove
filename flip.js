@@ -54,7 +54,7 @@ function createBowlFlow(bounds, longSide){
    }
   }
  }
- let last,hand,stroke;
+ let hand,stroke;
  function touch(X,Y){
   if(X===undefined){hand=null;return}
   if(hand){
@@ -63,7 +63,8 @@ function createBowlFlow(bounds, longSide){
   }
   hand=[X,Y]
  }
- function step(poses,dt,viscosity){
+ // last holds the poses of the previous step, piece for piece.
+ function step(poses,last,dt,viscosity){
   // Staggered grid. The first interior cell is centred at (1,1).
   u.fill(0);v.fill(0);massU.fill(0);massV.fill(0);density.fill(0);
   scatter(u,massU,vx,.5,0);
@@ -74,7 +75,6 @@ function createBowlFlow(bounds, longSide){
    if(massV[i])v[i]/=massV[i]
   }
   du.set(u);dv.set(v);
-  last??=poses.slice();
   for(let i=0;i<poses.length;i+=5){
    push(poses[i],poses[i+1],poses[i+2]*1.55,(poses[i]-last[i])/dt,(poses[i+1]-last[i+1])/dt,poses[i+4],dt)
   }

@@ -1,150 +1,94 @@
-"""Painted bowl, real AudioWorklet, stir, pause, release and disable."""
-from playwright.sync_api import sync_playwright
+"""Every gesture in the bowl, by mouse and by finger, on the real page."""
+import json, sys
 from pathlib import Path
-import sys
+from playwright.sync_api import sync_playwright
 
 target=sys.argv[1] if len(sys.argv)>1 else 'Moonlit Cove.html'
 url=target if target.startswith(('http://','https://')) else Path(target).resolve().as_uri()
+bad=[]
+def check(name,ok,info=''):
+    print('ok  ' if ok else 'FAIL',name,info)
+    if not ok:bad.append(name)
+
+def desktop(b,url):
+    c=b.new_context(viewport=dict(width=1280,height=800));p=c.new_page();e=[]
+    p.set_default_timeout(8000)
+    p.on('pageerror',lambda x:e.append(x.stack or str(x)))
+    def go():
+        p.goto(url);p.click('#action')
+        p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(700)
+    go();size=lambda:p.evaluate('toys.size');live=lambda:p.evaluate('toys.frame().ids.length')
+    n=size()
+    # tap adds one
+    p.click('[aria-label="Add Jade"]');p.mouse.move(500,300);p.mouse.down();p.mouse.up();p.wait_for_timeout(300)
+    check('tap adds one',size()==n+1==live(),(n,size(),live()))
+    # hold grows
+    p.mouse.move(700,330);p.mouse.down();p.wait_for_timeout(1300);r=p.evaluate('toys.get(toys.all().at(-1)).r');p.mouse.up();check('hold grows',r>.3,round(r,2))
+    # pour
+    k=size();p.click('[aria-label="Add Diamond"]');p.mouse.move(200,200);p.mouse.down()
+    for i in range(24):p.mouse.move(200+38*i,200+8*i);p.wait_for_timeout(12)
+    p.mouse.up();p.wait_for_timeout(300);check('drag pours',size()>k+3,(k,size()))
+    k2=size();p.click('[aria-label="Undo"]');p.wait_for_timeout(200);check('undo takes the whole pour back',size()==k==live(),(k2,size(),live()))
+    # scoop
+    p.click('[aria-label="Scoop out"]');p.mouse.move(150,250);p.mouse.down()
+    for i in range(20):p.mouse.move(150+45*i,250+10*i);p.wait_for_timeout(12)
+    p.mouse.up();p.wait_for_timeout(300);m=size();check('scoop removes a swathe',m<k-4 and live()==m,(k,m))
+    p.keyboard.press('Control+z');p.wait_for_timeout(300);check('ctrl z refills',size()==k==live(),size())
+    # pull out of the tray
+    p.keyboard.press('Escape');q=p.locator('[aria-label="Add Ivory"]').bounding_box();p.mouse.move(q['x']+30,q['y']+30);p.mouse.down()
+    for i in range(15):p.mouse.move(q['x']-10*i,q['y']-26*i);p.wait_for_timeout(16)
+    p.wait_for_timeout(500);d=p.evaluate("(()=>{const l=water.locate(toys.all().at(-1));return [l[0],l[1]]})()");p.mouse.up()
+    check('pulled ball follows the hand',size()==k+1 and abs(d[0]-(q['x']-140))<40 and abs(d[1]-(q['y']-364))<40,[round(v) for v in d]+[round(q['x']-140),round(q['y']-364)])
+    check('tool stays the hand',p.evaluate("document.body.dataset.tool")=='hand')
+    # card edits
+    pick=lambda x,y:p.evaluate("([x,y])=>{let b;for(const id of toys.all()){const l=water.locate(id);if(l&&(!b||Math.hypot(l[0]-x,l[1]-y)<Math.hypot(b[0]-x,b[1]-y)))b=[...l,id]}return b}",[x,y])
+    a=pick(420,360);p.mouse.click(a[0],a[1]);p.wait_for_timeout(200);check('tap opens the card',p.is_visible('#card'))
+    p.click('#card [aria-label="Obsidian"]');p.click('#card .dots [aria-label="#ff3b3b"]');p.click('#card [aria-label="Moon"]');p.click('#card [aria-label="Green"]')
+    p.get_by_role('slider',name='Size').fill('40');p.get_by_role('slider',name='Weight').fill('2');p.get_by_role('slider',name='Pitch').fill('-7');p.click('#card [aria-label="Hold still"]');p.click('#card [aria-label="Red pole"]')
+    s=p.evaluate("id=>toys.get(id)",a[3]);check('card changes the ball',(s['kind'],s['tint'],s['mark'],round(s['r'],2),s['weight'],s['pitch'],s['still'],s['charge'])==(8,0xff3b3b,2,.4,4,-7,1,2),json.dumps(s))
+    p.wait_for_timeout(700)
+    g=p.locator('#ring button').bounding_box();gx,gy=g['x']+22,g['y']+22;p.mouse.move(gx,gy);p.mouse.down();p.mouse.move(gx-50,gy-50,steps=6);p.mouse.up();check('ring pulls the size',p.evaluate("id=>toys.get(id).r",a[3])<.36)
+    p.click('#card >> text=Every ball');p.click('#card .dots [aria-label="#ffd21f"]');check('every ball at once',p.evaluate("toys.all().every(id=>toys.get(id).tint===0xffd21f)"));p.wait_for_timeout(300)
+    p.keyboard.press('Control+z');check('undo restores each colour',p.evaluate("new Set(toys.all().map(id=>toys.get(id).tint)).size")==2)
+    k=size();p.click('#card >> text=This ball');p.click('#card [aria-label="Copy"]');p.wait_for_timeout(200);check('copy',size()==k+1);p.click('#card [aria-label="Take out"]');p.wait_for_timeout(200);check('take out',size()==k and not p.is_visible('#card'))
+    # panels
+    p.click('#rail [data-topic=Bowl]')
+    for name,count in [('Pebbles',96),('A handful',12)]:
+        p.click(f'[aria-label="New bowl: {name}"]');p.wait_for_timeout(700);check(name,size()==count==live(),(size(),live()))
+    p.get_by_role('slider',name='Balls').fill('40');p.wait_for_timeout(300);check('ball count live',live()==40,live())
+    p.get_by_role('slider',name='Magnets').fill('100');check('magnets live',p.evaluate("toys.all().every(id=>toys.get(id).charge)"))
+    p.click('text=Empty the bowl');p.wait_for_timeout(300);check('empty',live()==0);p.keyboard.press('Control+z');p.wait_for_timeout(300);check('undo empty',live()==40,live())
+    p.click('#rail [data-topic=Water]');p.get_by_role('slider',name='Colour').fill('120');p.wait_for_timeout(400);p.get_by_role('slider',name='Colour').dblclick();check('double click resets',p.evaluate('world.hue')==0)
+    p.click('#rail [data-topic=Light]');p.click('#sky [value=day]');p.wait_for_timeout(500);p.click('#sky [value=night]')
+    p.click('#close');p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
+    before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
+    p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',size()==58 and p.evaluate('session.seed')!=before[1],size())
+    check('desktop picture',p.evaluate("lagoon.getContext('webgl2').getError()")==0 and not e,e[:3])
+    c.close()
+
+def phone(b,url):
+    c=b.new_context(viewport=dict(width=390,height=844),has_touch=True,device_scale_factor=2);p=c.new_page();e=[]
+    p.set_default_timeout(8000)
+    p.on('pageerror',lambda x:e.append(x.stack or str(x)))
+    p.goto(url);p.tap('#action')
+    p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(1500)
+    cl=c.new_cdp_session(p)
+    def touch(kind,*pt):cl.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=[dict(x=pt[0],y=pt[1])] if pt else []))
+    n=p.evaluate('toys.size');q=p.locator('[aria-label="Add Cocobolo"]').bounding_box();x,y=q['x']+30,q['y']+30
+    touch('Start',x,y)
+    for i in range(16):touch('Move',x+2*i,y-24*i);p.wait_for_timeout(20)
+    p.wait_for_timeout(300);touch('End');check('pulled out of the tray by finger',p.evaluate('toys.size')==n+1,n)
+    a=p.evaluate("(()=>{let b;for(const id of toys.all()){const l=water.locate(id);if(l&&(!b||Math.hypot(l[0]-190,l[1]-280)<Math.hypot(b[0]-190,b[1]-280)))b=l}return b})()")
+    p.touchscreen.tap(a[0],a[1]);p.wait_for_timeout(500);check('a tap opens the card',p.is_visible('#card'))
+    p.tap('#card .shut');p.tap('#rail [data-topic=Water]');p.wait_for_timeout(300)
+    check('phone page fits',p.evaluate('document.documentElement.scrollWidth')<=390 and not e,e[:3])
+    c.close()
+
 with sync_playwright() as pw:
     exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'),None)
-    b=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--mute-audio'])
-    for w,h in [(1080,680),(390,790)]:
-        p=b.new_page(viewport=dict(width=w,height=h), has_touch=w<500)
-        p.set_default_timeout(7800);errors=[]
-        p.on('pageerror',lambda e:errors.append(str(e)))
-        p.add_init_script('''
-            window.AudioWorkletNode=class extends AudioWorkletNode {
-                constructor(...args){
-                    super(...args);
-                    this.port.addEventListener('message',({data})=>{
-                        if(data.poses)window.beadPoses=data.poses;
-                    });
-                }
-            };
-        ''')
-        p.goto(url.split('#')[0]+'#2d')
-        assert p.is_checked('#pool')
-        expected_count=11 if w>500 else 58
-        if expected_count!=58:
-            p.click('#settings')
-            p.get_by_text('Bowl tuning', exact=True).click()
-            p.get_by_text('Next bowl', exact=True).click()
-            magnets = p.get_by_role('slider', name='Magnet chance')
-            assert magnets.input_value() == '42'
-            magnets.fill('100')
-            assert magnets.get_attribute('aria-valuetext') == '100%'
-            p.get_by_role('slider', name='Bead count').fill(str(expected_count))
-            p.get_by_label('Material mix').select_option('2')
-            p.get_by_text('Next bowl', exact=True).click()
-            p.get_by_text('Bowl tuning', exact=True).click()
-            p.click('#close')
-        p.click('#action')
-        p.wait_for_selector('body.playing',state='attached')
-        p.wait_for_function('document.querySelector("#basin").width===innerWidth && document.querySelector("#basin").height===innerHeight')
-        # Count timber draws per frame. Each shape has its own tile while
-        # all beads share the lighting, lamp and shadow tiles.
-        p.evaluate("""() => {
-            const c=document.querySelector('#basin').getContext('2d')
-            const draw=c.drawImage,clear=c.clearRect,sizes=new Map()
-            c.clearRect=function(...args){
-                window.radii=[...sizes.values()].filter(Boolean)
-                sizes.clear()
-                return clear.apply(this,args)
-            }
-            c.drawImage=function(texture,x,y,w,h){
-                if(w<400)sizes.set(texture,sizes.has(texture)?0:w/900)
-                return draw.call(this,texture,x,y,w,h)
-            }
-        }""")
-        p.wait_for_timeout(2200)
-        sizes=p.evaluate("window.radii")
-        assert len(sizes)==expected_count and max(sizes)-min(sizes)>.015
-        p.evaluate("""() => {
-            window.strokes=[]
-            const send=MessagePort.prototype.postMessage
-            MessagePort.prototype.postMessage=function(m,...args){
-                if(m?.stir)strokes.push(m.stir)
-                return send.call(this,m,...args)
-            }
-        }""")
-        if w<500:
-            client=p.context.new_cdp_session(p)
-            for k in range(15):
-                client.send("Input.dispatchTouchEvent",dict(
-                    type="touchStart" if k==0 else "touchMove",
-                    touchPoints=[dict(x=(.025+k*.065)*w,y=.12*h)]))
-            client.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
-        else:
-            p.mouse.move(.02*w,.15*h)
-            p.mouse.down()
-            p.mouse.move(.96*w,.85*h,steps=22)
-            p.mouse.up()
-        assert p.evaluate("strokes.length>3 && strokes[0][2] && !strokes.at(-1)[2]")
-        # Use the live pose of a large bead to grab it on screens of both sizes.
-        x,y,r,index=p.evaluate('''() => {
-            const scale=Math.min(innerWidth,innerHeight)/2;
-            let index=0;
-            for(let i=5;i<beadPoses.length;i+=5){
-                if(beadPoses[i+2]>beadPoses[index+2])index=i;
-            }
-            return [innerWidth/2+beadPoses[index]*scale,innerHeight/2+beadPoses[index+1]*scale,
-                    beadPoses[index+2]*scale,index];
-        }''')
-        tx=max(r+4,min(w-r-4,x+(w*.17 if x<w/2 else -w*.17)))
-        ty=max(r+4,min(h-r-4,y+(h*.12 if y<h/2 else -h*.12)))
-        if w<500:
-            client.send("Input.dispatchTouchEvent",dict(type="touchStart",touchPoints=[dict(x=x,y=y)]))
-            client.send("Input.dispatchTouchEvent",dict(type="touchMove",touchPoints=[dict(x=tx,y=ty)]))
-        else:
-            p.mouse.move(x,y)
-            p.mouse.down()
-            p.mouse.move(tx,ty,steps=8)
-        assert p.locator('body.holding-bead').count()==1
-        p.wait_for_function('''([x,y,index]) => {
-            const scale=Math.min(innerWidth,innerHeight)/2;
-            return Math.hypot(innerWidth/2+beadPoses[index]*scale-x,
-                              innerHeight/2+beadPoses[index+1]*scale-y) < .11*scale;
-        }''',arg=[tx,ty,index])
-        if w<500:
-            client.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
-        else:
-            p.mouse.up()
-        assert p.locator('body.holding-bead').count()==0
-
-        p.wait_for_timeout(900)
-        assert p.locator('body.pool.playing').count()==1
-        p.click('#settings')
-        p.get_by_text('Bowl tuning', exact=True).click()
-        p.get_by_label('Mood').select_option('1')
-        p.get_by_label('Palette').select_option('3')
-        for label, value, readout in [
-            ('Room reverb', '0', '0%'), ('Water rustle', '36', '36%'),
-            ('Water viscosity', '170', '170%'), ('Floor relief', '-42', '-42%'),
-            ('Wood volume', '0', '0%'), ('Water volume', '137', '137%'),
-            ('Wood median pitch', '-5.5', '-5.5 st'), ('Wood pitch spread', '0', '0%'),
-            ('Bed volume', '66', '66%'), ('Bed tone', '5', '+5 st'),
-            ('Bed bandwidth', '52', '52%'), ('Bed texture', '180', '180%'),
-        ]:
-            slider = p.get_by_role('slider', name=label, exact=True)
-            slider.fill(value)
-            assert slider.get_attribute('aria-valuetext') == readout
-        p.get_by_text('Bowl tuning', exact=True).click()
-        p.click('#close')
-        p.screenshot(path=f'/tmp/bowl{w}.jpg')
-        p.click('#action')
-        p.wait_for_selector('body:not(.playing)',state='attached')
-        p.click('#action')
-        p.wait_for_selector('body.playing',state='attached')
-        p.click('#settings')
-        p.uncheck('#pool')
-        p.click('#close')
-        assert p.locator('body.playing:not(.pool)').count()==1
-        p.wait_for_function("getComputedStyle(document.querySelector('#basin')).opacity==='0'")
-        p.click('#settings')
-        p.check('#pool')
-        p.click('#close')
-        p.wait_for_function("getComputedStyle(document.querySelector('#basin')).opacity==='1'")
-        assert not errors, errors
-        print(w,'OK')
-        p.close()
+    b=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--mute-audio']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
+    desktop(b,url)
+    phone(b,url)
     b.close()
+assert not bad,bad
+print('Every gesture passed')

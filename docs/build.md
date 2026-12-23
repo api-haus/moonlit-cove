@@ -25,7 +25,7 @@ Open the site on HTTPS or localhost while online and give the service worker a m
 
 ## Local browser checks
 
-From the repository root, use a virtual environment with Playwright and its matching Chromium. The scripts exercise activation and recovery, resize and renderer fallback, stirring by mouse and touch, and background playback under simulated visibility and media controls.
+From the repository root, use a virtual environment with Playwright and its matching Chromium. The scripts exercise activation and recovery, resize, every bowl gesture by mouse and touch, and background playback under simulated visibility and media controls.
 
 ```sh
 python3 -m venv .venv

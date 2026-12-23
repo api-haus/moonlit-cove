@@ -8,33 +8,18 @@
 :root{color-scheme:dark;--gold:#ffdbac;--fog:#d4e0ea;--rule:#c6dbe22b;--paper:#fff5e3}
 *{box-sizing:border-box}body{margin:0;background:black;color:var(--paper);font:16px/1.55 -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif}
 button,select,input{color:inherit;font:inherit;cursor:pointer}button{border:0;padding:10px 0;background:none;transition:color .3s}button:hover,button:focus-visible{color:var(--gold)}
-button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--gold);outline-offset:6px}[hidden]{display:none!important}
+button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:6px}[hidden]{display:none!important}
 html,body{overscroll-behavior:none}
 main{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none}
-body:not(.playing) main{cursor:pointer}.holding-bead{cursor:grabbing}#prefs{cursor:auto}
-#prefs{touch-action:pan-y pinch-zoom}
+body:not(.playing) main{cursor:pointer}
 #sea{overflow:hidden;position:fixed;width:100%;height:100%;inset:0;pointer-events:none;transition:opacity 4s;background:#060d1e}
 #sea canvas{position:absolute;inset:0;width:100%;height:100%}
-#depth{position:absolute;inset:-14% 0 0;opacity:0;transform:translateY(11%);transition:opacity 1.5s,transform 1.5s;background:radial-gradient(ellipse at 64% 32%,#01365975,transparent 49%),linear-gradient(#000412d9,#020421db 45%,#000915e8 85%,#00030b)}
-.playing #depth{opacity:1;transform:none;transition:opacity 5s ease,transform 4.5s cubic-bezier(.18,.7,.18,1)}
-#depth .veil{width:130%;height:128%;inset:-14% -15%}
-#depth .dust{width:110%;height:120%;inset:-10% -5%}
-.playing .veil{animation:drift 17s ease-in-out infinite alternate}
-.playing .dust{animation:rise 26s ease-in-out infinite alternate}
-@keyframes drift{from{transform:translate(-7%,6%) rotate(-3deg);opacity:.74}to{transform:translate(7%,-7%) rotate(4deg);opacity:.94}}
-@keyframes rise{from{transform:translate(-2%,7%)}to{transform:translate(2%,-7%)}}
-.dark #depth canvas{animation-play-state:paused}
 .playing main{transition:opacity 2.6s}
-.playing.quiet main{opacity:0;pointer-events:none}
-.playing #settings,.playing #action{opacity:.4;transition:opacity 1.8s}
-.playing #settings:is(:hover,:focus-visible),.playing #action:focus-visible{opacity:1}
 main{position:fixed;inset:0;transition:opacity 2.6s;--edge:clamp(12px,3vw,42px)}
 .dark #sea,.dark main,.dim main{opacity:0}.dark,.dim,.dim button,.dark button{cursor:none}.dim main,.dark main{pointer-events:none}
 body:not(.dark,.dim,.quiet) main,body:not(.dark) #sea{transition:opacity .55s}
 svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
-#settings,#close,#action{display:grid;place-items:center;padding:0;width:44px;height:44px}
-#settings{position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:max(var(--edge),env(safe-area-inset-top));color:#fff5e3cc;filter:drop-shadow(0 1px 3px #05101c)}
-#settings:hover,#settings:focus-visible{color:var(--gold)}
+#action{display:grid;place-items:center;padding:0;width:44px;height:44px}
 /* The whole water band is tappable. Its small reflection moves at display rate. */
 #action{position:absolute;left:0;top:70%;transform:translateY(calc(-50% - var(--pull,0px)));width:100%;height:clamp(104px,28%,380px);touch-action:pinch-zoom;-webkit-tap-highlight-color:transparent;--mark:clamp(100px,16vmin,152px)}
 @media (orientation:portrait){#action{top:56%;height:32%}}
@@ -61,49 +46,108 @@ svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:
 .dragging #action{transition:none}
 .playing #action:not(:hover,:focus-visible) .ink{opacity:.58}
 .playing #action:not(:hover,:focus-visible) .ripples{opacity:.36}
-.rangeHead{display:flex;align-items:center;justify-content:space-between}
-.small{font-size:17px}
-#stop{width:100%;border-top:1px solid var(--rule);margin-top:14px;padding-bottom:0;color:var(--gold)}
-aside{position:absolute;z-index:4;top:max(var(--edge),env(safe-area-inset-top));right:max(var(--edge),env(safe-area-inset-right));width:min(360px,92vw);padding:21px 25px 25px;background:#081527f9;box-shadow:0 18px 85px #000a;border:1px solid var(--rule);border-radius:22px;max-height:calc(100dvh - max(var(--edge),env(safe-area-inset-top)) - max(var(--edge),env(safe-area-inset-bottom)));overflow:auto}
-aside label,aside select{font-size:15px}aside p{margin:6px 0 12px;color:var(--fog);font-size:13px}
-aside .rangeHead{margin:15px 0 8px}aside .rangeHead:first-child{margin:0 0 15px;border-bottom:1px solid var(--rule);padding-bottom:10px}
-#close{padding:6px}output{font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;appearance:none;height:3px;margin:10px 0 14px;background:linear-gradient(90deg,var(--gold) var(--fill),#41535d var(--fill));accent-color:var(--gold)}
-input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--gold);border-radius:50%}
-select{background:#18262f;border:1px solid var(--rule);border-radius:12px;padding:7px 10px;color:#dee6df}input{accent-color:var(--gold)}
-#bowl-controls{margin:13px 0;color:var(--fog)}
-#bowl-controls summary{cursor:pointer;font-size:15px}
-#bowl-world{margin:12px 0 16px}
-#bowl-world p{margin:0 0 8px;color:#c2aebf;font-size:12px}
-#awakeRow{display:flex;gap:6px;margin-top:19px;font-size:14px}#error{color:var(--gold);font-size:14px;max-width:380px}#error:empty{display:none}
+#error{color:var(--gold);font-size:14px;max-width:380px}#error:empty{display:none}
 #error{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);padding:12px;background:#081527ed;border-radius:12px;width:min(360px,90vw)}
 @media (prefers-contrast:more){#action .ink,#action:is(:hover,:focus-visible) .ink,.playing #action:not(:hover,:focus-visible) .ink{opacity:1;fill:#fff}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-#sea #caustic{background:var(--bowl-water,#000119ab)}
-#sea :is(#caustic,#basin){opacity:0;transition:opacity 1.7s}
-.playing.pool #sea :is(#caustic,#basin){opacity:1}
 #sea #lagoon{display:none}
-.playing.pool.lagoon #sea #lagoon{display:block}
-.playing.pool.lagoon #sea :is(#caustic,#basin){display:none}
-#switchView{display:none;position:absolute;top:max(var(--edge),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left));width:44px;height:44px;padding:0;color:#fff5e3;opacity:.8}
-#switchView span{display:block;border-radius:14px;border:1px solid #fff5e369;background:#081527a6;line-height:26px;font-size:13px;font-weight:600;letter-spacing:.04em}
-.playing.pool #switchView{display:block}
-.playing.pool #switchView:is(:hover,:focus-visible){opacity:1;color:var(--gold)}
-.playing.pool #depth canvas{animation-play-state:paused}
-.playing.pool #action{top:92%;height:clamp(44px,11%,100px);width:72px;left:calc(50% - 36px);--mark:clamp(64px,10vmin,96px)}
-.playing.pool main{touch-action:none}
-/* Keep the water as the touch target when the playback buttons fade.
-   Otherwise the first stroke after idle scrolls the document and cancels. */
-.playing.pool:is(.quiet,.dim) main{pointer-events:auto}
-.playing.pool:is(.quiet,.dim) main> *{pointer-events:none}
-#poolRow{display:flex;align-items:center;gap:7px;margin:14px 0;cursor:pointer}
-#poolRow small{color:var(--fog);margin-left:auto}
+.playing.lagoon #sea #lagoon{display:block;animation:surface .9s ease-out}
+@keyframes surface{from{opacity:0}}
+/* In play the water takes every touch, also once the tools have faded. */
+.playing main{touch-action:none}
+.playing:is(.quiet,.dim) main{opacity:1;pointer-events:auto}
+.playing:is(.quiet,.dim) main> *{opacity:0;pointer-events:none}
+.playing[data-tool=hand] main{cursor:grab}.playing[data-tool=hand].handling main{cursor:grabbing}
+.playing[data-tool=add] main{cursor:copy}
+.playing[data-tool=scoop] main{cursor:crosshair}
+.ui{cursor:auto;touch-action:manipulation;transition:opacity .35s}
+.ui button{display:grid;place-items:center;padding:0;border-radius:14px;color:#dfe6ff}
+.ui button:hover{background:#ffffff14;color:#fff}
+.ui button:focus-visible,.ui input:focus-visible,#ring button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ui button[aria-pressed=true],.ui button[aria-expanded=true],.ui [role=radio][aria-checked=true]{background:var(--gold);color:#1a1030}
+.ui button:disabled{opacity:.32;background:none}
+.ui h2{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.ui h3{margin:14px 2px 7px;font-size:13px;font-weight:600;color:#a9b4dc}
+#rail,#tray,#panel,#card{position:absolute;background:#0b1030f2;border:1px solid #8c9cff2e;border-radius:24px;box-shadow:0 12px 50px #0009}
+/* While a hand is in the water, the tools step aside. */
+.playing.handling :is(#rail,#tray,#panel,#card,#action){opacity:.16;pointer-events:none}
+#rail{z-index:3;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:grid;gap:4px;padding:6px}
+#rail button{width:62px;height:58px;align-content:center;gap:3px}
+#rail span,#tray span{font-size:12px;line-height:1.1;font-weight:550}
+body:not(.playing) #rail{opacity:.72}body:not(.playing) #rail:is(:hover,:focus-within),body:not(.playing) #rail:has([aria-expanded=true]){opacity:1}
+#panel{z-index:4;right:calc(max(14px,env(safe-area-inset-right)) + 86px);top:max(14px,env(safe-area-inset-top));width:348px}
+#card{z-index:5;width:348px;transition:opacity .35s,left .22s ease-out;box-shadow:0 18px 70px #000c}
+:is(#panel,#card){display:flex;flex-direction:column;max-height:calc(100dvh - 28px)}
+:is(#panel,#card) header{display:flex;align-items:center;gap:4px;padding:12px 10px 8px 18px;flex:none}
+:is(#panel,#card) header>:first-child{flex:1;min-width:0}
+header button{width:44px;height:44px}
+#card header button span{display:none}
+#card .shut{background:var(--gold);color:#1a1030}#card .shut:hover{background:#fff0d6;color:#1a1030}
+.body{overflow:auto;padding:4px 14px 16px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5a66a8 transparent;touch-action:pan-y}
+/* The whole bar is the handle. */
+.bar{position:relative;display:flex;margin:0 0 7px}
+.bar label{position:relative;flex:1;height:46px;border-radius:14px;overflow:hidden;background:#1a2150}
+.bar input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;border-radius:14px;touch-action:pan-y;cursor:ew-resize;background:linear-gradient(90deg,#5b4bd6,#8a5cf0 var(--fill),transparent var(--fill))}
+.bar input::-webkit-slider-thumb{appearance:none;width:4px;height:46px;background:#ffe9c9;border-radius:3px}
+.bar input::-moz-range-thumb{width:5px;height:46px;border:0;background:#ffe9c9;border-radius:3px}
+.bar input:focus-visible{outline-offset:-3px}
+.bar :is(b,output){position:absolute;top:0;line-height:46px;pointer-events:none;font-size:15px;text-shadow:0 1px 3px #0a0f2cb0}
+.bar b{left:14px;font-weight:600}.bar output{right:14px;font-variant-numeric:tabular-nums;color:#fff}
+.bar .back{position:absolute;right:3px;top:3px;width:40px;height:40px}.bar:has(.back:enabled) output{right:48px}.bar .back svg{width:18px;height:18px}
+.bar .back:disabled{display:none}
+.rainbow input{background:linear-gradient(90deg,#e8a020,#7ed321 17%,#18c98a 33%,#1ea2ff 47%,#3f62ff 53%,#a43bff 67%,#ff3aa8 83%,#e8a020)}
+.rainbow input::-webkit-slider-thumb{width:9px;background:#fff;box-shadow:0 0 0 2px #0a0f2c}
+.chips{display:flex;gap:4px;padding:4px;border-radius:16px;background:#1a2150;margin-bottom:8px}
+.chips button{flex:1;height:40px;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap}
+.pole{display:block;width:20px;height:20px;border-radius:50%;border:2px solid #fff8}.pole.red{background:#ff4a2a}.pole.blue{background:#1c8dff}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 8px}
+.tiles button{height:48px}.tiles canvas{width:42px;height:42px}
+.tiles.marks{grid-template-columns:repeat(8,1fr)}.tiles.marks button{height:38px}
+.tiles.dots button{height:38px}.tiles.dots button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--dot);box-shadow:inset 0 0 0 1.5px #ffffff3d}
+.tiles.kinds button[aria-pressed=true],.tiles.dots button[aria-pressed=true]{background:#ffdbac38;box-shadow:inset 0 0 0 2.5px var(--gold)}
+.shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.shelf button{height:78px;background:#1a2150;gap:2px;align-content:center;font-size:13px;font-weight:600}
+.shelf button:hover{background:#28307a}
+.shelf i{display:flex}.shelf canvas{width:34px;height:34px;margin:0 -5px}
+.ui .wide{width:100%;height:46px;margin-top:6px;background:#1a2150;font-weight:600;font-size:15px}.ui .wide:hover{background:#28307a}
+#tray{z-index:3;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:7px;max-width:calc(100vw - 20px)}
+body:not(.playing) #tray{display:none}
+.group{display:flex;gap:2px}
+#tray button{min-width:58px;height:68px;align-content:center;gap:4px;flex:none}
+#tray .toys{display:flex;gap:1px;overflow-x:auto;scrollbar-width:none;border-inline:1px solid #8c9cff2e;padding-inline:6px;touch-action:pan-x}
+#tray .toys button{width:66px;touch-action:pan-x;cursor:grab}
+#tray .toys canvas{width:44px;height:44px;transition:transform .18s cubic-bezier(.3,1.6,.6,1);pointer-events:none}
+#tray .toys button:hover canvas{transform:translateY(-3px) scale(1.12)}
+#tray .toys span{font-size:11px;white-space:nowrap}
+#ring{position:absolute;z-index:2;left:0;top:0;width:0;height:0;pointer-events:none}
+#ring::before{content:"";position:absolute;inset:calc(-1*var(--r) - 7px);border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #0a0f2caa,0 0 22px #ffcf8a88}
+#ring button{position:absolute;left:calc(var(--r)*.7071 + 5px);top:calc(var(--r)*.7071 + 5px);width:44px;height:44px;margin:-22px;padding:0;pointer-events:auto;touch-action:none;cursor:nwse-resize}
+#ring button::before{content:"";display:block;width:22px;height:22px;margin:11px;border-radius:50%;background:var(--gold);border:3px solid #0a0f2c}
+#say{position:absolute;z-index:6;left:50%;bottom:112px;transform:translate(-50%,8px);margin:0;padding:10px 18px;max-width:92vw;width:max-content;border-radius:16px;background:#0b1030f2;border:1px solid #8c9cff2e;font-size:15px;font-weight:550;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#say.on{opacity:1!important;transform:translate(-50%,0)}
+.playing #action{left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:58px;height:58px;transform:none;--mark:78px;opacity:1;border-radius:20px;background:#0b1030f2;border:1px solid #8c9cff2e;z-index:3}
+.playing #action .glow{display:none}
+.playing #action .ink{inset:50% auto auto 50%;margin:calc(var(--mark)/-2);opacity:1!important}
+@media (max-width:900px){
+ #tray{flex-wrap:wrap;justify-content:space-between;width:calc(100vw - 20px)}
+ #tray .toys{order:-1;width:100%;border:0;padding:0}
+ #tray .group button{min-width:60px;height:54px}
+ #say{bottom:172px}
+}
+@media (max-width:640px){
+ #rail{display:flex;gap:0;padding:4px}#rail button{width:54px;height:54px}
+ .playing #action{height:64px}
+ #panel{top:calc(max(14px,env(safe-area-inset-top)) + 72px);right:10px;left:10px;width:auto;max-height:56dvh}
+ #card{left:10px!important;right:10px;top:auto!important;bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-height:48dvh}
+ .editing #tray{display:none}
+}
+@media (max-height:560px){#rail button{height:48px}#tray button{height:56px}#tray .toys canvas{width:34px;height:34px}}
 .blackout *{transition:none!important;animation:none!important}
 .blackout #sea,.blackout main{visibility:hidden}
 </style>
 <body>
 <div id="sea" aria-hidden="true"><canvas id="shore-mesh"></canvas><canvas id="shore-art"></canvas>
-<div id="depth"><canvas class="veil"></canvas><canvas class="dust"></canvas></div><canvas id="caustic"></canvas><canvas id="basin"></canvas><canvas id="lagoon"></canvas></div>
+<canvas id="lagoon"></canvas></div>
 <main>
 <button id="action" aria-label="Play Moonlit Cove">
 <svg aria-hidden="true" class="glow" viewBox="0 0 100 100"></svg>
@@ -126,70 +170,12 @@ select{background:#18262f;border:1px solid var(--rule);border-radius:12px;paddin
 </svg>
 <span id="tap" role="status">Tap anywhere to listen</span>
 </button>
-<button id="switchView" aria-label="Switch to 3D"><span>3D</span></button>
-<button id="settings" aria-label="Settings" aria-controls="prefs" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
-<aside id="prefs" hidden aria-label="Playback settings">
-<div class="rangeHead"><span class="small">Listening</span><button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-<div class="rangeHead"><label for="level">Volume</label><output id="levelValue"></output></div>
-<input type="range" id="level" min="0" max="100" value="21">
-<div class="rangeHead"><label for="drone">Drone volume</label><output id="droneValue" for="drone"></output></div>
-<input type="range" id="drone" min="0" max="100" value="0">
-<div class="rangeHead"><label for="character">Grain &amp; flutter</label><output id="characterValue"></output></div>
-<input type="range" id="character" min="0" max="100" value="64">
-<div class="rangeHead"><label for="shore">Opening surf</label><output id="shoreValue"></output></div>
-<input type="range" id="shore" min="0" max="100" value="0">
-<div class="rangeHead"><label for="purr">Purr depth</label><output id="purrValue" for="purr"></output></div>
-<input type="range" id="purr" min="0" max="100" step="0.1" value="93.3">
-
-<div class="rangeHead"><label for="length">Play for</label><select id="length"><option value="0">Endless</option><option value="45">45 min</option><option value="90">90 min</option><option value="180">3 hours</option><option value="480">8 hours</option></select></div>
-
-<div class="rangeHead"><label for="screen">Picture</label><select id="screen"><option value="20">Dark after 20s</option><option value="60">Dark after 1 min</option><option value="1">Keep cove visible</option></select></div>
-<label id="poolRow"><input type="checkbox" id="pool" checked>Wood &amp; water<small>Drag beads or stir the water</small></label>
-<div class="rangeHead"><label for="bowlView">Bowl view</label><select id="bowlView"><option value="lagoon">Midnight · 3D</option><option value="azure">Azure · 3D</option><option value="flat">Painted · 2D</option></select></div>
-<div class="rangeHead" id="qualityRow" hidden><label for="quality">3D quality</label><select id="quality"><option value="auto">Adaptive</option><option value="battery">Battery saver</option><option value="high">High detail</option></select></div>
-<details id="bowl-controls"><summary>Bowl tuning</summary>
-<div class="rangeHead"><label for="room">Room reverb</label><output id="roomValue" for="room"></output></div>
-<input type="range" id="room" min="0" max="100" value="76">
-<div class="rangeHead"><label for="foley">Water rustle</label><output id="foleyValue" for="foley"></output></div>
-<input type="range" id="foley" min="0" max="100" value="24">
-<fieldset id="bowl-world" style="border:0;padding:0">
-<div class="rangeHead"><label for="bowlMood">Mood</label><select id="bowlMood"><option value="auto">Surprise me</option><option value="0">Moonlit</option><option value="1">Lagoon</option><option value="2">Ember</option><option value="3">Orchid</option></select></div>
-<div class="rangeHead"><label for="bowlHarmony">Palette</label><select id="bowlHarmony"><option value="auto">Surprise me</option><option value="0">Monochromatic</option><option value="1">Analogous</option><option value="2">Complementary</option><option value="3">Triadic</option><option value="4">Polychromatic</option></select></div>
-<div class="rangeHead"><label for="viscosity">Water viscosity</label><output id="viscosityValue" for="viscosity"></output></div>
-<input type="range" id="viscosity" min="55" max="230" step="1" value="100">
-<div class="rangeHead"><label for="floorRelief">Floor relief</label><output id="floorReliefValue" for="floorRelief"></output></div>
-<input type="range" id="floorRelief" min="-100" max="100" step="1" value="32">
-<details><summary>Next bowl</summary>
-<p>Population changes apply the next time you start a session.</p>
-<div class="rangeHead"><label for="beadCount">Bead count</label><output id="beadCountValue" for="beadCount"></output></div>
-<input type="range" id="beadCount" min="6" max="64" step="1" value="58">
-<div class="rangeHead"><label for="sizeSpread">Size spread</label><output id="sizeSpreadValue" for="sizeSpread"></output></div>
-<input type="range" id="sizeSpread" min="0" max="150" step="1" value="100">
-<div class="rangeHead"><label for="magnetChance">Magnet chance</label><output id="magnetChanceValue" for="magnetChance"></output></div>
-<input type="range" id="magnetChance" min="0" max="100" step="1" value="42">
-<div class="rangeHead"><label for="materialMix">Material mix</label><select id="materialMix"><option value="0">Mixed</option><option value="1">Wood-rich</option><option value="2">Stone &amp; glass</option></select></div>
-</details>
-</fieldset>
-<div class="rangeHead"><label for="woodVolume">Wood volume</label><output id="woodVolumeValue" for="woodVolume"></output></div>
-<input type="range" id="woodVolume" min="0" max="150" step="1" value="100">
-<div class="rangeHead"><label for="waterVolume">Water volume</label><output id="waterVolumeValue" for="waterVolume"></output></div>
-<input type="range" id="waterVolume" min="0" max="150" step="1" value="100">
-<div class="rangeHead"><label for="woodPitch">Wood median pitch</label><output id="woodPitchValue" for="woodPitch"></output></div>
-<input type="range" id="woodPitch" min="-12" max="12" step="0.5" value="0">
-<div class="rangeHead"><label for="woodSpread">Wood pitch spread</label><output id="woodSpreadValue" for="woodSpread"></output></div>
-<input type="range" id="woodSpread" min="0" max="200" step="1" value="100">
-<div class="rangeHead"><label for="bedVolume">Bed volume</label><output id="bedVolumeValue" for="bedVolume"></output></div>
-<input type="range" id="bedVolume" min="0" max="150" step="1" value="100">
-<div class="rangeHead"><label for="bedTone">Bed tone</label><output id="bedToneValue" for="bedTone"></output></div>
-<input type="range" id="bedTone" min="-12" max="12" step="0.5" value="0">
-<div class="rangeHead"><label for="bedWidth">Bed bandwidth</label><output id="bedWidthValue" for="bedWidth"></output></div>
-<input type="range" id="bedWidth" min="25" max="200" step="1" value="100">
-<div class="rangeHead"><label for="bedTexture">Bed texture</label><output id="bedTextureValue" for="bedTexture"></output></div>
-<input type="range" id="bedTexture" min="0" max="200" step="1" value="100">
-</details>
-<label id="awakeRow"><input type="checkbox" id="awake">Keep the display awake</label>
-<button id="stop" hidden>End playback</button>
-</aside>
+<nav id="rail" class="ui" aria-label="Settings"></nav>
+<aside id="panel" class="ui" hidden aria-label="Settings"></aside>
+<nav id="tray" class="ui" aria-label="Balls and tools"></nav>
+<div id="ring" hidden><button class="ui" aria-label="Pull to resize"></button></div>
+<aside id="card" class="ui" hidden aria-label="This ball"></aside>
+<p id="say" role="status"></p>
 <p id="error" role="alert"></p>
 </main>
 <script id="instrument" type="application/octet-stream">%%KERNEL%%</script>
@@ -199,42 +185,73 @@ class NightWater extends AudioWorkletProcessor{
   super();
   try{
    const e=this.dsp=new WebAssembly.Instance(new WebAssembly.Module(p.bytes)).exports;
-   const settings=p.bowlSettings;
-   e.bowlPopulation(settings.beadCount,settings.sizeSpread/100,settings.materialMix,settings.magnetChance/100);
+   const saved=p.saved;
+   e.bowlPopulation(saved?0:p.count,1,0,p.magnets);
    e.init(sampleRate,p.seed,p.color,p.timer);
    e.shore(p.shore);
    e.drone(p.drone);
    e.purrDepth(p.purr);
    e.bounds(...p.bounds);
-   e.bowl(this.pool=p.pool);
-   const centers=Array.from({length:e.poseLength()/5},(_,i)=>e.woodCenter(i));
-   const order=centers.slice().sort((a,b)=>a-b),mid=(order.length-1)/2;
-   const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]);
-   const tuning=centers.map(hz=>hz/median);
-   const tuneBowl=m=>{
-    e.ambience(m.room/100,m.foley/100);
+   e.bowl(1);
+   // The page names pieces by id. This list is in the kernel's order, and the
+   // kernel moves its last piece into any gap.
+   this.ids=[];
+   const pitch=new Map();
+   let tuning=p.bowl;
+   const retune=()=>{
+    const m=tuning,wet=m.water/100,tone=m.waterTone/100;
+    e.ambience(m.room/100,Math.min(1,.24*wet));
     e.bowlFluid(m.viscosity/100,m.floorRelief/100);
-    e.bowlMix(m.woodVolume/100,m.waterVolume/100);
-    const transpose=2**(m.woodPitch/12),spread=m.woodSpread/100-1;
-    tuning.forEach((ratio,i)=>e.woodScale(i,transpose*ratio**spread));
-    e.waterBed(m.bedVolume/100,2**(m.bedTone/12),m.bedWidth/100,m.bedTexture/100)
+    e.bowlCurrent(m.current/100);
+    e.bowlGirth(m.girth/100);
+    e.bowlMix(m.woodVolume/100,wet);
+    e.waterBed(wet,2**tone,2**(.8*tone),1+tone);
+    const centers=this.ids.map((_,i)=>e.woodCenter(i)),order=centers.slice().sort((a,b)=>a-b),mid=(order.length-1)/2;
+    const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]),spread=m.woodSpread/100-1;
+    centers.forEach((hz,i)=>e.woodScale(i,2**((m.woodPitch+(pitch.get(this.ids[i])||0))/12)*(hz/median)**spread))
    };
-   tuneBowl(p.bowlSettings);
-   this.poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength());
+   const wire=b=>[b.kind,b.r,b.weight,b.bounce,b.charge,b.still];
+   const add=b=>{
+    const i=e.beadAdd(b.x,b.y,...wire(b));
+    if(i<0)return;
+    this.ids[i]=b.id;pitch.set(b.id,b.pitch)
+   };
+   const drop=id=>{
+    const i=this.ids.indexOf(id);
+    if(i<0)return;
+    e.beadDrop(i);pitch.delete(id);
+    this.ids[i]=this.ids.at(-1);this.ids.pop()
+   };
+   const roster=from=>{
+    const beads=Array.from({length:e.poseLength()/5},(_,i)=>[...new Float32Array(e.memory.buffer,e.beadSpec(i),6)]);
+    this.ids=beads.map((_,i)=>from+i);
+    return {from,beads}
+   };
+   let first=null;
+   if(saved){e.setCrowd(saved.crowd);saved.pieces.forEach(add)}else first=roster(0);
+   retune();
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
-   this.surface=new Float32Array(e.memory.buffer,e.surfaceState(),centers.length*4);
-   const project=view=>{this.depth=!!view[0];e.bowlView(...view)};
-   project(p.projection);this.preview=p.preview;
+   e.bowlView(...p.projection);
    this.visuals=p.visuals;this.until=0;
    this.port.onmessage=({data:m})=>{
     if('visuals' in m){this.visuals=m.visuals;this.until=0}
-    if('pool' in m){e.bowl(this.pool=m.pool);this.until=0}
-    if(m.bowlSettings)tuneBowl(m.bowlSettings);
+    if(m.bowl)tuning=m.bowl;
+    if(m.restock){
+     const {count,spread,mix,magnets,seed,from}=m.restock;
+     e.bowlPopulation(count,spread,mix,magnets);e.restock(seed);
+     pitch.clear();
+     this.port.postMessage({roster:roster(from)})
+    }
+    if('crowd' in m)e.setCrowd(m.crowd);
+    m.add?.forEach(add);
+    m.drop?.forEach(drop);
+    m.shape?.forEach(b=>{e.beadShape(this.ids.indexOf(b.id),...wire(b));pitch.set(b.id,b.pitch)});
+    if(m.bowl||m.restock||m.add||m.drop||m.shape){retune();this.until=0}
+    if(m.shake)e.shakeBowl(m.shake);
     if(m.bounds)e.bounds(...m.bounds);
-    if(m.projection)project(m.projection);
-    if('preview' in m){this.preview=m.preview;this.until=0}
+    if(m.projection)e.bowlView(...m.projection);
     if(m.stir)e.stir(...m.stir);
-    if(m.grab)e.grabBead(...m.grab);
+    if(m.grab)e.grabBead(this.ids.indexOf(m.grab[0]),m.grab[1],m.grab[2]);
     if('stop' in m)e.stop(m.stop);
     if('timer' in m)e.timer(m.timer);
     if('shore' in m)e.shore(m.shore);
@@ -242,7 +259,7 @@ class NightWater extends AudioWorkletProcessor{
     if('purr' in m)e.purrDepth(m.purr);
     if('color' in m)e.tint(m.color)
    };
-   this.port.postMessage({ready:true,materials:centers.map((_,i)=>e.beadMaterial(i))})
+   this.port.postMessage({ready:true,roster:first})
   }catch(err){this.port.postMessage({error:String(err)});this.dsp=null}
  }
  process(inputs,outputs){
@@ -254,9 +271,10 @@ class NightWater extends AudioWorkletProcessor{
    for(let i=0;i<len;i++){a[i+pos]=this.out[2*i];b[i+pos]=this.out[2*i+1]}
   }
   if(this.visuals&&(this.until-=n)<=0){
-   const surface=this.pool&&(this.depth||this.preview);
-   if(surface)e.surfaceState();
-   this.port.postMessage({surface:surface?this.surface:null,t:e.timeNow(),wave:e.waveNow(),shade:e.depth(),poses:this.pool?this.poses:null});this.until=sampleRate/(this.pool?30:3)
+   const count=this.ids.length,copy=(at,size)=>new Float32Array(e.memory.buffer,at,size).slice();
+   this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),ids:this.ids,crowd:e.bowlCrowd(),
+    poses:copy(e.floats(),5*count),surface:copy(e.surfaceState(),4*count)});
+   this.until=sampleRate/30
   }
   if(e.finished()){this.port.postMessage('end');return false}
   return true

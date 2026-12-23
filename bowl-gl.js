@@ -83,7 +83,7 @@ function bowlGL(gl){
   if(t.depth)gl.deleteRenderbuffer(t.depth);
   gl.deleteTexture(t.tex)
  }
- function draw(shader,dest,params,instances=0){
+ function draw(shader,dest,params,instances){
   gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);
   gl.viewport(0,0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
   if(!shader.uniforms)reflect(shader);
@@ -103,7 +103,7 @@ function bowlGL(gl){
     default:throw Error('Unknown uniform '+key)
    }
   }
-  if(instances)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
+  if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
  return {pass,target,texture,draw,release,ready}

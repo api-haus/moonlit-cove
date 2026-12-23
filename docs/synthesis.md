@@ -1,6 +1,6 @@
 # The sound of the cove
 
-The bowl opens on its own. Listen for the soft rustle along the rim, then draw a slow circle and let the pieces drift back together. Raise **Drone volume** and **Opening surf** to bring the island back into the room. Every layer is synthesized as the browser plays.
+The bowl opens on its own. Listen for the soft rustle along the rim, then draw a slow circle and let the pieces drift back together. Raise **Drone** and **Surf** to bring the island back into the room. Every layer is synthesized as the browser plays.
 
 ## The recipe
 
@@ -8,15 +8,15 @@ The bowl opens on its own. Listen for the soft rustle along the rim, then draw a
 | --- | --- | --- |
 | Harmonic bed | Continuously running wavetable oscillators. A wet-rim voice colours the opening fifth. Four reflections and a faint stereo pair bypass the tape path. | [`score` and `tape`](../water.c), [rim modes](../rim.h) |
 | Beach | Three stretches of sand share a seeded swell. Overlap rolling turbulence, a bright lip, a delayed fold and a longer, darker backwash. Lower the surf between 1:19 and 3:30. | [`beachScore` and `beachFrame`](../shore.h) |
-| Wood and water | Advance 16 floating discs at 120 Hz. Use the relative velocity, angle and mass of a contact to excite damped wood and glass modes. Keep separate states for wake, film and compression. | [`poolStep`, `knock` and `wetWood`](../bowl.h) |
+| Wood and water | Advance up to 96 floating discs at 120 Hz. Use the relative velocity, angle and mass of a contact to excite damped wood and glass modes. Keep separate states for wake, film and compression. | [`poolStep`, `knock` and `wetWood`](../bowl.h) |
 
 Keep the oscillators running while their gains change. The score updates targets every 64 samples and interpolates gains between updates. Slow arcs last 80–100 minutes and share dark seams. Shorter swells can cross those seams. The default surf control scales its own layer while the swell continues to shape the opening overtones. The tape model uses shared speed variation, filtered memory, soft saturation and pressure-dependent grain. The output master applies a soft ceiling.
 
 The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](../purr.h) model alternates inward and outward pressure curves with separate durations and pulse rates. The shore uses its slow pressure to move an existing noise bed, with the pulse contribution set to zero. The parameter values come from measured phase averages. [Schötz and Eklund, Table 1](https://roberteklund.info/pdf/Schotz_Eklund_2011_Purring_DomesticCats.pdf)
 
-**Purr depth** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default depth of 1.0 keeps the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
+**Purr in the surf** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default depth of 1.0 keeps the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
 
-**Drone volume** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone and surf start at 0%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Opening surf** controls the distant beach.
+**Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone and surf start at 0%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
 
 ### One room
 
@@ -24,17 +24,16 @@ The [fixed room kernel](../room.h) places the bowl about a metre from the listen
 
 Each sound keeps its direct stereo image. The [room send](../ambience.h) takes the sum of both channels after the individual volume controls. The return joins the direct sound before sleep and stop fades. Both the optional surf and the drone share the bowl's space. The room has no external audio files.
 
-### Bowl tuning
+### Sound controls
 
 | Control | Effect |
 | --- | --- |
-| Room reverb | Adjust the reflected sound across the whole mix. At zero only the direct signals remain. |
-| Water rustle | Two independently moving patches of filtered friction along the rim. This layer follows the bowl switch and has its own level. |
-| Wood volume / Water volume | Separate gains before the bowl's output curve and the shared room. Water volume affects the interactive bubbles, spray and bed. **Opening surf** controls the distant beach. |
-| Wood median pitch | Transposes the wood modes by up to an octave in either direction, relative to their seed-specific median pitch. |
-| Wood pitch spread | Widens or narrows the differences between the pieces in semitones. At 0%, all body modes meet at the selected median. Each piece retains its own internal mode ratios. |
-| Bed volume / Bed tone | Set the continuous wash level and transpose its resonances by up to an octave. |
-| Bed bandwidth / Bed texture | Set the width of those resonances and the amount of motion-driven eddy texture mixed into the wash. |
+| Echo | Adjust the reflected sound across the whole mix. At zero only the direct signals remain. |
+| Balls | The knocks, before the bowl's output curve and the shared room. |
+| Water | Bubbles, spray, the wash of the bed and the filtered friction along the rim, together. |
+| Ball pitch | Transposes the wood modes by up to an octave in either direction, relative to their seed-specific median pitch. |
+| Spread of notes | Widens or narrows the differences between the pieces in semitones. At 0%, all body modes meet at the selected median. Each piece retains its own internal mode ratios. |
+| Water tone | Moves the wash and the rim from dark to bright, by up to an octave. |
 
 ## How a gesture becomes liquid sound
 
