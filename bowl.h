@@ -31,13 +31,16 @@ static float grabX,grabY;
 static float halfX=1,halfY=1;
 #include "spatial.h"
 static float given[PIECES],lift[PIECES];
+// From 0 at 22 pieces to 1 in a full bowl. Pieces there lean on each other all
+// the time, so the sound keeps to real impacts and grows lower and rounder.
+static float packed;
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
 // where the pieces would cover 87% of the water side by side. They cannot, so
 // a few ride on top. No bowl is ever fuller than that.
 static float crowding(float x,float y){
  float covered=0;
  for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
- float most=.87f*4*x*y/covered,least=most*s((beadCount-22)/42.f);
+ float most=.87f*4*x*y/covered,least=most*packed;
  return __builtin_sqrtf(most<1?most:least>1?least:1);
 }
 // Preserve relative position on rotation without imparting velocity.
@@ -135,10 +138,12 @@ static void shed(Patch *a,float flux,float size,float power,float rough,float pa
  }
 }
 static void displace(int i,int j,float normal,float tangent,float pan){
+ normal-=.09f*packed; // Leaning is not a splash.
+ if(normal<=0)return;
  float width=poses[i].r+poses[j].r;
  float shove=curve(normal*width*2.8f);
  float slide=curve(tangent*1.9f);
- float force=shove*(1-.52f*slide);
+ float force=shove*(1-.52f*slide)*(1-.6f*packed);
  wake[i]+=force*(1-wake[i]);
  if(i!=j)wake[j]+=force*(1-wake[j]);
  // Split the collision impulse according to the two inertias.
@@ -153,6 +158,7 @@ static void displace(int i,int j,float normal,float tangent,float pan){
  }
 }
 static void wetWood(int i,float slip,float acceleration){
+ slip*=1-.75f*packed;acceleration*=1-.9f*packed;
  Patch *a=patches+i;
  FloatPose *p=poses+i;
  // Damped buoyant return. Larger pieces take longer to resurface.
@@ -173,7 +179,7 @@ static void wetWood(int i,float slip,float acceleration){
  float power=curve(2.4f*impact+.85f*bob+.59f*agitation+.32f*roll);
  float radius=.48f+4.6f*p->r+1.3f*impact+.45f*bob;
  float pan=mix(screenPan(p->x,p->y),a->pan,impact);
- shed(a,flux,radius,power,rough,pan);
+ shed(a,flux*(1-.8f*packed),radius*(1+.8f*packed),power*(1-.66f*packed),rough*(1-.7f*packed),pan);
 }
 static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
@@ -189,7 +195,7 @@ void bowlPopulation(int count,float spread,int style,float magnets){
  sizeSpread=bounded(spread,0,1.5f);
  mixStyle=style<0||style>2?0:style;
  magnetChance=bounded(magnets,0,1);
- populated=1;
+ populated=1;packed=s((beadCount-22)/42.f);
 }
 int beadMaterial(int i){return wood[i].material;}
 void bowlFluid(float thickness,float floorRelief){
@@ -302,7 +308,9 @@ static void voiceBowl(void){
   // A narrower body mode loses attack level, so restore part of that energy.
   float low=s((460-b->bodyHz)/260);
   b->bodyWidth*=(1-.32f*low)*(1-.28f*size);
-  b->bodyGain=.126f*(1+1.35f*low)*(1+.25f*size);
+  b->bodyGain=.126f*(1+1.35f*low)*(1+.25f*size)*(1+.55f*packed);
+  b->bodyHz*=1-.36f*packed;b->edgeHz*=1-.45f*packed;b->grainHz*=1-.5f*packed;
+  b->softness+=.55f*packed*(1-b->softness);
   tuneWood(b,1);
  }
 }
@@ -390,7 +398,7 @@ static void knock(int i,float v,float tangent,int wall){
  b->filmLoss=(83-49*glance)/(1+.64f*b->softness);
  // Grain orientation and immersion vary at every contact.
  b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
- b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge;
+ b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge*(1-.6f*packed);
  b->force+=soft*(1-.18f*glance);
  // Rolling contact only re-excites the edge when it has slipped.
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
@@ -409,10 +417,9 @@ float probeKnock(float speed,float tangent){
 // both sides has only one way to go: up, over its neighbours, until there is
 // room for it to sink back.
 static void uncrowd(void){
- float loose=s((beadCount-22)/42.f);
  for(int i=0;i<beadCount;i++){
   // Some float a little higher, and those give way first.
-  float rest=loose*poses[i].r*(i*7%5==0?.3f:.05f*(i%3));
+  float rest=packed*poses[i].r*(i*7%5==0?.3f:.05f*(i%3));
   lift[i]+=bounded(rest-lift[i],-.19f*poses[i].r*poses[i].r-.001f,.002f);
  }
  for(int pass=0;pass<6;pass++){
@@ -533,8 +540,8 @@ static void poolStep(void){
     bounce=1.12f;
     if(!(magneticLatch[i]&contact)){
      magneticLatch[i]|=contact;
-     if(v>.16f&&t-lastMagneticHit>.095){
-      magneticClick+=.16f*curve(1.6f*v);
+     if(v>.16f&&t-lastMagneticHit>.095+.7*packed){
+      magneticClick+=(.16f-.1f*packed)*curve(1.6f*v);
       magneticPan=screenPan((p->x+q->x)*.5f,(p->y+q->y)*.5f);
       magneticDepth=(p->y+q->y)*.5f/halfY;lastMagneticHit=t;
 #ifdef CHECK
@@ -564,6 +571,7 @@ static void poolStep(void){
   directPan[i]=screenPan(poses[i].x,poses[i].y);
   directDepth[i]=poses[i].y/halfY;
  }
+ energy*=1-.75f*packed;spread*=1-.75f*packed;where*=1-.75f*packed;
  flow=curve(1.5f*energy+.75f*travel+.45f*foam);
  activity=curve(2*spread+1.5f*draining+turn);
  foamPan=(where/halfX+trail*draining)/(.01f+energy+draining);
@@ -631,7 +639,7 @@ static void bowlFrame(float *sea){
  float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*ring(wash+1,grit));
  float rush=activity*(__builtin_sqrt(sr/48000)*surface);
  float texture=rush*(.0037f*ring(eddy,grit)+.00115f*ring(eddy+1,grit));
- float bedGainBowl=waterGainBowl*bedLevel;
+ float bedGainBowl=waterGainBowl*bedLevel*(1-.6f*packed);
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
