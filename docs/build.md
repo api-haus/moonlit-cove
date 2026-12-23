@@ -36,7 +36,7 @@ npm run build
 python test_page.py
 python test_resize.py
 python test_dive.py
-python test_bowl.py dist/index.html
+python test_bowl.py
 python test_background.py dist/index.html
 ```
 
