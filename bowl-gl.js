@@ -42,7 +42,7 @@ function bowlGL(gl){
  // without parallel compilation, spread blocking queries across frames.
  async function ready(){
   const ext=gl.getExtension('KHR_parallel_shader_compile');
-  const pending=[...shaders.values()];
+  const pending=[...shaders.values()].filter(s=>!s.uniforms);
   while(pending.length){
    await new Promise(resolve=>requestAnimationFrame(resolve));
    if(gl.isContextLost())throw Error('WebGL context lost');

@@ -168,6 +168,114 @@ function shoreShaders(g,common,lighting){
   color=vec4(c,h);
   lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z)))/(1.+1.1*open),gloss);
  }`);
+ // The same ground from further off. zoom counts how often the width of the
+ // picture has doubled since the lagoon. Noise is kept by its true size, so a
+ // hill shrinks as the picture grows and a larger one comes in behind it.
+ const realm=rough+`
+ float octaves(vec2 p,uint k,int n){
+  float whole=floor(zoom),part=zoom-whole,sum=0.;
+  for(int m=0;m<n;m++){
+   float size=exp2(-part-float(m));
+   sum+=(m==0?part:1.)*size*noise(p/size*.8+float(m)*vec2(.31,.17),k+uint(64+int(whole)-m)*7u);
+  }
+  return sum;
+ }
+ // Grows from nothing to one and goes again as the picture widens.
+ float while1(float a,float b,float c,float d){return smoothstep(a,b,zoom)*smoothstep(d,c,zoom);}
+ // Which way the land lies: one beach, then two banks of a river, the shore
+ // round a lake, the far coasts of a sea, then islands in an ocean.
+ float lie(vec2 p){
+  vec2 q=p/bounds;
+  float beach=dot(q,vec2(-.82,.57)),banks=abs(q.x*.93+q.y*.37)-.72,round=length(q*q)-.8,coasts=abs(q.x*.6-q.y*.8)-1.;
+  return beach*while1(-1.,0.,6.,8.5)+banks*while1(6.,8.5,10.,12.)+round*while1(10.,12.,14.,16.)+coasts*while1(14.,16.,18.,20.)+.02*smoothstep(18.,20.,zoom);
+ }
+ float country(vec2 p,int n){
+  float d=max(0.,wall(p)-.1),way=lie(p)+.55*octaves(p*1.6+seed,3u,min(n,4))+.12;
+  float rise=mix(-.55,1.35,smoothstep(-.35,.85,way)),relief1=octaves(p*2.3-seed,900u,n);
+  float hills=smoothstep(3.,10.,zoom)*smoothstep(.0,.12,rise*d);
+  float h=-.105+rise*d/(1.+1.6*d)+(.03+.1*hills)*(relief1+hills*(.25-abs(relief1)))*smoothstep(0.,.12,d);
+  // The shelf falls away.
+  return h<0.?h*(1.+5.*smoothstep(1.,8.,zoom)):h;
+ }`;
+ // Plan: height, what stands there (rock 1, crown .7, roof .45), light in the
+ // windows, and a number of its own.
+ const terrain=()=>g.pass(common+realm+`
+ void main(){
+  vec2 p=plane(uv*2.-1.);
+  float h=country(p,9),kind=0.,lit=0.,own=.5;
+  // Boulders, palms and trees, huts, each at its own true size in metres.
+  for(int layer=0;layer<5;layer++){
+   float size=layer==0?2.:layer==1?7.:layer==2?9.:layer==3?26.:60.,cell=size/(1.5*exp2(zoom));
+   if(cell<.012||cell>.2)continue;
+   float shown=smoothstep(.012,.02,cell)*smoothstep(.2,.12,cell);
+   vec2 q=p/cell,c=floor(q);
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    vec2 at=c+vec2(x,y),a=roll(at,300u+uint(layer)),b=roll(at,310u+uint(layer)),m=(at+.2+.6*a)*cell;
+    float foot=country(m,3);
+    bool hut=layer==2||layer==4;
+    if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||b.x>(hut?.3:.62)+.5*noise(m*3.,320u))continue;
+    float r=cell*(.26+.2*b.y)*shown;
+    float turn=6.2832*a.x,top=-1.;
+    vec2 v=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(p-m)/r;
+    float as=0.;
+    if(hut){
+     vec2 e=abs(v)-vec2(.95,.6);
+     if(max(e.x,e.y)<0.){top=.55-.55*abs(v.y);as=.45;}
+    }else if(layer==0){
+     float f=1.-dot(v,v)*(1.+.3*sin(5.*atan(v.y,v.x)+9.*a.y));
+     if(f>0.){top=.8*sqrt(f)-.1;as=1.;}
+    }else{
+     // Fronds from close by, a round crown from further off.
+     float R=length(v),t=atan(v.y,v.x),frond=abs(fract(t/6.2832*9.)-.5)*2.;
+     float leaf=mix(1.-.5*frond-.25*sq(R),sqrt(max(0.,1.-R*R)),smoothstep(6.,7.5,zoom));
+     if(R<1.&&leaf>.25+.45*R*smoothstep(7.5,6.,zoom)){top=.55+.7*leaf;as=.7;}
+    }
+    if(as>0.&&foot+r*top>h){h=foot+r*top;kind=as;own=b.y;lit=as==.45?step(.35,a.y):0.;}
+   }
+  }
+  // Towns too small for their houses to show: lights that gather by the sea.
+  if(zoom>8.&&h>.0){
+   float near=octaves(p*3.,700u,6),town=smoothstep(.1,.5,near)*smoothstep(.12,.01,h);
+   vec2 q=p*240.,spot=roll(floor(q),710u+uint(floor(zoom*2.)));
+   lit=max(lit,town*step(.62,spot.x)*smoothstep(8.,10.,zoom)*exp(-6.*dot(fract(q)-.5,fract(q)-.5)));
+  }
+  color=vec4(h,kind,lit,own);
+ }`);
+ const nation=()=>g.pass(common+realm+carved+`
+ uniform sampler2D plan;
+ layout(location=1) out vec4 lay;
+ float high(vec2 p){return textureLod(plan,.5+.5*project(vec3(p,0.)),0.).r;}
+ void main(){
+  vec2 p=plane(uv*2.-1.),e=1./vec2(textureSize(plan,0));
+  vec4 it=textureLod(plan,uv,0.);
+  float h=it.r,X=plane((uv+vec2(e.x,0.))*2.-1.).x-p.x,Y=plane((uv+vec2(0.,e.y))*2.-1.).y-p.y;
+  vec2 fall=vec2((textureLod(plan,uv+vec2(e.x,0.),0.).r-textureLod(plan,uv-vec2(e.x,0.),0.).r)/X,
+                 (textureLod(plan,uv+vec2(0.,e.y),0.).r-textureLod(plan,uv-vec2(0.,e.y),0.).r)/Y)*.5;
+  vec3 n=normalize(vec3(-fall,1.));
+  float sun=1.;
+  for(int i=1;i<=20;i++){
+   float t=.0025*float(i)+.0003*float(i*i);
+   sun=min(sun,.5+(h+t*SUN.z/length(SUN.xy)-high(p+t*normalize(SUN.xy)))/(.14*t+.0015));
+  }
+  float patch1=octaves(p*4.+seed,500u,7),fine=octaves(p*22.,520u,5);
+  float green=smoothstep(3.,7.,zoom),snow=smoothstep(9.,13.,zoom);
+  vec3 sand1=mix(vec3(.86,.68,.45),vec3(.98,.87,.68),clamp(.5+patch1,0.,1.));
+  vec3 grass=mix(vec3(.06,.2,.035),vec3(.3,.42,.08),clamp(.5+1.2*patch1+fine,0.,1.));
+  grass=mix(grass,vec3(.62,.44,.2),smoothstep(.15,.6,patch1)*smoothstep(11.,16.,zoom));
+  vec3 stone=mix(vec3(.16,.14,.13),vec3(.5,.42,.34),clamp(.5+fine+.5*patch1,0.,1.));
+  float beach=mix(.05,.004,smoothstep(3.,11.,zoom));
+  vec3 c=mix(sand1,grass,green*smoothstep(beach,beach*2.+.004,h+.02*fine));
+  c=mix(c,stone,green*smoothstep(.86,.62,n.z+.2*fine));
+  c=mix(c,vec3(.6,.66,.75)*(.85+.3*fine),snow*smoothstep(.1,.15,h+.16*patch1+.05*fine)*smoothstep(.45,.75,n.z));
+  float gloss=0.;
+  if(it.g>.8)c=stone*(.8+.5*it.a);
+  else if(it.g>.6)c=mix(vec3(.03,.13,.02),vec3(.24,.42,.05),clamp(it.a+fine,0.,1.));
+  else if(it.g>.3)c=mix(vec3(.62,.2,.1),vec3(.7,.6,.46),step(.5,it.a));
+  if(it.g>.3)gloss=.05;
+  gloss-=it.b;
+  color=vec4(c,h);
+  lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z))),gloss);
+ }`);
  // A frame about the pool, from a line near the wall to the window's edge:
  // eight corners, inner and outer, joined into eight triangles.
  const framed=inner=>common+`
@@ -191,6 +299,7 @@ function shoreShaders(g,common,lighting){
  layout(location=1) out vec4 warm;
  void main(){
   vec2 p=plane(uv*2.-1.);
+  if(zoom>0.){vec4 s=strata(p*5.),t=strata(p*17.);p+=grown(.6,4.)*(.05*(s.gb-.5)+.035*(t.rg-.5));}
   float d=wall(p);
   // The rim. What stands higher is seen further up the picture, so follow the
   // eye down through it, in its own straight measure.
@@ -235,6 +344,29 @@ function shoreShaders(g,common,lighting){
     vec3 w=mix(vec3(.026,.0085,.004),vec3(.21,.075,.026),clamp(.1+.75*line*pore+1.5*(swell1-.4),0.,1.));
     // Cut across the grain inside the openings, it is paler.
     w=mix(w,vec3(.27,.13,.055),.4*smoothstep(.4,1.,abs(m.x)));
+    // Further off the wall is a reef, then hills, then a range with snow on it.
+    if(zoom>0.){
+     vec2 at=p*3.+.7*v.z,e1=vec2(.006,0.);
+     vec4 s=strata(at),t=strata(p*13.+v.z);
+     // Crowns of trees, kept by their size like everything else.
+     float crowns=0.;vec2 lean=vec2(0);
+     for(int m=0;m<3;m++){
+      float part=fract(zoom),k=exp2(part+float(m))*26.,w=(m==0?part:m==2?1.-part:1.)*exp2(-float(m)-part);
+      vec2 q=p*k+(floor(zoom)-float(m))*7.3;float o=bubble(q);
+      crowns+=w*o;lean+=w*vec2(bubble(q+vec2(.3,0.))-o,bubble(q+vec2(0.,.3))-o);
+     }
+     float fine=s.g+t.r-1.,up=n.z-3.*abs(s.r-.5)+.2,wooded=grown(3.,7.)*smoothstep(.35,.75,up);
+     vec3 rock=mix(vec3(.09,.075,.06),vec3(.42,.34,.26),clamp(.5+2.2*fine+.3*sin(260.*v.z+9.*s.r),0.,1.));
+     vec3 grass=mix(vec3(.03,.11,.015),vec3(.24,.36,.05),clamp(.5+2.6*fine,0.,1.));
+     vec3 far1=mix(rock,grass,smoothstep(.35,.75,up+1.2*fine)*grown(2.,6.));
+     far1=mix(far1,vec3(.55,.61,.7),smoothstep(.62,.8,up+1.5*fine)*grown(9.,13.));
+     float rough1=grown(.6,3.5);
+     far1*=mix(1.,.45+1.1*crowns,wooded);
+     w=mix(w,far1,rough1);mar=mix(mar,1.,rough1);
+     n=normalize(n+rough1*vec3(3.2*(s.gb-.5)+2.6*(t.rg-.5)-2.2*wooded*lean,0.));
+     clear*=mix(1.,smoothstep(.3,.55,s.a),.6*rough1);
+     r=reflect(dir,n);
+    }
     vec3 above=mix(vec3(.36,.45,.52),vec3(.045,.05,.17),night)*skylight,key=moon();
     float facing=max(0.,-dot(n,dir)),fresnel=(.04+.22*pow(1.-facing,4.))*(.3+.7*max(0.,n.z));
     float inward1=.35+.65*max(0.,-m.y);
@@ -265,6 +397,19 @@ function shoreShaders(g,common,lighting){
   float flash=smoothstep(.9,.985,a)*smoothstep(.55,1.,turn)*exp(-dot(v,v)*9.);
   return flash*mix(vec3(1.),spectrum(fract(a*713.))*2.2,.45);
  }
+ vec3 stars(vec2 p){
+  vec3 sum=vec3(0);
+  for(int i=0;i<2;i++){
+   vec2 q=p*(i==0?38.:90.)+float(i)*9.1,cell=floor(q);
+   vec4 own=textureLod(grain,(cell+.5)/256.,0.);
+   float b=fract(dot(cell,vec2(.7549,.5698))+own.a*7.);
+   vec2 v=q-cell-.2-.6*vec2(b,fract(b*37.));
+   sum+=step(.55,fract(b*91.))*exp(-dot(v,v)*(i==0?190.:60.))*(i==0?5.:.7)*sq(fract(b*13.))*(.8+.2*sin(clock*2.+b*90.))*mix(vec3(1.,.72,.5),vec3(.6,.78,1.),fract(b*53.));
+  }
+  // A faint band of far ones.
+  float band=exp(-sq(2.2*dot(p,vec2(.5,.86))-.9));
+  return sum+band*vec3(.012,.01,.028)*smoothstep(.35,.75,texture(grain,p*.8).r);
+ }
  void main(){
   ivec2 here=ivec2(gl_FragCoord.xy);
   color=vec4(0);
@@ -278,7 +423,7 @@ function shoreShaders(g,common,lighting){
   vec4 beneath=texture(under,uv);
   vec2 there=uv-tilt*.3*clamp(beneath.a,0.,.3)*vec2(.5,-.5)*camera.x/bounds;
   vec4 ground1=texture(coast,there),it=texture(lay,there);
-  float depth=tide(p,film.z)-ground1.a;
+  float depth=tide(p,film.z)*(1.-.85*grown(2.,10.))-ground1.a;
   float under1=smoothstep(0.,.006,depth),damp=smoothstep(.034,.012,ground1.a),stone=max(0.,it.a);
   vec3 n=vec3(it.xy,sqrt(max(.05,1.-dot(it.xy,it.xy)))),dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
   vec3 base=ground1.rgb*mix(1.,mix(.62,.9,under1),damp);
@@ -288,14 +433,16 @@ function shoreShaders(g,common,lighting){
   vec3 spill=pool*(.75+.8*max(0.,texelFetch(warm,here,0).a*2.-1.))*mix(.35,1.5,night);
   c=base*(key*sun*prism+sky1+spill);
   // Dry and drowned, the sand glistens.
-  if(abs(it.a)<.01)c+=(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
+  if(abs(it.a)<.01&&zoom<4.)c+=(1.-grown(1.,4.))*(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
   // At night the weed answers the violet, brightest at its tips.
-  c+=max(0.,-it.a)*night*ultra*(.25*skylight+.05+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
+  c+=max(0.,-it.a)*night*grown(2.,4.)*vec3(2.6,1.35,.42);
+  c+=(1.-grown(0.,2.))*max(0.,-it.a)*night*ultra*(.25*skylight+.05+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
   vec3 r=reflect(dir,normalize(n+vec3(0.,0.,.6)));
   c+=damp*(1.-under1)*(.05+.3*stone)*key*pow(max(0.,dot(r,SUN)),mix(24.,60.,stone))*it.z*3.;
   if(depth>0.){
    vec3 clear=exp(-absorb()*depth*mix(1.5,2.1,night));
-   vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night)*(.55+.3*film.z)*skylight+spill*.25;
+   vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night);
+   body=mix(body,mix(vec3(.012,.1,.3),vec3(.005,.02,.1),night),grown(1.,7.)*(1.-exp(-5.*depth)))*(.55+.3*film.z)*skylight+spill*.25;
    c=c*clear+body*(1.-exp(-4.2*depth))*.62;
    vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
    float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
@@ -310,6 +457,14 @@ function shoreShaders(g,common,lighting){
   float lap=exp(-sq((depth-.003+.012*(bubbles-.5))/.0055)),trail=exp(-sq((depth-.024-.02*(bubbles-.5))/.009))*.55;
   float lace=lap*smoothstep(.35,.75,fine)+trail*smoothstep(.55,.95,fine);
   c=mix(c,(key*.6+sky1+spill*.5)*vec3(.95,1.,1.),min(1.,lace)*.8);
+  }
+  if(zoom>6.)c*=1.-.55*cloudy(p+.12*SUN.xy);
+  // The edge of the planet, past it the stars.
+  if(zoom>17.){
+   float limb=mix(1.1,.105,grown(17.,20.5)),out1=d-limb,air=mix(9.,26.,grown(17.,20.5));
+   vec3 blue=mix(vec3(.25,.6,1.3),vec3(.1,.26,.95),night);
+   vec3 space=vec3(.0006,.0008,.003)+stars(p)+blue*exp(-air*max(0.,out1))*1.1;
+   c=mix(c+blue*.8*exp(air*min(0.,out1)),space,smoothstep(-.004,.004,out1));
   }
   color=vec4(stored(c),1.);
  }`,framed('.02'));
@@ -330,5 +485,5 @@ function shoreShaders(g,common,lighting){
   sum=mix(sum,vec4(timber.rgb,1.),timber.a);
   color=vec4(stored(sum.rgb/max(sum.a,.001)),sum.a);
  }`,framed('-.1'));
- return {land,strand,timbered,lagoon,shore}
+ return {land,strand,terrain,nation,timbered,lagoon,shore}
 }

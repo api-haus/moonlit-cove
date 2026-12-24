@@ -228,7 +228,8 @@ async function createBowlView(canvas){
  // leans over it, the order of drawing, the place of its card, eight for cut
  // stones, and how far it moves before its light is seen.
  const rows=27,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
- const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ let far;
+ const params={zoom:0,grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -334,7 +335,18 @@ async function createBowlView(canvas){
    g.release(params.wood);g.release(params.warm);g.release(params.sea);params.sea=g.target(w,h,'R11F_G11F_B10F');
    [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
   }
-  g.draw(shader.land,params.plan,params)
+  g.draw(shader.land,params.plan,params);
+  widen('terrain',params.plan,params)
+ }
+ // What is seen from further off comes over the lagoon in the first doubling.
+ function widen(name,dest,from){
+  if(!far||!params.zoom)return;
+  gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,Math.min(1,params.zoom/1.2));
+  g.draw(far[name],dest,from);gl.disable(gl.BLEND)
+ }
+ function shine(from){
+  g.draw(shader.strand,params.coast,from);widen('nation',params.coast,from);
+  g.draw(shader.timbered,params.wood,from)
  }
  // Move pieces to the same places in a bowl of another shape.
  function follow(poses,from,to){
@@ -509,20 +521,22 @@ async function createBowlView(canvas){
   params.third=params.half1<0?-1:slice=(slice+1)%3;
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
+  const goal1=far?light.zoom||0:0,step1=goal1-params.zoom;
+  if(step1){params.zoom=Math.abs(step1)<.004||still||!moving?goal1:params.zoom+step1*(1-Math.exp(-moving/.16));coast=false}
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
   if(!coast){survey();coast=true;sunlit=-1}
   // The shore keeps its shadows. They are cast again a strip at a time, so
   // the whole of it follows the lamp once every few seconds.
   if(sunlit!==params.night){
-   g.draw(shader.strand,params.coast,params);g.draw(shader.timbered,params.wood,params);
+   shine(params);
    sunlit=params.night;sweep=0;seen=null
   }else if(!still&&light.pace!==0&&!(beat=(beat+1)%4)){
    const line=Math.ceil(scene.h/100);
    if(sweep>=scene.h||!seen){sweep=0;seen={...sky}}
    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,sweep,scene.w,line);
    const then={...params,...seen};
-   g.draw(shader.strand,params.coast,then);g.draw(shader.timbered,params.wood,then);
+   shine(then);
    gl.disable(gl.SCISSOR_TEST);sweep+=line
   }
   for(let i=0;i<params.count;i++){
@@ -568,11 +582,15 @@ async function createBowlView(canvas){
   }
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
-  if(params.tall&&params.half1!==0){
+  const high=params.zoom>5;
+  if((params.tall||high)&&params.half1!==0){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
+   if(high){room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params)}
+  }
+  if(params.tall&&params.half1!==0){
    g.draw(shader.heap,params.heap,params);
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.suds1.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,params.suds1));
@@ -612,6 +630,7 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
+  if(high&&params.deck){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.overlay,scene,params)}
   if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,params,wisps)}
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
@@ -647,6 +666,8 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function dress(){
+  const made=Object.fromEntries(['terrain','nation','clouds','overlay'].map(name=>[name,shader[name]()]));
+  await g.ready();far=made;nextDraw=0;
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;
   const image=await createImageBitmap(await answer.blob());

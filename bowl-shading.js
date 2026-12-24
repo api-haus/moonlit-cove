@@ -88,7 +88,7 @@ function bowlShaders(g){
  const common=`
  uniform vec2 bounds;
  uniform vec4 camera;
- uniform float extent,clock,relief,night,seed,ultra;
+ uniform float extent,clock,relief,night,seed,ultra,zoom;
  // The sun or the moon: where it stands, the drift of its rays per unit of
  // depth once the surface has bent them, the sides of its window, its colour.
  // skylight is the share of the open sky's own light, near nothing in the dark.
@@ -195,6 +195,21 @@ function bowlShaders(g){
  float bubble(vec2 q){return texture(cells,q/32.).r;}
  // How high the lagoon stands over its mean, a wave of that height on it.
  float tide(vec2 p,float wave){return .011*sin(clock*.6+dot(p,vec2(2.3,-1.7)))+.005*sin(clock*1.07+5.*p.x-3.*p.y)+.012*(wave-.5);}
+ float grown(float a,float b){return smoothstep(a,b,zoom);}
+ // Soft noise that keeps its true size while the picture widens.
+ vec4 strata(vec2 p){
+  float whole=floor(zoom),part=zoom-whole,all=0.;vec4 sum=vec4(0);
+  for(int m=0;m<4;m++){
+   float k=float(m),w=exp2(-.8*(k+part))*(m==0?part:m==3?1.-part:1.);
+   sum+=w*texture(grain,p*.11*exp2(part+k)+(whole-k)*vec2(.7549,.5698));all+=w;
+  }
+  return sum/all;
+ }
+ // How much cloud hangs over a place.
+ float cloudy(vec2 p){
+  float edge=mix(.72,.52,grown(6.,12.));
+  return smoothstep(edge,edge+.17,strata(p+.012*clock*vec2(1.,-.6)).r)*grown(6.,9.);
+ }
  vec2 eddy(vec2 p){
   return texture(grain,p*.46+vec2(.016,-.011)*clock).rg-.5;
  }
@@ -681,6 +696,12 @@ function bowlShaders(g){
   vec3 milk=scatter*exp(-mix(vec3(3.2,1.35,.32),vec3(3.,3.1,.75),night)*way);
   float glow=(.16+.95*sq(clamp(height,0.,1.))*face)*(.35+shaft)*(.3+.7*open);
   c=c*(1.-.42*smoothstep(.15,.8,way))+milk*glow*(mix(.8,.62,night)*skylight+diffuse(p)*.5*(1.-skylight));
+  // From far off the bed is out of reach: turquoise by the rim, then the deep.
+  float deep=grown(2.,9.);
+  if(deep>0.){
+   vec3 sea=mix(mix(vec3(.008,.055,.21),vec3(.02,.36,.46),exp(11.*d)*(1.-.6*grown(10.,18.))),vec3(.004,.014,.075),night)*(.55+.9*height)*(.4+.6*open);
+   c=mix(c,sea*(.3+.7*skylight)+diffuse(p)*.16,deep);
+  }
   color=vec4(c,1.);
  }`,g.behind);
  const water=g.pass(common+lighting+`
@@ -716,6 +737,8 @@ function bowlShaders(g){
   vec2 tilt=film.xy-.55*wet.ba;
   // The water climbs every edge it touches.
   if(d>-.2)tilt+=.18*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(-abs(d)*30.);
+  // The swell flattens as it shrinks, and fine ripples take its place.
+  tilt*=1.-.72*grown(1.,8.);
   vec4 deep=texture(under,uv);
   float foam1=film.w>.08?lace(p,cubic(swirl,tank(p)).rg,film.w):0.;
   float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
@@ -750,7 +773,15 @@ function bowlShaders(g){
   c=mix(c,froth,foam1*.85);
   // Ultraviolet: everything wet and alive answers the violet in cyan.
   c+=ultra*night*skylight*ring*(.3+.7*shaft)*vec3(.004,.1,.24);
-  color=vec4(stored(tone(c)),1.);
+  if(zoom>1.){
+   vec2 fine=texture(grain,p*1.9+.009*clock).rg+texture(grain,p.yx*4.3-.013*clock).gb-1.;
+   float far=grown(1.,8.),face1=dot(fine+tilt,normalize(SUN.xy)),satin=exp(-3.*dot(p-.25*SUN.xy,p-.25*SUN.xy));
+   c*=1.+far*1.5*face1;
+   c+=far*lamp()*satin*(.05+.5*smoothstep(.16,.42,face1));
+  }
+  c=tone(c);
+  if(zoom>6.)c*=1.-.55*cloudy(p+.12*SUN.xy);
+  color=vec4(stored(c),1.);
  }`,g.behind);
  // Rainbows on the bed under the cut stones. Each facet throws one beam,
  // spread along its own direction from red by the stone to violet far out.
@@ -2012,6 +2043,7 @@ function bowlShaders(g){
   float clear=1.;
   vec3 room=mix(vec3(.17,.24,.28),vec3(.03,.028,.12),night)*skylight;
   vec2 wind=vec2(.0061,-.0037)*clock;
+  float thin=1.-.85*grown(3.,9.);
   for(int i=0;i<5;i++){
    float z=.74-.15*float(i);
    vec2 p=ground1.xy+(eye.xy-ground1.xy)*z/eye.z;
@@ -2020,7 +2052,7 @@ function bowlShaders(g){
    vec2 curl=(bank-.5)*.16;
    float billow=texture(grain,p*.31+curl-1.7*way).g,wisp=texture(grain,p*.83+2.*curl+way*2.3).r;
    float body=bank.r+.42*(billow-.5)+.2*(wisp-.5);
-   float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze;
+   float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze*thin;
    // Light spreads and thins out on its way up, so the mist glows round a
    // lamp and leaves the lamp itself clear.
    vec3 light=textureLod(glow,.5+p/extent,1.+4.5*z).rgb*1.5/(1.+1.6*z)+room;
@@ -2032,5 +2064,34 @@ function bowlShaders(g){
   }
   color=vec4(sum,1.-clear);
  }`);
- return {slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ // Clouds, seen from above: three sheets, lower in the picture the further off
+ // it is. Whatever stands higher rises out of them.
+ const clouds=()=>g.pass(common+lighting+`
+ uniform sampler2D stand;
+ void main(){
+  vec3 eye=vec3(0.,camera.yz)/camera.w;
+  vec2 ground1=plane(uv*2.-1.);
+  float low=mix(.42,.05,grown(8.,15.)),thick=mix(.09,.035,grown(8.,15.)),top=texture(stand,uv).r;
+  float edge=mix(.72,.52,grown(6.,12.)),clear=1.;
+  vec3 sum=vec3(0),key=lamp()*mix(1.5,.5,night),sky1=mix(vec3(.5,.62,.75),vec3(.05,.07,.2),night)*skylight;
+  for(int i=2;i>=0;i--){
+   float z=low+thick*float(i),shown=smoothstep(.03,-.03,top-z);
+   if(shown<=0.)continue;
+   vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=p+.012*clock*vec2(1.,-.6);
+   vec4 here=strata(at),toward=strata(at+.05*normalize(SUN.xy));
+   float body=here.r+.16*(here.g-.5),a=smoothstep(edge+.05*float(i),edge+.05*float(i)+.13,body)*shown*grown(6.,9.);
+   if(a<=0.)continue;
+   float lit=clamp(.62+4.5*(here.r-toward.r)+.16*float(i),0.,1.25);
+   vec3 c=key*lit+sky1+diffuse(p)*.5/(1.+3.*z);
+   a*=.85;sum+=clear*a*c;clear*=1.-a;
+  }
+  // Air: thin and blue, thicker the more of it there is to see through.
+  float air=.14*grown(5.,13.)*smoothstep(.12,-.1,top-.1);
+  sum+=clear*air*mix(vec3(.3,.55,.85),vec3(.03,.06,.24),night)*skylight;clear*=1.-air;
+  color=vec4(sum,1.-clear)*(1.-grown(18.5,20.5)*smoothstep(.1,.125,wall(ground1)));
+ }`);
+ const overlay=()=>g.pass(common+`
+ uniform sampler2D deck;
+ void main(){color=texture(deck,uv);}`);
+ return {clouds,overlay,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }
