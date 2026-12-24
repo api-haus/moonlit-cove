@@ -611,7 +611,7 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
-   lead[k+3]=hatOf(piece,felt)-(ice1&&ice1+2*blueIce(piece));
+   lead[k+3]=hatOf(piece,felt)-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
    const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2);
@@ -795,7 +795,7 @@ async function createBowlView(canvas){
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
    if(n&&i%kindsApart===4)g.draw(shader.hats,scene,params,n,6);
-   if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0)){g.draw(shader.ice,scene,params,n,30);g.draw(shader.clearIce,scene,params,n,30)}
+   if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,scene,params,n,30);
    params.first+=n
   });
   if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);

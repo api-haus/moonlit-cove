@@ -70,8 +70,6 @@ const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||ice=
 // What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
 // 4 a witch's, 5 a straw hat with a hibiscus. When nobody has chosen, the season does.
 const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt);
-// Two in five blocks are blue and crusted, the rest clear.
-const blueIce=({ice,look})=>+(ice>0?ice===2:(look*.4142136+.2)%1<.4);
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
 // chosen, most wood, all lacquer and some stone is, and its number decides.
 // Stone is cut as often as not, wood seldom.
