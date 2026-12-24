@@ -848,7 +848,7 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
-  if(far){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.flights,scene,{...params,mode:0},2*flySlots)}
+  if(far){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.flights,scene,{...params,mode:0},3*flySlots)}
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   drift(0,1);
   if(params.snow){
