@@ -19,12 +19,14 @@ const drawnMarks=[
 for(const [i,title,icon] of drawnMarks.slice(2))
  drawnMarks.push([i+10,'Carved '+title.toLowerCase(),`<g stroke-width="4.5" opacity=".38">${icon}</g>${icon}`]);
 const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
+const drawnIces=[drawnMarks[0],[-2,'No ice','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
+ [1,'In a block of ice','<path d="M4 7.500 12 3l8 4.500v9L12 21l-8-4.500ZM4 7.500l8 4.500 8-4.500M12 12v9"/>']];
 const drawnHats=[drawnMarks[0],[-2,'No hat','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
  [1,'Top hat','<path d="M4 18c5 2 11 2 16 0M7.500 18 7 6c3-1.500 7-1.500 10 0l-.5 12M7.400 14c3 1 6 1 9.200 0"/>'],
  [2,'Santa hat','<path d="M6 16c1-8 5-12 9-11 3 1 4 4 4 7"/><circle cx="19" cy="14" r="2"/><path d="M4.500 16.500h13v3.500h-13ZM17 16.500 14 9"/>'],
  [3,'Leprechaun hat','<path d="M3 18h18M7 18 8 6h8l1 12M7.300 14h9.400"/><rect x="10" y="12" width="4" height="4"/>'],
  [4,'Witch hat','<path d="M2 18c6 2.500 14 2.500 20 0M6.500 18 11 5l5 1-3 2 4.500 10M7.500 15c3 1 6 1 9 0"/>'],
- [5,'Stone topknot','<path d="M4 18v-6c0-2 16-2 16 0v6c0 2-16 2-16 0ZM8.500 10V6.500c0-1.500 7-1.500 7 0V10"/>']];
+ [5,'Straw hat','<ellipse cx="12" cy="16" rx="10" ry="3.500"/><path d="M6.500 15.500C6.500 9 8 7 12 7s5.500 2 5.500 8.500M6.700 13c3 1.500 7.600 1.500 10.600 0"/>']];
 const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
 // Whole bowls to start from.
 const bowls=[
@@ -262,6 +264,7 @@ function createSandbox({host,water,toys,controls,playing}){
   ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16)},'tint'),'--dot:'+c)));
  const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));
  const hats=make('div',{class:'tiles marks'},...drawnHats.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),hatted=make('h3',{},'Hat');
+ const ices=make('div',{class:'tiles marks'},...drawnIces.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.ice===v,()=>edit({ice:v},'ice')))),iced=make('h3',{},'Ice');
  const inks=make('div',{class:'tiles dots'},...dyes.map(([v,title,dot])=>tile('',title,p=>p.dye===v,()=>edit(p=>({dye:v,mark:p.mark===-2?-1:p.mark}),'dye'),'--dot:'+dot)));
  const bar=(field,options)=>(parts[field]=createBar({id:'ball-'+field,home:null,value:options.min,...options})).row;
  parts.charge=createChips({id:'ball-charge',name:'Magnet',value:'0',options:poles,change:v=>edit({charge:+v},'charge')});
@@ -271,7 +274,7 @@ function createSandbox({host,water,toys,controls,playing}){
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
    kinds,stones,colours,
-   hatted,hats,make('h3',{},'Glowing mark'),marks,inks,
+   hatted,hats,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
    bar('weight',{name:'Weight',min:-3,max:3,step:.1,show:v=>v?'×'+(2**v).toFixed(v<0?2:1):'Natural',home:0,change:v=>edit({weight:2**v},'weight')}),
@@ -284,11 +287,11 @@ function createSandbox({host,water,toys,controls,playing}){
   const p=toys.get(picked);
   if(!p){pick(null);return}
   heading.textContent=p.kind===9?gemstones[stoneOf(p)].name:beadKinds[p.kind].name;
-  stones.hidden=p.kind!==9;hatted.hidden=hats.hidden=p.kind!==slimeKind;
+  stones.hidden=p.kind!==9;hatted.hidden=hats.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=p.kind===slimeKind||p.kind===soapKind;
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));
-  for(const group of [kinds,stones,colours,hats,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,stones,colours,hats,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

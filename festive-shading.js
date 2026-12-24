@@ -77,6 +77,11 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   vec3 beside=diffuse(home.xy+N.xy*b.w*1.1),here=diffuse(b.xy);
   return key.rgb*max(0.,dot(n,lampward))*mix(.4,1.,open)+(beside*(.75+.35*max(0.,-N.z))+here*.3*max(0.,.4-N.z))*(.3+.7*open)*1.25+room*(.55+.45*N.z)*open;
  }
+ // What metal shows: the sky, dark towards the shore, and the lamp drawn out.
+ vec3 polished(vec3 way,float rough){
+  float up=way.z;
+  return sky(way,rough)*(.1+1.15*smoothstep(.25,.95,up)*smoothstep(-.9,.5,way.y*-1.+.4))+key.rgb*(1.1*pow(max(0.,dot(way,SUN)),28.)+.25*pow(max(0.,dot(way,SUN)),5.));
+ }
  float smin(float a,float c,float k){float h=max(0.,k-abs(a-c))/k;return min(a,c)-h*h*k*.25;}
  float block(vec3 p,vec3 half1,float r){vec3 q=abs(p)-half1+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
  float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);return length(v-w*h)-mix(ra,rc,h);}`;
@@ -167,26 +172,26 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    vec3 d=ahead,F=vec3(.1*candle.z,-.16,.1*candle.w);
    float edge=max(px*1.2,.004);
    // How much flesh the light comes through on its way here.
-   float flesh=mix(.17+.05*rub.g,.045,smoothstep(edge,-edge,thin));
-   flesh=min(flesh,.035+.75*max(0.,cut));
-   vec3 through=exp(-vec3(5.5,17.,55.)*flesh)*I*2.1;
+   float flesh=mix(.38+.08*rub.g,.07,smoothstep(edge,-edge,thin));
+   flesh=min(flesh,.05+1.1*max(0.,cut));
+   vec3 through=exp(-vec3(5.5,17.,60.)*flesh)*I*2.6;
    float groove=pow(1.-abs(sin(5.5*atan(p.x,p.z)+wish.x)),3.);
    vec3 skin1=shade.rgb*(.82+.3*rub.r)*(1.-.45*groove);
    skin1=mix(skin1,vec3(.95,.66,.26),smoothstep(edge,-edge,thin)*.8);
    vec3 out1=reflect(-E,N);
    float fresnel=.035+.5*pow(1.-max(0.,dot(E,N)),5.);
-   c=skin1*fall1(n,N,home,room,open)+through+sky(out1,.14)*fresnel+key.rgb*.25*pow(max(0.,dot(out1,SUN)),26.);
+   c=skin1*fall1(n,N,home,room,open)*mix(1.,.3,night)+through+sky(out1,.14)*fresnel+key.rgb*.25*pow(max(0.,dot(out1,SUN)),26.);
    if(cut<edge){
     // Through the hole: the cut side of the flesh, then the hollow with its
     // candle.
     vec3 inner=p+d*.14/max(.28,-dot(d,n)),wall;
     float past=carve(facing2(inner)).x;
-    wall=I*vec3(1.5,.52,.075)*(.75+.5*rub.b)*(1.1+.8*smoothstep(.0,-.05,cut));
+    wall=I*vec3(2.1,.95,.13)*(.75+.5*rub.b)*(1.1+.8*smoothstep(.0,-.05,cut));
     vec3 z=vec3(.8,.5,.8),oo=inner/z,dd=d/z;
     float A=dot(dd,dd),H=dot(oo,dd),t2=(-H+sqrt(max(0.,H*H-A*(dot(oo,oo)-1.))))/A;
     vec3 w=inner+d*t2;
     float gone=dot(w-F,w-F);
-    vec3 hollow=I*vec3(1.25,.5,.09)*(.42/(.16+gone))*(.7+.6*texture(grain,w.xy*.6+own).r);
+    vec3 hollow=I*vec3(2.3,1.25,.2)*(.46/(.16+gone))*(.7+.6*texture(grain,w.xy*.6+own).r);
     // The flame stands at F, blown about by how the pumpkin moves.
     float tf=dot(F-inner,d);vec3 f=inner+d*tf-F;
     vec2 g1=vec2(f.x-candle.z*.35*max(0.,f.y),f.y-.05);
@@ -195,7 +200,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     hollow+=I*(vec3(5.,3.1,1.1)*flame+vec3(1.4,.55,.12)*exp(-9.*dot(g1,g1)));
     vec2 wax=abs(vec2(f.x,f.y+.2))-vec2(.07,.13);
     if(max(wax.x,wax.y)<0.)hollow=mix(hollow,vec3(1.2,.75,.32)*I*(.6+1.6*smoothstep(-.33,-.07,f.y)),.9);
-    c=mix(c,mix(wall,hollow,smoothstep(.006,-.006,past)),smoothstep(edge,-edge,cut));
+    c=mix(c,mix(wall,hollow,smoothstep(.006,-.006,past))*mix(.42,1.,night),smoothstep(edge,-edge,cut));
    }
   }`+ends,stands(.3));
  // Eggs: dyed, painted, speckled, malachite, and gold.
@@ -227,7 +232,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    gold=1.;
    float cut=min(abs(abs(y)-.3),abs(y-.0-.12*sin(a*6.)))-.012,groove=smoothstep(.02,0.,cut);
    n=normalize(n+groove*.5*vec3(0.,sign(y),0.)+.05*(rub.rgb-.5));N=B*n;
-   paint1=mix(vec3(1.,.66,.2),vec3(.5,.24,.04),groove);
+   paint1=mix(vec3(1.,.52,.1),vec3(.4,.16,.02),groove);
    vec2 gem=vec2((fract(a*1.2732)-.5)/1.2732*.7,abs(y)-.42);
    float set1=length(gem)-.075;
    if(set1<0.){gold=.0;paint1=mod(floor(a*1.2732)+step(0.,y),2.)<1.?vec3(.6,.01,.05):vec3(.02,.1,.55);n=normalize(n+vec3(gem.x,gem.y,0.)*5.);N=B*n;}
@@ -240,7 +245,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   c=paint1*light*(1.+.15*pow(1.-turned,2.));
   // A shell lets a little through.
   c+=paint1*near*.25*(1.-gold);
-  c=mix(c,paint1*(1.25*sky(out1,.07)+near*.7+diffuse(home.xy+out1.xy*b.w)*.8)+paint1*light*.2,gold*.9);
+  c=mix(c,paint1*(polished(out1,.07)+near*.5+diffuse(home.xy+out1.xy*b.w)*.8+light*.12),gold);
   c+=sky(out1,.1)*fresnel*(1.-gold)+key.rgb*.35*pow(max(0.,dot(out1,SUN)),mix(40.,14.,gold));`+ends,stands(.36));
  // Tombstones: a slab with a round or a pointed head, or a cross, weathered
  // and cut.
@@ -285,11 +290,12 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   if(cut<.05){vec2 g1=vec2(letters(p.xy+vec2(.008,0.))-cut,letters(p.xy+vec2(0.,.008))-cut)/.008;n=normalize(n-vec3(g1,0.)*.8*smoothstep(.034,.02,cut)*smoothstep(.004,.014,cut));}
   float crack=smoothstep(.02,.0,abs(p.x*.7+p.y*.5-.22+.22*(a1.r-.5)+.09*(b1.r-.5)))*step(.1,p.y);
   n=normalize(n+.55*(b1.rgb-.5)+.3*(a1.rgb-.5));N=B*n;
-  vec3 stone=shade.rgb*(.62+.55*a1.g)*(.8+.4*b1.r)*(1.-.6*deep)*(1.-.6*crack);
+  vec3 stone=shade.rgb*(1.+.6*night)*(.62+.55*a1.g)*(.8+.4*b1.r)*(1.-.6*deep)*(1.-.6*crack);
   float moss=smoothstep(.52,.68,a1.r+.22*n.y+.12*smoothstep(-.3,-.8,p.y)+.15*(b1.g-.5));
   stone=mix(stone,mix(vec3(.05,.1,.015),vec3(.2,.27,.05),b1.r),moss*.85);
   c=stone*fall1(n,N,home,room,open*(1.-.5*deep));
-  c+=.1*pow(1.-max(0.,dot(E,N)),3.)*(diffuse(home.xy+N.xy*b.w)+room);`+ends,stands(.34));
+  c+=.1*pow(1.-max(0.,dot(E,N)),3.)*(diffuse(home.xy+N.xy*b.w)+room);
+  c+=stone*vec3(.5,.62,1.)*night*(.35+.65*max(0.,dot(n,lampward)))*open*.55;`+ends,stands(.34));
  // Idols: the long heads of Easter Island in volcanic stone, and tikis of
  // carved, painted wood with an ember inside.
  const idols=g.pass(surface+seen+rough1+`
@@ -335,7 +341,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    float pits=smoothstep(.6,.78,b1.r)*.8+smoothstep(.66,.8,a1.g)*.4;
    n=normalize(n+.75*(b1.rgb-.5)+.5*(a1.gbr-.5));N=B*n;
    float streak=texture(grain,vec2(p.x*1.4+p.z,p.y*.12)+own).r;
-   vec3 stone=shade.rgb*(.55+.6*a1.r)*(.72+.5*streak)*(1.-.55*min(1.,pits));
+   vec3 stone=shade.rgb*(1.+.6*night)*(.55+.6*a1.r)*(.72+.5*streak)*(1.-.55*min(1.,pits));
    float moss=smoothstep(.56,.72,a1.b*.35+a1.r*.5+.28*n.y+.1*streak);
    stone=mix(stone,mix(vec3(.3,.27,.1),vec3(.42,.42,.3),b1.g),moss*.65);
    c=stone*1.25*fall1(n,N,home,room,open*open*(1.-.4*min(1.,pits)));
@@ -345,7 +351,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     float white=smoothstep(.02,-.02,length(e1/vec2(1.25,.8))-.075),red=smoothstep(.01,-.01,length(e1)-.03);
     c=mix(c,mix(vec3(.85,.82,.74),vec3(.4,.05,.02),red)*fall1(n,N,home,room,.8),white);
    }
-   c+=stone*.3*pow(1.-max(0.,dot(E,N)),3.)*diffuse(home.xy+N.xy*b.w*1.4);
+   c+=stone*(.3*pow(1.-max(0.,dot(E,N)),3.)*diffuse(home.xy+N.xy*b.w*1.4)+vec3(.5,.62,1.)*night*(.3+.9*max(0.,dot(n,lampward)))*open*.6);
   }else{
    float line=.5+.5*sin(60.*(length(p.xz)*.3+p.x*.6)+14.*a1.r+7.*texture(grain,vec2(p.x*1.2,p.y*.1)+own).r);
    vec3 wood=shade.rgb*mix(.5,1.15,line)*(.8+.4*a1.g),ink=is==2.?vec3(.02,.42,.4):is==3.?vec3(.62,.04,.025):is==4.?vec3(.85,.5,.05):is==5.?vec3(.62,.04,.025):vec3(.86,.8,.62);
@@ -460,8 +466,8 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c=c*(1.-fresnel)+sky(out1,.05)*fresnel+window(out1,.03)*.12;
    c+=near*.5*pow(1.-turned,3.);
   }else if(is==1.||is==5.){
-   vec3 metal=k>=4.&&k<5.?vec3(.95,.42,.22):vec3(.75,.77,.8);
-   bool cup=n.y>.7&&length(p.xz)<wide(p.y)-.05&&is==1.;
+   vec3 metal=k>=4.&&k<5.?vec3(.98,.3,.1):vec3(.72,.75,.8);
+   bool cup=n.y>.7&&p.y>.0&&length(p.xz)<wide(p.y)-.05&&is==1.;
    if(k>=3.&&k<4.){
     // Staves held by two iron hoops.
     float stave=abs(fract(a*2.2282)-.5),hoop=smoothstep(.008,-.008,abs(abs(p.y+.06)-.4)-.055)*step(is,1.5);
@@ -478,7 +484,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     vec2 g1=vec2(a*3.2,p.y*7.);g1.x+=.5*mod(floor(g1.y),2.);vec2 f=fract(g1)-.5;
     float dent=k<5.?.5:.12;
     n=normalize(n+dent*vec3(f.x*cos(a),f.y,-f.x*sin(a)));N=B*n;out1=reflect(-E,N);
-    c=metal*(1.15*sky(out1,.09)+diffuse(home.xy+out1.xy*b.w*1.3)*.9+near*.35+light*.15);
+    c=metal*(polished(out1,.09)+diffuse(home.xy+out1.xy*b.w*1.3)*.8+near*.3+light*.1);
     if(k>=6.)c*=1.-.5*smoothstep(.02,.0,abs(abs(p.y-.18)-.12));
    }
    if(cup&&!(k>=5.&&k<6.)){
@@ -504,6 +510,183 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   }else if(is==7.){
    c=vec3(.97,.92,.8)*(light*.95+near*.3)*(.8+.3*b1.r);
   }else c=vec3(.6,.42,.2)*light;`+ends,stands(.52));
+ // Small living things: a starfish, an ammonite, a scarab, a goldfish, a
+ // toadstool, a strawberry, a butterfly and a flower.
+ const specimens=g.pass(surface+seen+rough1+`
+ float kind1(){return mod(wish.x,8.);}
+ float blob(vec3 p,vec3 c,vec3 r){return (length((p-c)/r)-1.)*min(r.x,min(r.y,r.z));}
+ vec2 nearer(vec2 a,vec2 c){return a.x<c.x?a:c;}
+ float five(float a){return mod(a+.6283,1.2566)-.6283;}
+ // Where along the shell's spiral this is, and how far out that whorl lies.
+ vec2 whorl(vec3 p){
+  float r=length(p.xy),a=atan(p.x,p.y),n=min(0.,floor((log(max(r,.03)/.5)/.118-a)/6.2832+.5));
+  return vec2(a+6.2832*n,.5*exp(.118*(a+6.2832*n)));
+ }
+ vec2 body(vec3 p){
+  float k=kind1(),r=length(p.xy),a=atan(p.x,p.y),x=abs(p.x);
+  if(k<1.){
+   float t=five(a),bend=.1*sin(2.*a+wish.x);
+   vec3 q=vec3(r*sin(t),r*cos(t),p.z-bend*r);
+   return vec2((rod(q,vec3(0.),vec3(0.,.86,0.),.25,.07)-.012*sin(q.y*34.)*sin(q.x*40.))*.8,1.);
+  }
+  if(k<2.){
+   vec2 w=whorl(p);
+   return vec2((length(vec2(r-w.y,p.z*.95))-w.y*(.35+.018*sin(w.x*13.)))*.72,1.);
+  }
+  if(k<3.){
+   vec3 q=vec3(x,p.yz);
+   vec2 found=vec2(blob(p,vec3(0.,-.17,0.),vec3(.5,.62,.36))+.03*smoothstep(.04,0.,x),1.);
+   found=nearer(found,vec2(min(blob(p,vec3(0.,.47,0.),vec3(.42,.2,.28)),blob(p,vec3(0.,.69,0.),vec3(.22,.15,.16))),2.));
+   float legs=min(rod(q,vec3(.3,.4,-.05),vec3(.74,.66,-.1),.06,.03),min(rod(q,vec3(.4,.02,-.05),vec3(.88,-.02,-.12),.06,.03),rod(q,vec3(.38,-.35,-.05),vec3(.74,-.74,-.12),.06,.03)));
+   legs=min(legs,rod(p,vec3(0.,.78,.05),vec3(0.,1.,.2),.06,.025));
+   found=nearer(found,vec2(legs,3.));found.x*=.85;
+   return found;
+  }
+  if(k<4.){
+   p.z+=.1*sin(3.*p.x);
+   vec2 v=p.xy+vec2(.36,0.);
+   float way=atan(abs(v.y),-v.x),fan=max(length(v)-.62+.2*cos(way*3.6),(way-.95)*length(v));
+   vec2 found=vec2(blob(p,vec3(.18,0.,0.),vec3(.58,.35,.25)),1.);
+   found=nearer(found,vec2(max(fan,abs(p.z-.06*sin(v.y*12.))-.018)*.7,2.));
+   found=nearer(found,vec2(min(blob(p,vec3(.08,.34,0.),vec3(.3,.2,.03)),blob(p,vec3(.15,-.33,.1),vec3(.14,.17,.03)))*.8,2.));
+   return nearer(found,vec2(length(vec3(p.x-.54,p.y-.08,abs(p.z)-.15))-.075,3.));
+  }
+  if(k<5.){
+   vec2 found=vec2(max(blob(p,vec3(0.,.22,0.),vec3(.76,.56,.76)),.16+.1*length(p.xz)-p.y),1.);
+   found=nearer(found,vec2(rod(p,vec3(0.,-.7,0.),vec3(.03,.3,0.),.25,.15),2.));
+   found=nearer(found,vec2(max(abs(length(p.xz)-.2-.35*max(0.,.02-p.y))-.03,abs(p.y+.09)-.1),2.));found.x*=.8;
+   return found;
+  }
+  if(k<6.){
+   float w=.55+.24*p.y,l=length(p.xz),t=atan(p.x,p.z);
+   vec2 found=vec2((length(vec3(p.x/w,(p.y+.08)/.78,p.z/w))-1.)*.4,1.);
+   found=nearer(found,vec2(max(abs(p.y-.7+.35*l*l)-.03,l-.22-.36*abs(cos(2.5*t)))*.6,2.));
+   return nearer(found,vec2(rod(p,vec3(0.,.65,0.),vec3(.1,1.,0.),.05,.035),2.));
+  }
+  if(k<7.){
+   vec2 u=mat2(.8,-.6,.6,.8)*(vec2(x,p.y)-vec2(.47,.34));
+   float wing=min((length(u/vec2(.55,.32))-1.)*.32,(length((vec2(x,p.y)-vec2(.34,-.36))/vec2(.31,.37))-1.)*.31);
+   vec2 found=vec2(max(wing,abs(p.z-.4*x)-.018)*.8,1.);
+   vec3 q=vec3(x,p.yz);
+   return nearer(found,vec2(min(rod(p,vec3(0.,-.4,.03),vec3(0.,.34,.05),.045,.075),rod(q,vec3(.02,.38,.05),vec3(.2,.78,.16),.014,.018)),2.));
+  }
+  float t=five(a);
+  vec2 q=vec2(r*sin(t),r*cos(t));
+  vec2 found=vec2(max((length((q-vec2(0.,.5))/vec2(.36,.47))-1.)*.33,abs(p.z-.4*r*r+.25*q.x)-.028)*.7,1.);
+  return nearer(found,vec2(rod(p,vec3(0.),vec3(.04,.08,.5),.05,.06),2.));
+ }
+ void main(){`+traced(22,1.1)+`
+  float k=kind1(),turned=max(0.,dot(E,N));
+  vec4 a1=texture(grain,p.xy*.6+own*.23),b1=texture(grain,p.xy*1.9+p.zy*.6);
+  vec3 out1=reflect(-E,N),near=diffuse(home.xy+N.xy*b.w*.5),paint1=shade.rgb,film1=.5+.5*cos(6.2832*(turned*.8+.13*own+vec3(0.,.33,.67)));
+  float shine=.05,thin=0.;
+  if(k<1.){
+   float t=five(atan(p.x,p.y)),r=length(p.xy);
+   vec2 g1=vec2(r*sin(t),r)*11.;vec2 f=fract(g1)-.5;
+   paint1=mix(paint1*(.7+.6*a1.g),vec3(1.,.86,.6),smoothstep(.3,.18,length(f))*.8);
+   n=normalize(n+vec3(f,0.)*.7);N=B*n;
+  }else if(k<2.){
+   vec2 w=whorl(p);
+   float rib=.5+.5*sin(w.x*13.);
+   paint1=mix(paint1*(.45+.8*rib),film1*vec3(1.,.85,.75),.38+.3*b1.g);shine=.25;
+  }else if(k<3.){
+   vec3 beetle=mix(paint1,film1*vec3(.2,1.,.7),.55);
+   paint1=is>2.5?vec3(.03,.035,.04):beetle*(1.-.35*step(is,1.5)*smoothstep(.3,.5,abs(fract(abs(p.x)*9.)-.5)));shine=.8;
+  }else if(k<4.){
+   vec2 g1=vec2(p.x*9.,p.y*9.);g1.x+=.5*mod(floor(g1.y),2.);
+   float scale1=length(fract(g1)-vec2(.2,.5));
+   paint1=is>2.5?vec3(.01):is>1.5?mix(paint1,vec3(1.,.75,.45),.5+.5*sin(26.*atan(p.y,-p.x-.3))):mix(vec3(1.,.9,.75),paint1,smoothstep(-.3,.05,p.y+.2*(a1.r-.5)))*(.75+.4*smoothstep(.7,.3,scale1));
+   shine=is>2.5?.6:.25;thin=is==2.?.8:.1;
+  }else if(k<5.){
+   vec2 g1=vec2(atan(p.x,p.z)*1.9099,p.y*4.6);g1.x+=.5*mod(floor(g1.y),2.);
+   float h=fract(sin(dot(floor(g1),vec2(12.9,78.2))+own)*437.5);
+   paint1=is<1.5?mix(paint1,vec3(.96,.93,.85),smoothstep(.05,-.02,length((fract(g1)-.5)*vec2(1.,.75))-.14-.16*h)*step(.2,p.y)):vec3(.9,.84,.7)*(.8+.3*b1.r);
+   if(is<1.5&&n.y<-.3)paint1=vec3(.85,.76,.6)*(.7+.3*sin(60.*atan(p.x,p.z)));
+   thin=.35;shine=.12;
+  }else if(k<6.){
+   vec2 g1=vec2(atan(p.x,p.z)*2.2282,p.y*6.);g1.x+=.5*mod(floor(g1.y),2.);
+   vec2 f=(fract(g1)-.5)*vec2(1.,.6);
+   float seed=smoothstep(.11,.07,length(f*vec2(1.5,1.)));
+   if(is<1.5){n=normalize(n-vec3(f.x,f.y,0.)*1.1*smoothstep(.3,.1,length(f)));N=B*n;}
+   paint1=is>1.5?vec3(.07,.3,.03)*(.7+.6*b1.g):mix(mix(paint1,vec3(1.,.5,.3),smoothstep(.45,.8,p.y)*.6),vec3(1.,.75,.25),seed);thin=.25;shine=.16;
+  }else if(k<7.){
+   vec2 v=vec2(abs(p.x),p.y);
+   float rimmed=smoothstep(.5,.98,length(v*vec2(1.,.95))),vein=smoothstep(.045,.0,abs(fract(atan(v.y+.05,v.x)*3.2)-.5)*length(v));
+   paint1=is>1.5?vec3(.03,.025,.03):mix(mix(paint1,film1*vec3(.15,.6,1.3),.45)*(.75+.5*length(v)),vec3(.012),clamp(max(rimmed,.8*vein),0.,1.));
+   paint1=mix(paint1,vec3(.95),step(is,1.5)*smoothstep(.04,.02,length(v-vec2(.82,.56)))+0.);shine=.3;thin=.5;
+  }else{
+   float r=length(p.xy);
+   paint1=is>1.5?vec3(1.,.72,.12):mix(vec3(1.,.72,.1),mix(paint1,vec3(1.,.92,.9),smoothstep(.45,.95,r)*.75),smoothstep(.1,.4,r))*(.88+.2*sin(30.*five(atan(p.x,p.y))));thin=.7;
+  }
+  vec3 light=fall1(n,N,home,room,open);
+  c=paint1*light*(1.-.5*shine)+paint1*(near*.6+key.rgb*.35*max(0.,-dot(n,lampward)))*thin;
+  c+=mix(vec3(1.),paint1*2.,shine)*polished(out1,.12)*shine*.9+sky(out1,.15)*.5*pow(1.-turned,4.);`+ends,stands(.42));
+ // A block of clear ice round whatever stands there. It shows its far edges
+ // bent, cracks that catch the light, a cloud of small bubbles in the middle
+ // and frost, and rounds off as it melts.
+ const ice=g.pass(surface+seen+`flat in float frozen;`+rough1+`
+ vec2 body(vec3 p){
+  float melt=1.-frozen;
+  vec3 half1=iceHalf(bead)*vec3(1.,.94+.1*fract(wish.x*.37),1.);
+  float dents=.02*sin(p.x*6.+wish.x)*sin(p.y*5.+2.*wish.x)*sin(p.z*7.)*(1.+2.*melt);
+  return vec2((block(p,half1,.1+.34*melt)+dents)*.92,1.);
+ }
+ void main(){`+traced(16,1.75)+`
+  float H=iceHalf(bead),turned=max(0.,dot(E,N));
+  vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.37,.21)+own*.29),b1=texture(grain,p.xy*1.7+p.zy*.8+own*.1);
+  n=normalize(n+.16*(a1.rgb-.5)+.06*(b1.rgb-.5));N=B*n;
+  vec3 out1=reflect(-E,N),d=refract(ahead,n,.763),near=diffuse(home.xy+N.xy*b.w*.6),through=diffuse(b.xy+(B*d).xy*b.w);
+  // Where the ray leaves, and how close that is to an edge.
+  vec3 far1=(sign(d)*H-p)/d;
+  float t=max(0.,min(far1.x,min(far1.y,far1.z)));
+  vec3 q=abs(p+d*t)/H,w=abs(p)/H;
+  float mid1=q.x+q.y+q.z-max(q.x,max(q.y,q.z))-min(q.x,min(q.y,q.z)),mid2=w.x+w.y+w.z-max(w.x,max(w.y,w.z))-min(w.x,min(w.y,w.z));
+  vec3 glow1=near*.8+through*.6+room*.8+key.rgb*.1;
+  float a=.08+.06*t;
+  c=vec3(.5,.8,.95)*glow1*a;
+  float edge1=smoothstep(.86,.97,mid1)*.4;
+  c+=glow1*edge1;a+=edge1*.6;
+  // Fine bubbles, thickest in the heart.
+  for(int i=0;i<3;i++){
+   vec3 s1=p+d*t*(.3+.2*float(i));
+   float cloud=smoothstep(.5,.8,texture(grain,s1.xy*.42+s1.z*.31+own*.13).r)*exp(-2.6*dot(s1,s1)/(H*H)),bead1=smoothstep(.93,.99,texture(grain,s1.xy*.9+s1.zx*.23+own*.31).a);
+   c+=glow1*(cloud*.2+bead1*.35);a+=cloud*.12+bead1*.2;
+  }
+  // Cracks: sheets inside that shine where they are met at a slant.
+  for(int i=0;i<2;i++){
+   vec3 m=normalize(sin(own*vec3(1.3,2.1,3.7)+float(i)*vec3(2.,4.1,1.7)));
+   float s2=(.28*sin(own*5.+3.*float(i))-dot(m,p))/dot(m,d);
+   if(s2>0.&&s2<t){
+    vec3 z=p+d*s2;float tear=texture(grain,z.xy*.33+z.z*.4+own*.17).g;
+    float sheet=smoothstep(.5,.62,tear+.22*length(z)/H-.12)*(.25+.75*pow(1.-abs(dot(m,d)),2.));
+    vec3 hue=.6+.4*cos(6.2832*(dot(m,d)*2.+tear*2.+vec3(0.,.33,.67)));
+    c+=glow1*hue*sheet*.42;a+=sheet*.22;
+   }
+  }
+  // Frost creeps in from the edges and goes first.
+  float frost1=smoothstep(.62,1.05,mid2+.7*(b1.r-.5)+.35*(a1.g-.5))*smoothstep(.35,.95,frozen);
+  c+=vec3(.9,.96,1.)*fall1(n,N,home,room,open)*frost1*.5;a+=frost1*.42;
+  float f=.04+.75*pow(1.-turned,4.);
+  c+=sky(out1,.05)*f+window(out1,.04)*.1+key.rgb*(.9*pow(max(0.,dot(out1,SUN)),90.)+.12*pow(max(0.,dot(out1,SUN)),9.));
+  a=clamp(a+f*.8,0.,.92);
+  float under=smoothstep(.03,-.05,home.z);
+  a*=mix(1.,.55,under)*smoothstep(0.,.14,frozen);
+  color=vec4(stored(c/max(.12,a+.1)),a*cover);
+ }`,outline(upright.replaceAll('IO','out')+`
+ flat out float frozen;`,`
+  frozen=max(0.,-texelFetch(pieces,ivec2(bead,26),0).w);
+  if(frozen<=0.){gl_Position=vec4(2.);return;}
+  candle=texelFetch(pieces,ivec2(bead,18),0);
+  bool stood=style.x>16.5||style.x==15.;
+  vec3 E=cross(U,V);
+  float lean=stood?candle.x:0.,turn1=stood?candle.y+.5*sin(wish.x*2.4):0.;
+  vec3 rise=-.9*V+.436*E,front=.9*E+.436*V,X=cos(lean)*U-sin(lean)*rise,Y=sin(lean)*U+cos(lean)*rise;
+  B=mat3(cos(turn1)*X-sin(turn1)*front,Y,sin(turn1)*X+cos(turn1)*front);
+  if(!stood){
+   vec4 spun=texelFetch(pieces,ivec2(bead,3),0);
+   B=mat3(turn(spun,vec3(1.,0.,0.)),turn(spun,vec3(0.,1.,0.)),turn(spun,vec3(0.,0.,1.)));
+  }
+  across=U*B;down=V*B;start=E*B*2.;ahead=-E*B;lampward=SUN*B;`,'1.72'));
  // What drifts down over the water, or lies on it: leaves, petals, clover and
  // hearts. Bats cross instead.
  const drifting=g.pass(common+lighting+cutouts+`
@@ -586,13 +769,13 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   post=min(post,min(max(q.x-.0032,abs(v.y-.254)-.016),max(q.x-.0115,abs(v.y-.257)-.0032)));
   post=min(post,max(q.x-.014,abs(v.y-.012)-.012));
   d=min(d,post);
-  float px=max(fwidth(v.x),fwidth(v.y))*.75,cover=smoothstep(px,-px,d);
+  float px=max(fwidth(v.x),fwidth(v.y))*.6,cover=smoothstep(px,-px,d-.25*px);
   if(cover<=0.){color=vec4(0);return;}
   // Round in section, beaten, black, and lit by whatever glows near it.
   float round1=clamp(-d/.0045,0.,1.);
   vec4 beat=texture(grain,vec2(uv.x*9.,v.y*6.));
   vec3 near=diffuse(spot.xy),room=mix(vec3(.3,.36,.42),vec3(.05,.06,.19),night)*skylight;
-  vec3 c=vec3(.028,.028,.034)*(room*2.+near*2.+lamp()*.9)*(.7+.6*beat.r);
+  vec3 c=vec3(.014,.014,.018)*(room*2.+near*2.+lamp()*.9)*(.7+.6*beat.r);
   c+=(near*.42+room*.22+lamp()*.16)*smoothstep(.35,.9,round1)*smoothstep(.45,.7,beat.g+.2*beat.r);
   c=mix(c,vec3(.2,.065,.02)*(room+near+lamp()*.4),.6*smoothstep(.62,.74,beat.b));
   color=vec4(stored(c),cover*(1.-grown(.3,1.6)));
@@ -622,9 +805,9 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   float R=.125+.118,along1=float(gl_VertexID/6+(k==1||k==2||k==4?1:0))/float(cuts);
   vec2 side=bounds-.125;
   float whole=4.*(side.x+side.y)+6.2832*R,up=k==2||k==4||k==5?1.:0.;
-  spans=floor(whole/.44+.5);
+  spans=floor(whole/.68+.5);
   uv=vec2(along1,up);
-  spot=vec3(round1(along1*whole,R,side),.27*(up-1.+raised));
+  spot=vec3(round1(along1*whole,R,side),.42*(up-1.+raised));
   gl_Position=vec4(project(spot),-.7*dot(spot.yz,camera.yz)/max(bounds.x,bounds.y),1.);
  }`);
  // Fireworks, high over the water: a peony, a ring, a willow, a palm, one that
@@ -666,5 +849,5 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   spark=vec4(mix(hue,vec3(1.,.95,.85),exp(-7.*t))*(2.2+5.*exp(-6.*t))*gone*glint*sparks,wide/(.5*len+wide));
   gl_Position=vec4(q/bounds,0.,1.);
  }`);
- return {pumpkins,eggs,tombs,idols,drinks,drifting,iron,rockets}
+ return {pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
 }

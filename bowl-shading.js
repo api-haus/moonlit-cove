@@ -104,6 +104,10 @@ function bowlShaders(g){
  vec4 sphere(int i){return texelFetch(pieces,ivec2(i,0),0);}
  vec4 finish(int i){return texelFetch(pieces,ivec2(i,1),0);}
  vec4 pigment(int i){return texelFetch(pieces,ivec2(i,2),0);}
+ // How wide a piece is where it stands in the water, against its ball.
+ float girth(float kind){return kind>16.5?float[7](.92,.74,.62,.5,.6,.6,.7)[int(kind-16.5)]:1.;}
+ // Half the side of the ice round a piece, in radii of what it holds.
+ float iceHalf(int i){float ice=max(0.,-texelFetch(pieces,ivec2(i,26),0).w);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
  // Its own number, for grain and marks; the mark and dye asked for, below
  // zero for whatever it was born with; and how strongly it glows.
  vec4 look(int i){return texelFetch(pieces,ivec2(i,12),0);}
@@ -560,13 +564,14 @@ function bowlShaders(g){
   float d=length(v);
   if(d>2.4)discard;
   float wake=piece.x,afloat=piece.y;
-  float climb=exp(-max(0.,d-.97)*8.5)*smoothstep(2.1,1.5,d)*step(.6,d);
+  float climb=exp(-max(0.,d-.97)*8.5)*smoothstep(2.1,1.5,d)*smoothstep(.2,.9,d);
   color=vec4(1.-smoothstep(.62,1.28,d),afloat*exp(-sq((d-1.03)*13.))*(.5+wake),afloat*v/max(d,.01)*(climb+(.12+wake)*.5*sin(d*10.-clock*8.+piece.z)*exp(-max(0.,d-1.)*1.2)*smoothstep(2.4,1.6,d)*smoothstep(.8,1.1,d)));
  }`,common+`
  out vec2 uv;
  flat out vec3 piece;
  void main(){
   vec4 b=sphere(gl_InstanceID);
+  b.w*=max(girth(finish(gl_InstanceID).x),iceHalf(gl_InstanceID)*1.08);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   // A piece riding on others barely touches the water.
   piece=vec3(finish(gl_InstanceID).z,1.-smoothstep(.3,.9,b.z/b.w-.15),gl_InstanceID);
@@ -823,7 +828,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x>16.5?(finish(gl_InstanceID).x==17.?.5:finish(gl_InstanceID).x==18.?.62:.34):finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x>16.5?.45*girth(finish(gl_InstanceID).x):finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -1111,7 +1116,7 @@ function bowlShaders(g){
  // Wood, polished balls, marbles and cut stones share what water does to them
  // and little else. Each gets a program of its own, as one would slow the
  // others: what a program holds costs every pixel, used or not.
- const outline=(own='',more='')=>placed+own+`
+ const outline=(own='',more='',size='tall?1.42:style.x==9.?1.14:style.x>14.5?1.24:1.04')=>placed+own+`
  uniform float soft;
  uniform int first;
  void main(){
@@ -1122,7 +1127,7 @@ function bowlShaders(g){
   float a=float(k%2==0?k/2:12-(k+1)/2)*.5235988;
   // A slime stands up on the screen, taller than its footprint.
   bool tall=style.x==11.;
-  p=b.xyz+(b.w*(tall?1.42:style.x==9.?1.14:style.x>14.5?1.24:1.04)+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
+  p=b.xyz+(b.w*(${size})+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
   gl_Position=vec4(project(p),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
   // Where the line of sight through this corner passes the centre.
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
@@ -2060,6 +2065,7 @@ function bowlShaders(g){
   p.y-=SEAT;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
   return p/MINI;
  }
+ vec3 bloom(vec3 p){vec3 h=p-vec3(.24,.17,.44);h.xz=mat2(.88,.48,-.48,.88)*h.xz;return h;}
  // Distance, and what is there: 1 cloth, 2 its band or fur, 3 a berry, 4 a leaf.
  vec2 felt(vec3 p){
   float r=length(p.xz);
@@ -2107,11 +2113,17 @@ function bowlShaders(g){
    return found;
   }
   if(which==5.){
-   // The topknot: a drum of red scoria with a smaller one on it.
-   float lump=.03*sin(p.x*9.+own)*sin(p.y*11.)*sin(p.z*8.);
-   vec2 k=vec2(r-.66,abs(p.y-.24)-.24),j=vec2(r-.36,abs(p.y-.58)-.14);
-   float drum=length(max(k+.09,0.))+min(max(k.x,k.y)+.09,0.)-.09,knob=length(max(j+.08,0.))+min(max(j.x,j.y)+.08,0.)-.08;
-   return vec2((fuse(drum,knob,.08)+lump)*.85,5.);
+   // A straw hat with a ribbon and a hibiscus.
+   vec2 q=vec2(r-.47,p.y-.07+.13*r*r-.025*sin(2.*atan(p.z,p.x)+own)*r),k=vec2(r-.45+.12*p.y,abs(p.y-.18)-.2);
+   float brim=(length(max(abs(q)-vec2(.46,.01),0.))-.02)*.85,crown=(length(max(k+.14,0.))+min(max(k.x,k.y)+.14,0.)-.14)*.95;
+   vec2 found=vec2(min(brim,crown),1.);
+   float band=max(crown-.018,abs(p.y-.13)-.06);
+   if(band<found.x)found=vec2(band,2.);
+   vec3 h=bloom(p);
+   float l=length(h.xy),flower=max(l-.13-.13*abs(cos(2.5*atan(h.x,h.y))),abs(h.z-.5*l*l)-.018)*.7,stamen=rod(h,vec3(0.),vec3(.03,.05,.16),.022,.03);
+   if(flower<found.x)found=vec2(flower,3.);
+   if(stamen<found.x)found=vec2(stamen,4.);
+   return found;
   }
   float side=fract(own*.37)<.5?-1.:1.,lag=.5*jelly.x+.04*sin(clock*1.3+own);
   p.x*=side;lag*=side;
@@ -2150,7 +2162,11 @@ function bowlShaders(g){
   vec3 col=kind==1.?santa?vec3(.6,.012,.02):vec3(.018,.016,.024):kind==2.?santa?vec3(.86,.85,.82):vec3(.5,.02,.05):kind==3.?vec3(.75,.02,.02):vec3(.02,.2,.05);
   if(which==3.)col=kind==1.?vec3(.015,.2,.045):kind==2.?vec3(.012,.012,.014):vec3(.95,.6,.14);
   if(which==4.)col=kind==1.?vec3(.022,.014,.032):kind==2.?vec3(.26,.03,.5):vec3(.95,.6,.14);
-  if(which==5.){col=vec3(.34,.085,.05)*(.6+.8*weave.g);n=normalize(n+1.1*(texture(grain,p.xy*1.9+p.z*1.3).rgb-.5));}
+  if(which==5.){
+   // Straw is plaited in rings; the flower is deeper at its heart.
+   float ring=length(p.xz)*20.+p.y*9.,l=length(bloom(p).xy),plait=.5+.5*sin(ring*3.1416)*sin(atan(p.z,p.x)*38.+3.1416*floor(ring));
+   col=kind==1.?mix(vec3(.42,.24,.07),vec3(.9,.64,.27),plait):kind==2.?vec3(.02,.3,.32):kind==3.?mix(vec3(.45,.0,.06),mix(vec3(1.,.12,.2),vec3(1.,.5,.05),step(.5,fract(own*.61))),smoothstep(.02,.13,l)):vec3(1.,.72,.12);
+  }
   bool soft1=santa||kind==1.;
   if(santa&&kind==2.)n=normalize(n+.8*(weave.rgb-.5));
   float wrap=max(0.,(soft1?.3+.7*dot(n,lampward):dot(n,lampward))),facing=max(0.,-dot(n,ahead));
@@ -2162,7 +2178,7 @@ function bowlShaders(g){
   vec3 c=col*lit*(.88+.24*weave.r);
   // Velvet and silk brighten where they turn away.
   float sheen=pow(1.-facing,santa?2.5:3.5);
-  c+=(santa?col*.9+.02:vec3(.22,.21,.26))*sheen*(key.rgb*.45*wrap+near*.6+room*.6)*step(kind,1.5);
+  c+=(santa?col*.9+.02:which==5.?col*.5:vec3(.22,.21,.26))*sheen*(key.rgb*.45*wrap+near*.6+room*.6)*step(kind,1.5);
   if(!santa&&kind==1.&&which<1.5){vec3 h=normalize(lampward-ahead);c+=key.rgb*.22*pow(max(0.,1.-sq(dot(normalize(vec3(-p.z,0.,p.x)+1e-4),h))),10.)*pow(max(0.,dot(n,h)),6.);}
   if(!soft1||kind>2.5)c+=key.rgb*.6*pow(max(0.,dot(n,normalize(lampward-ahead))),60.);
   // Darker under the brim and in the folds.

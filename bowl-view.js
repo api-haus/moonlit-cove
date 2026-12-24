@@ -150,7 +150,7 @@ function heavens(night,hour,clock){
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13],kindsApart=14;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14],kindsApart=15;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -334,7 +334,7 @@ async function createBowlView(canvas){
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
- const ice=createFloes(18),laden=new Float32Array(crowd);params.floes=ice.at;
+ const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
@@ -456,7 +456,7 @@ async function createBowlView(canvas){
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
-  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist*(1+1.3*decked.gloom);
+  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist*(1+.7*decked.gloom);
   if(hour===undefined||params.wasNight!==light.night){hour=morning[!!light.night];params.wasNight=light.night}
   if(!still&&elapsed>0&&elapsed<250)hour=(hour+elapsed*.001*(light.pace??1)/420)%1;
   const sky=heavens(light.night,light.hour??hour,params.clock);
@@ -540,10 +540,18 @@ async function createBowlView(canvas){
     course[k+2+c]+=((at-course[k+c])/moving-course[k+2+c])*(1-Math.exp(-moving/.04));course[k+c]=at;
     lead[k+c]=Math.max(-.3,Math.min(.3,course[k+2+c]*late1))
    }
+   // Ice round it melts in minutes, slower in the cold, where it also grows
+   // back after a while. thaw runs from 0 to 1 as it melts, and up to 0 as it grows.
+   const frozen=iceOf(piece,felt,decked.cold),life=720*(1+3*decked.cold)/(1+1.4*decked.heat);
+   if(memory.fresh[i])thaw[i]=frozen?.6*((piece.look*.3247+.2)%1):2;
+   thaw[i]=Math.min(2,thaw[i]+dt1/(frozen?life:40));
+   if(frozen===2&&thaw[i]>=1||frozen&&thaw[i]>1.3&&decked.cold>.3)thaw[i]=-.02;
+   if(frozen===2)thaw[i]=Math.min(.12,thaw[i]);
+   const ice1=thaw[i]<0?1+thaw[i]/.02:Math.max(0,1-thaw[i]);
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
    sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];
    // Pieces ride up in the suds, light ones on top and heavy ones deep.
-   sphere[k+2]+=foam.depth(x,y)*(kind===soapKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r;
+   sphere[k+2]+=foam.depth(x,y)*(kind===soapKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r*(1-.24*ice1);
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
    finish[k+3]=surface[m+2];
    pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
@@ -603,9 +611,9 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
-   lead[k+3]=hatOf(piece,felt);
+   lead[k+3]=hatOf(piece,felt)-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
-   const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
+   const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2);
    laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],.012*params.snow*dt1))-.5*shaken*dt1);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
@@ -783,10 +791,11 @@ async function createBowlView(canvas){
   }
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks];
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens],laid1=row(16);
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
    if(n&&i%kindsApart===4)g.draw(shader.hats,scene,params,n,6);
+   if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,scene,params,n,30);
    params.first+=n
   });
   if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);
