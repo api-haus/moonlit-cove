@@ -4,6 +4,37 @@ import {createHash} from 'node:crypto';
 import {brotliCompressSync, constants, gzipSync} from 'node:zlib';
 import {transform} from 'esbuild';
 import {minify} from 'html-minifier-terser';
+import obfuscator from 'javascript-obfuscator';
+
+// Make the shipped scripts a real disassembly challenge, not just minified.
+// `serialised` marks code that the page re-emits through Function.toString()
+// into a Worker or AudioWorklet: such code must stay self-contained, so it
+// gets name and expression mangling but no hoisted string array (the array
+// would live outside the serialised source and break at runtime).
+function obscure(code, {serialised = false} = {}) {
+    const result = obfuscator.obfuscate(code, {
+        compact: true,
+        target: 'browser',
+        identifierNamesGenerator: 'mangled-shuffled',
+        numbersToExpressions: true,
+        simplify: true,
+        // The texture-hashing step below rewrites literal `textures/NAME`
+        // paths after this runs, so those strings must survive intact.
+        reservedStrings: ['textures/'],
+        splitStrings: true,
+        splitStringsChunkLength: 6,
+        transformObjectKeys: !serialised,
+        stringArray: !serialised,
+        stringArrayEncoding: serialised ? [] : ['base64'],
+        stringArrayThreshold: serialised ? 0 : 1,
+        stringArrayRotate: !serialised,
+        stringArrayShuffle: !serialised,
+        stringArrayWrappersCount: serialised ? 0 : 2,
+        stringArrayWrappersType: 'function',
+        unicodeEscapeSequence: true,
+    });
+    return result.getObfuscatedCode();
+}
 
 const root = new URL('.', import.meta.url);
 const standalone = await readFile(new URL('Moonlit Cove.html', root), 'utf8');
@@ -12,7 +43,8 @@ const wasm = /<script[^>]*id=\x22instrument\x22[^>]*>([^<]+)<\/script>/;
 const license = 'Moonlit Cove · All rights reserved.';
 const buildOptions = {minify: true, target: 'es2022', legalComments: 'none'};
 
-const processor = await transform(standalone.match(worklet)[2], buildOptions);
+const processor = await transform(standalone.match(worklet)[2], buildOptions)
+    .then(out => ({code: obscure(out.code)}));
 let page = standalone.replace(worklet, (_, start, source, end) => start + processor.code.trim() + end);
 page = page.replace('</title>', `</title>
 <meta name="description" content="A tropical night by the sea. Listen to an endless soundscape of soft surf and slowly shifting harmonics.">
@@ -82,7 +114,8 @@ if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
     }, {once: true});
 }`;
-const bundle = await transform([compactShaders(player), compactShaders(surface), offline].join('\n'), {...buildOptions, format: 'iife'});
+const bundle = await transform([compactShaders(player), compactShaders(surface), offline].join('\n'), {...buildOptions, format: 'iife'})
+    .then(out => ({code: obscure(out.code, {serialised: true})}));
 page = page.replace(/<script>[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,
     () => '<script>' + bundle.code.trim() + '</script>');
 

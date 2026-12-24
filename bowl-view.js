@@ -743,9 +743,9 @@ async function createBowlView(canvas){
    const [bx,by]=bounds,cells1=176/Math.max(1.42*bx,1.46*by);
    params.spread=[1.42*bx,1.46*by];
    for(const name of ['vapor','vapor1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
-   // Two short steps are steadier than a long one.
+   // So great a thing moves slowly. Two short steps are steadier than a long one.
    for(let i=0;i<2;i++){
-    g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)/2});
+    g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)*.17});
     [params.vapor,params.vapor1]=[params.vapor1,params.vapor]
    }
   }

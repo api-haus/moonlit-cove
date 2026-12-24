@@ -17,7 +17,7 @@ function vaporShaders(g,common,lighting){
   float stone=all(lessThan(abs(q-.5),vec2(.5)))?.09*texture(contacts,q).r:0.;
   return drop(wall(p))+stone+deep;
  }
- float churning(vec2 p){return texture(grain,p*.42+clock*vec2(.013,-.009)).r+.4*texture(grain,p*1.3-clock*vec2(.021,.03)).g;}
+ float churning(vec2 p){return texture(grain,p*.42+clock*vec2(.004,-.003)).r+.4*texture(grain,p*1.3-clock*vec2(.007,.01)).g;}
  void main(){
   vec2 s=1./vec2(textureSize(vapor,0)),e=2.*spread*s,p=(uv*2.-1.)*spread,x=vec2(s.x,0.),y=vec2(0.,s.y);
   vec4 l=texture(vapor,uv-x),r=texture(vapor,uv+x),d=texture(vapor,uv-y),u=texture(vapor,uv+y);
@@ -36,10 +36,10 @@ function vaporShaders(g,common,lighting){
   v+=beat*mix(.16,.34,out1)*vec2(churning(p+h.yx)-churning(p-h.yx),churning(p-h)-churning(p+h))/(2.*h.x);
   // Three banks, a great one and two lesser, wander about the middle. Each
   // keeps welling, in lumps, and a draught carries it out over the rim.
-  float well=0.,lump=texture(grain,p*.55+clock*vec2(-.017,.023)).g,swept=0.;
+  float well=0.,lump=texture(grain,p*.55+clock*vec2(-.005,.007)).g,swept=0.;
   vec2 draught=vec2(0);
   for(int i=0;i<3;i++){
-   float k=float(i),a=k*2.25+.6+clock*(.021-.006*k)+.35*sin(clock*.05+k*2.);
+   float k=float(i),a=k*2.25+.6+clock*(.009-.003*k)+.35*sin(clock*.02+k*2.);
    vec2 at=bounds*.58*vec2(cos(a),sin(a)),out2=normalize(at),off=p-at;
    float along=dot(off,out2),side=dot(off,vec2(-out2.y,out2.x)),size=1.-.22*k;
    well+=size*exp(-dot(off,off)*22./(size*size));
@@ -55,7 +55,7 @@ function vaporShaders(g,common,lighting){
   v*=min(1.,1.1/max(length(v),.001));
   // Falling, it breaks up rather than thins.
   deep*=1.-mix(1.,.12,out1)*clamp(beat*((r.r-l.r)/(2.*e.x)+(u.g-d.g)/(2.*e.y)),-.25,.25);
-  deep=mix(deep,.25*(l.b+r.b+d.b+u.b),.02);
+  deep=mix(deep,.25*(l.b+r.b+d.b+u.b),.012);
   deep+=beat*haze*well*(1.5+3.*smoothstep(.4,.62,lump));
   deep*=exp(-beat*mix(.36,.2,out1));
   vec2 rim1=abs(uv*2.-1.);
@@ -72,11 +72,11 @@ function vaporShaders(g,common,lighting){
   vec2 fold=texture(grain,p*.7+z*vec2(.12,-.08)).rg-.5;
   p+=.13*fold;
   vec2 lump=abs(vec2(texture(grain,p*.85-z*vec2(.1,.14)).g,texture(grain,p*1.9+z*vec2(.2,.13)).r)-.5);
-  return texture(grain,p*.4-z*vec2(.09,.13)).r+.7*lump.x+.34*lump.y-.1;
+  return texture(grain,p*.4-z*vec2(.09,.13)).r+.72*lump.x+.2*lump.y-.09;
  }
  // They ride the flow in two turns, each faded out before it tears.
  float puff(vec2 p,vec2 run,float z){
-  vec2 turns=fract(clock*.3+vec2(0.,.5));
+  vec2 turns=fract(clock*.07+vec2(0.,.5));
   return mix(heap1(p-run*(turns.x-.5),z),heap1(p-run*(turns.y-.5)+.37,z),abs(2.*turns.x-1.));
  }
  // However much has gathered, hollows stay open between the billows.
@@ -86,6 +86,10 @@ function vaporShaders(g,common,lighting){
   vec2 ground1=plane(uv*2.-1.),sun1=normalize(SUN.xy);
   float past=wall(ground1),height=texture(stand,uv).r,off=smoothstep(.02,.22,past);
   float high=mix(.5,.2,off),low=mix(.04,-.32,off),step1=(high-low)/7.,clear=1.;
+  // The flow about here, evened out: a single eddy must not tug at a billow.
+  vec2 run=vec2(0);
+  for(int i=0;i<8;i++){float t=float(i)*2.4;run+=texture(vapor,.5+.5*(ground1+.045*sqrt(float(i)+.5)*vec2(cos(t),sin(t)))/spread).rg;}
+  run*=.16;
   vec3 sum=vec3(0),key=mix(vec3(.62,.66,.86),vec3(.3,.3,.84),night),sky1=mix(vec3(.13,.17,.34),vec3(.028,.03,.15),night);
   // The giants among them throw theirs across the tops.
   float open=mix(1.,texture(gloom,uv).r,.75);
@@ -95,12 +99,12 @@ function vaporShaders(g,common,lighting){
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=.5+.5*p/spread;
    vec4 here=texture(vapor,at);
    if(here.b<.004)continue;
-   float deep=gathered(here.b),n=puff(p,here.rg*1.9,z),full=smoothstep(.385,.62,n);
+   float deep=gathered(here.b),n=puff(p,run,z),full=smoothstep(.385,.62,n);
    float base=drop(wall(p))+.13-.07*full,top=base+deep*2.3*full,rise=(z-base)/max(top-base,.05);
    float a=smoothstep(0.,.07,top-z)*smoothstep(-.05,.02,z-base)*smoothstep(0.,.07,deep)*shown;
    if(a<=0.)continue;
    // What is thicker towards the lamp throws its shade, near and further off.
-   float lit=.2+5.5*(n-puff(p+.05*sun1,here.rg*1.9,z))+1.6*(n-.55)+3.*(here.b-texture(vapor,at+.05*sun1/spread).b);
+   float lit=.2+5.5*(n-puff(p+.05*sun1,run,z))+1.6*(n-.55)+3.*(here.b-texture(vapor,at+.05*sun1/spread).b);
    lit=clamp(lit+.5*rise,.0,1.25)*mix(.2,1.,smoothstep(-.1,.75,rise));
    vec3 c=key*lit*lit*1.25*open+sky1*(.45+.55*lit)+diffuse(p)*.4*(.3+.7*lit);
    a*=mix(.5,.55,off);
@@ -111,7 +115,7 @@ function vaporShaders(g,common,lighting){
   if(aside>0.&&off<1.){
    vec2 p=ground1+(eye.xy-ground1)*under/eye.z+sun1*(.05+.9*aside);
    vec4 here=texture(vapor,.5+.5*p/spread);
-   float dark=smoothstep(.34,.52,puff(p,here.rg*1.9,.16))*smoothstep(0.,.1,gathered(here.b))*smoothstep(0.,.1,aside)*(1.-off);
+   float dark=smoothstep(.34,.52,puff(p,run,.16))*smoothstep(0.,.1,gathered(here.b))*smoothstep(0.,.1,aside)*(1.-off);
    clear*=1.-.78*dark;
   }
   color=vec4(sum,1.-clear)*grown(14.,17.5);
