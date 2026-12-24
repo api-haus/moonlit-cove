@@ -102,8 +102,10 @@ def desktop(b,url):
     p.click('text=Empty the bowl');p.wait_for_timeout(300);check('empty',live()==0);p.keyboard.press('Control+z');p.wait_for_timeout(300);check('undo empty',live()==40,live())
     p.click('#rail [data-topic=Water]');p.get_by_role('slider',name='Colour').fill('120');p.wait_for_timeout(400);p.get_by_role('slider',name='Colour').dblclick();check('double click resets',p.evaluate('world.hue')==0)
     p.click('#rail [data-topic=Light]');p.click('#sky [value=day]');p.wait_for_timeout(500);p.click('#sky [value=night]')
-    p.click('#close');p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
+    p.click('#close');p.wait_for_timeout(1700)
     before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
+    # A shake may throw balls over the rim, so it comes after the count.
+    p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
     p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',41<=size()<=58 and p.evaluate('session.seed')!=before[1],size())
     # Soap piles its foam up while it is there, and the foam goes once it is not.
     k=size();p.click('[aria-label="Add Soap"]');p.mouse.click(620,380);p.wait_for_timeout(1500);p.keyboard.press('Escape')
