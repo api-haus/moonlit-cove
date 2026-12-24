@@ -252,7 +252,7 @@ function shoreShaders(g,common,lighting){
                         :.5+.5*min(1.,exp(-6.5*max(0.,d-.05))*mix(1.,.45+1.1*gap,exp(-9.*d))/1.55));
   color=vec4(wood,cover);
  }`);
- // What moves over the ground. It moves slowly, so half of the window is
+ // What moves over the ground. It moves slowly, so a third of the window is
  // drawn in each frame and kept.
  const lagoon=g.pass(common+lighting+day+`
  uniform sampler2D coast,lay,skin,foam,wood,warm,under;

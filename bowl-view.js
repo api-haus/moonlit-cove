@@ -212,7 +212,7 @@ async function createBowlView(canvas){
  params.atlas=[1024,512];
  params.beacons=new Float32Array(32);params.beams=new Float32Array(24);
  [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
- const worn=[],dealt={key:''};let laid='',turn=0,phase=2,lastSolve=0;
+ const worn=[],dealt={key:''};let laid='',turn=0,slice=0,phase=2,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
   // canvas pixels, light side, light Hz, fluid side, fluid Hz
@@ -224,7 +224,7 @@ async function createBowlView(canvas){
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
- const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(6);
+ const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38);
  // Targets are kept while their size stays the same.
  function room(name,...size){
   const old=params[name];
@@ -365,16 +365,34 @@ async function createBowlView(canvas){
    if(kind===slimeKind){
     // It shines, so no lamp colours it. Its top hangs on a spring behind its
     // foot, and it ducks when it is hit.
-    const own=6*i,hang=sway.subarray(own,own+6),glows=parseInt((tint==null?colourOf(piece):'#'+tint.toString(16).padStart(6,'0')).slice(1),16);
+    const own=38*i,hang=sway.subarray(own,own+38),glows=parseInt((tint==null?colourOf(piece):'#'+tint.toString(16).padStart(6,'0')).slice(1),16);
     for(let c=0;c<3;c++)shade[k+c]=linear((glows>>16-8*c&255)/255);
+    const first=memory.fresh[i]||!hang[37];
     if(memory.fresh[i]||!moving)hang.set([x,y,0,0,1,0]);
+    // Beads hang in the jelly on soft springs, each round a slow orbit. They
+    // stay behind when it is moved and slosh before they settle.
+    const gone=first?[0,0]:[(x-hang[36])/r,(y-hang[37])/r];
+    hang[36]=x;hang[37]=y;
+    for(let n=0;n<5;n++){
+     const at=6+6*n,seed=(n*.381966+piece.look*.7549)%1,turn=piece.look+2.4*n+params.clock*(.13+.04*n),far=.26+.36*seed;
+     const home=[far*Math.cos(turn),.42+.22*n+.08*Math.sin(params.clock*(.5+.09*n)+1.9*n),far*Math.sin(turn)];
+     if(first)hang.set([...home,0,0,0],at);
+     hang[at]-=.8*gone[0];hang[at+2]-=.8*gone[1];
+     for(let step=0,dt=moving/4;step<4&&moving;step++)for(let c=0;c<3;c++){
+      hang[at+3+c]+=(34*(home[c]-hang[at+c])-3.4*hang[at+3+c])*dt;
+      hang[at+c]+=hang[at+3+c]*dt
+     }
+     const out=Math.min(1,.66/Math.hypot(hang[at],hang[at+2]));
+     hang[at]*=out;hang[at+2]*=out;hang[at+1]=Math.max(.25,Math.min(1.45,hang[at+1]));
+     stones.set([hang[at],hang[at+1],hang[at+2],.06+.075*((seed*7.3)%1)],crowd*4*(1+n)+k)
+    }
     for(let step=0,dt=moving/4;step<4&&moving;step++){
      hang[2]+=(190*(x-hang[0])-9*hang[2])*dt;hang[3]+=(190*(y-hang[1])-9*hang[3])*dt;
      hang[5]+=(260*(1+.03*Math.sin(2.1*params.clock+piece.look)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
-    stones.set([reach(hang[0]-x),0,Math.max(.8,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
+    stones.set([reach(hang[0]-x),0,Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
     if(params.lit<8){
      params.beacons.set([x,y,sphere[k+2]+.25*r,1.5*r],4*params.lit);
      for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*piece.glow;
@@ -393,8 +411,10 @@ async function createBowlView(canvas){
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
   const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.275*across*sphere[4*i+3]+4)/8)));
-  // Half of the cards each frame, or all of them when they have moved.
+  // A third of the cards and of the lagoon each frame, or all of them when
+  // the cards have moved.
   params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||resized||!(elapsed<100)?-1:turn^=1;
+  params.third=params.half1<0?-1:slice=(slice+1)%3;
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const land=params.relief+'/'+bounds;
@@ -451,7 +471,7 @@ async function createBowlView(canvas){
   solid(params.under,7);
   g.draw(shader.under,params.under,params);
   gl.disable(gl.DEPTH_TEST);
-  if(params.half1>=0){gl.enable(gl.SCISSOR_TEST);gl.scissor(0,params.half1*(params.sea.h>>1),params.sea.w,(params.sea.h+1)>>1)}
+  if(params.third>=0){gl.enable(gl.SCISSOR_TEST);gl.scissor(0,Math.floor(params.third*params.sea.h/3),params.sea.w,Math.ceil(params.sea.h/3)+1)}
   g.draw(shader.lagoon,params.sea,params,1,24);
   gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);
   solid(scene,2);

@@ -520,8 +520,11 @@ function bowlShaders(g){
  // height, and the foam they carry.
  const skin=g.pass(common+`
  uniform sampler2D contacts;
+ uniform int third;
  void main(){
   vec2 p=plane(uv*2.-1.);
+  // Only for the third of the lagoon that is drawn next.
+  if(third>=0&&wall(p)>.15&&abs(uv.y-(float(third)+.5)/3.)>.2){color=vec4(0);return;}
   vec4 f=fluid(p)*exp(-7.*max(0.,wall(p)));
   const float e=.016;
   vec2 rise=vec2(fluid(p+vec2(e,0.)).b-fluid(p-vec2(e,0.)).b,fluid(p+vec2(0.,e)).b-fluid(p-vec2(0.,e)).b)*(.3/(2.*e));
@@ -535,7 +538,7 @@ function bowlShaders(g){
  // All that lies below, at about a third of the resolution: the refraction softens it anyway.
  const under=g.pass(common+lighting+`
  uniform sampler2D contacts,volume,skin,coast;
- uniform int half1;
+ uniform int third;
  // Fine sand combed by the current, with a few grains of mica in it.
  vec3 sand(vec3 at,vec2 tilt,float open,vec3 prism){
   vec2 q=at.xy;
@@ -562,8 +565,8 @@ function bowlShaders(g){
   // Past the rim, only the light that the lagoon's own waves focus, and how
   // deep it stands.
   if(d>.1){
-   // Only for the half of the lagoon that is drawn next.
-   if(half1>=0&&abs(uv.y-.25-.5*float(half1))>.27){color=vec4(0);return;}
+   // Only for the third of the lagoon that is drawn next.
+   if(third>=0&&abs(uv.y-(float(third)+.5)/3.)>.187){color=vec4(0);return;}
    vec3 net=caustic(p*1.35+.1*film.xy,vec2(.005));color=vec4(.5+3.1*net*net,tide(p,film.z)-texture(coast,uv).a);return;
   }
   vec4 wet=texture(contacts,tank(p)),f=fluid(p);
@@ -687,7 +690,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==11.?.7:.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -932,13 +935,13 @@ function bowlShaders(g){
   color.a=.45+4.2*band*band;
  }`,placed+`
  uniform vec2 atlas;
- uniform int half1;
+ uniform int third;
  void main(){
   place(gl_InstanceID);
   vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   at=corner*card.z/(card.z-4.);
-  // Half of them at a time. Stones are drawn whole.
-  bool rest=style.x==9.||style.x==11.||(half1>=0&&(bead&1)!=half1);
+  // A third of them at a time. Stones are drawn whole.
+  bool rest=style.x==9.||style.x==11.||(third>=0&&bead%3!=third);
   gl_Position=rest?vec4(2.,2.,2.,1.):vec4((card.xy+card.z*(corner*.5+.5))/atlas*2.-1.,0.,1.);
  }`);
  // Wear on a surface, from one map of heights: how much there is, and which
@@ -1380,79 +1383,149 @@ function bowlShaders(g){
 
   color=vec4(stored(c),cover);
  }`.replaceAll('GELSIDE',gelSide).replaceAll('DYESIDE',dyeSide),outline);
- // A slime: a solid of revolution that always stands upright on the screen, so
- // where the eye meets it, its normal and how thick it is there all come
- // without a march. u runs right, v up, in radii of its footprint.
- const slimes=g.pass(surface+`
+ // A slime: a solid of revolution whose squared width is a cubic in its height,
+ // so a ray meets it where a cubic is zero. The same few lines find where light
+ // enters, and after it bends, where it leaves. Its space has the foot at the
+ // origin, y along its axis up to 2, and the face towards positive z.
+ const gelled=`
+ // Its own axes in the room; from the eye's picture into its space; the ray,
+ // the lamp and its colours, thin and deep.
+ flat IO mat3 B;
+ flat IO vec3 across,down,foot,ahead,lampward,hot,rind;
+ // How far its top trails behind, how tall it stands, and its eyelids.
+ flat IO vec4 jelly;
+ flat IO float own;
+`;
+ const slimes=g.pass(surface+gelled.replaceAll('IO','in')+`
  uniform sampler2D flakes;
- // Glitter cast into the jelly at three depths, finer the deeper. Each flake
- // rocks a little, flashes when it turns the lamp over it or the light inside
- // to the eye, and otherwise stands dark.
- vec3 glitter(vec3 c,vec2 p,vec3 n,float z,float lean,vec3 hot){
-  for(int k=2;k>=0;k--){
-   float deep=float(k);
-   vec4 it=texture(flakes,(p*(1.+.16*deep)+n.xy*.1*deep)/(3.04-.83*deep)+deep*vec2(.37,.53)+wish.x*vec2(.318,.173));
-   it.rgb/=max(it.a,.01);
-   vec2 tilt=2.*it.rg-1.+.2*sin(clock*.6+it.b*vec2(41.,57.))+vec2(lean,0.);
-   vec2 lit=max(vec2(0.),1.-vec2(.8*length(tilt-SUN.xy*.8-n.xy*.35),.9*length(tilt+vec2(p.x,p.y+.3)*.7)));
-   float flash=dot(lit*lit*lit,vec2(1.,.7));
-   vec3 foil=mix(hot,spectrum(fract(it.b*3.+.4*dot(tilt,n.xy))),.6);
-   c=mix(c,c*.3+foil*(.05+7.*flash),it.a*smoothstep(.15,.45,z-.22*deep)*(.95-.2*deep));
+ const vec3 GIRTH=vec3(5.4,-8.6,3.2);
+ // Where a ray enters, side -1, or leaves, side 1. Low is how far it stays
+ // outside, below zero when it hits.
+ float body(vec3 o,vec3 d,float side,out float low){
+  float A=.5*o.y,B=.5*d.y;
+  vec4 c=vec4(dot(o.xz,o.xz)-A*(GIRTH.x+A*(GIRTH.y+A*GIRTH.z)),2.*dot(o.xz,d.xz)-B*(GIRTH.x+A*(2.*GIRTH.y+3.*A*GIRTH.z)),
+              dot(d.xz,d.xz)-B*B*(GIRTH.y+3.*A*GIRTH.z),-GIRTH.z*B*B*B);
+  float k=sqrt(max(1e-4,c.z*c.z-3.*c.w*c.y)),mid=-c.y/(c.z+k);
+  low=c.x+mid*(c.y+mid*(c.z+mid*c.w));
+  float s=mid+side*sqrt(max(0.,-low)/k);
+  for(int i=0;i<2;i++){
+   float slope=c.y+s*(2.*c.z+3.*c.w*s);
+   s-=side*(c.x+s*(c.y+s*(c.z+s*c.w)))/max(side*slope,.05);
   }
-  return c;
+  return s;
+ }
+ vec3 skin(vec3 p){float t=.5*p.y;return normalize(vec3(p.x,-.25*(GIRTH.x+t*(2.*GIRTH.y+3.*t*GIRTH.z)),p.z));}
+ vec3 around(vec3 from,vec3 d){
+  if(d.z>0.)return indoors(d,.06);
+  vec2 q=from.xy+d.xy*min(1.2,.35/max(.02,-d.z));
+  float net=texture(grain,q*.49+vec2(.018,.009)*clock).b;
+  return diffuse(q)*(.45+3.*net*net)+mix(vec3(.01,.1,.14),vec3(.002,.006,.05),night);
  }
  void main(){
-  // How far its top trails behind, how tall it stands, and its eyelids.
-  vec4 jelly=texelFetch(pieces,ivec2(bead,18),0);
-  float t=(.82-at.y)/(2.*jelly.z);
-  if(t<=0.||t>=1.){color=vec4(0);return;}
-  float u=at.x*sqrt(jelly.z)-jelly.x*t*t,v=2.*t-.82;
-  float R=1.71*pow(t,.28)*pow(1.-t,.56),d=R-abs(u);
-  float cover=smoothstep(0.,max(1.2*fwidth(d),.001),d);
-  if(d<=0.){color=vec4(0);return;}
-  float z=sqrt(R*R-u*u);
-  vec3 E=cross(U,V),n=normalize(vec3(u,-.5*R*R*(.28/t-.56/(1.-t)),z));
-  vec3 N=n.x*U-n.y*V+n.z*E,col=shade.rgb,hot=pow(col,vec3(.6));
-  hot+=vec3(.1,.45,.0)*col.r*(1.-col.b)+vec3(0.,.3,.05)*col.b*(1.-col.r)+vec3(.35,.1,0.)*col.g*(1.-col.b);
-  // The light inside sits low and a little to one side. Colour deepens with
-  // the jelly between it and the skin.
-  float side=chance(wish.x*3.)<.5?-1.:1.;
-  float core=exp(-1.7*(u*u+sq(v+.1))),spot=exp(-6.*(sq(u-.34*side)+sq(v+.3)));
-  vec2 q=vec2(u,v)*.21+n.xy*.05+wish.x*.137+.012*vec2(sin(clock*.37),cos(clock*.29));
-  float net=texture(grain,q).b;
-  vec3 c=col*(.2+1.25*core)*(.45+.55*z)+hot*(1.9*spot+.35*core*core);
-  c+=hot*net*net*(.25+1.1*core)*1.3;
-  // Thin edges let the light out.
-  float facing=n.z;
-  float rim=1.-facing;
-  c+=(col*.7+hot*.12)*rim*rim*rim;
-  c*=(.2+.62*exp(-4.*sq(t-.2)))*wish.w*mix(.85,.75,night);
-  c=glitter(c,vec2(u,v),n,z,jelly.x,hot);
-  vec3 near=diffuse(b.xy);
-  c+=col*(near*.4+key.rgb*.22*max(0.,dot(N,SUN)));
-  // The face, wrapped about the body. It looks round, slowly.
-  float wide=asin(clamp(u/R,-1.,1.))-.16*sin(clock*.31+wish.x*2.),high=v-.05*sin(clock*.23+wish.x);
-  float half1=sign(wide),px=fwidth(wide)+.002;
+  vec3 o=at.x*across+at.y*down+foot,d=ahead;
+  float low;
+  float s=body(o,d,-1.,low);
+  float cover=smoothstep(0.,max(fwidth(low),.001),-low);
+  vec3 p=o+d*s;
+  if(low>=0.||p.y>2.1){color=vec4(0);return;}
+  vec3 n=skin(p);
+  // The skin quivers.
+  n=normalize(n+.09*(texture(grain,p.xy*.11+own+vec2(.021,.013)*clock).rgb-.5));
+  vec3 way=refract(d,n,.74);
+  float unused,len=max(0.,body(p,way,1.,unused));
+  vec3 q=p+way*len,back=skin(q);
+  vec3 col=shade.rgb,E=cross(U,V),home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(b.xy),lit=key.rgb*wish.w;
+  float stop=len;
+  vec3 pearl=vec3(0);
+  float held=0.;
+  for(int i=0;i<5;i++){
+   vec4 it=texelFetch(pieces,ivec2(bead,19+i),0);
+   vec3 v=p-it.xyz;
+   float r=it.w;
+   float h=dot(v,way),q1=h*h-dot(v,v)+r*r,x=-h-sqrt(max(q1,0.));
+   if(q1<=0.||x<0.||x>stop)continue;
+   vec3 m=(v+way*x)/r;
+   float graze=1.+dot(m,way);
+   vec3 shown=mix(hot,spectrum(fract(float(i)*.29+own)),.55),mirror=reflect(way,m);
+   bool hollow=i%3==1;
+   vec3 tone1=(hollow?hot*.25:shown*(.25+.75*max(0.,dot(m,lampward)))*(lit*.5+hot*.7))
+     +shown*graze*graze*1.6+vec3(3.)*smoothstep(.9,.97,dot(mirror,lampward));
+   held=smoothstep(0.,.25*r*r,q1)*(hollow?.45+.55*graze:1.);
+   pearl=tone1;stop=x;
+  }
+  // What lies behind, bent by the way out. The colour deepens with the jelly
+  // on the way.
+  vec3 leave=refract(way,-back,1.35);
+  leave=dot(leave,leave)>.5?leave:reflect(way,back);
+  float gather=.5-.5*dot(back,lampward);
+  vec3 c=exp(-rind*len)*(min(around(home,B*leave),1.2)*.5+lit*.25*gather);
+  c=mix(c,pearl*exp(-rind*.6*stop),held);
+  float seen=mix(len,stop,held);
+  // Light from the lamp within, gathered along the way to there.
+  vec3 v=p-vec3(-.12,.5,-.05);
+  float h=dot(v,way),off=sqrt(max(.045,dot(v,v)-h*h)),glow1=(atan((seen+h)/off)-atan(h/off))/off;
+  c+=hot*col*glow1*.05*wish.w;
+  c+=hot*exp(-11.*off*off)*step(-h,seen)*.3*wish.w;
+  // Haze in the jelly takes the lamp from its side.
+  float wrap=max(0.,.4+.6*dot(n,lampward)),haze=1.-exp(-.55*seen);
+  c+=haze*col*(lit*.24*wrap*wrap+min(near,1.)*.16);
+  // Turned from the lamp it stands darker, which gives it its form.
+  c*=.3+1.05*sq(max(0.,.25+.75*dot(n,lampward)));
+  // The body gathers the lamp into a crescent on its far side.
+  float away=-dot(n.xy,normalize(lampward.xy));
+  c+=hot*lit*1.5*smoothstep(.3,.72,away)*smoothstep(1.02,.8,away)*smoothstep(.1,.5,p.y);
+  // Glitter on two sheets through the body. Each swirls its own way.
+  for(int k=1;k>=0;k--){
+   float deep=float(k),x=(.45-.62*deep-p.z)/min(way.z,-.2);
+   vec2 at2=p.xy+way.xy*x,swirl1=at2-vec2(0.,.8);
+   at2=swirl1+.07*sin(2.7*swirl1.yx+clock*vec2(.47,.36)+deep*2.)+clock*(deep-.5)*vec2(.016,.009)-vec2(jelly.x*.25*deep,0.);
+   vec4 it=texture(flakes,at2/(2.15-.45*deep)+deep*vec2(.37,.53)+wish.x*vec2(.318,.173));
+   it.rgb/=max(it.a,.01);
+   vec2 tilt=2.*it.rg-1.+.38*sin(clock*(.5+it.b)+it.b*vec2(41.,57.))+vec2(jelly.x,0.);
+   vec2 over=tilt-lampward.xy*.8-n.xy*.3,within=tilt+vec2(at2.x,at2.y+.3)*.7;
+   vec2 beam=max(vec2(0.),1.-vec2(1.3*dot(over,over),1.6*dot(within,within)));
+   float flash=dot(beam*beam*beam*beam,vec2(1.,.7));
+   vec3 foil=mix(hot,spectrum(fract(it.b*3.+.4*dot(tilt,n.xy))),.6);
+   float inside=smoothstep(0.,.12,x)*smoothstep(0.,.12,seen-x);
+   c=mix(c,c*.35+foil*(.05+10.*flash)/(1.+rind*.5*max(0.,x)),it.a*inside*.95);
+  }
+  // The face, on the skin. It looks round, slowly, and where it is going.
+  float wide=atan(p.x,p.z)-.2*sin(clock*.31+own)+.5*jelly.x,high=p.y-.98-.05*sin(clock*.23+own);
+  float px=fwidth(p.x)+.002;
+  if(abs(high+.05)<.32&&abs(wide)<.8){
+  float half1=sign(wide);
   vec2 eye=vec2(wide-.47*half1,(high-.04)/max(.06,jelly.w));
   float lid=length(eye/vec2(.15,.185));
   float dark=smoothstep(1.+px*6.,1.-px*6.,lid);
-  vec3 ink=col*.035+vec3(.012,.004,.004)+col*.35*smoothstep(-.02,-.17,eye.y)*smoothstep(1.,.75,lid);
+  vec3 ink=col*.03+vec3(.01,.004,.004)+col*.4*smoothstep(-.02,-.17,eye.y)*smoothstep(1.,.75,lid);
   float shine=smoothstep(.052+px,.052-px,length(eye-vec2(.05,.075)))+smoothstep(.028+px,.028-px,length(eye+vec2(.055,.075)));
   c=mix(c,mix(ink,vec3(1.5,1.4,1.15),min(1.,shine)*step(.5,jelly.w)),dark);
   vec2 lip=vec2(abs(wide)-.062,high+.17);
   float curl=lip.y<0.?abs(length(lip)-.062):length(vec2(abs(lip.x)-.062,lip.y));
   c=mix(c,ink,smoothstep(.016+px,.016-px,curl));
   float cheek=length(vec2(abs(wide)-.6,high+.17)/vec2(.15,.075));
-  c=mix(c,(hot+vec3(.75,.42,.3))*.85*mix(vec3(1.),vec3(.95,.8,1.05),night),.8*smoothstep(1.+px*8.,1.-px*8.,cheek));
-  // Wet all over: the lamp, the room, and the waterline.
-  float fresnel=.04+.96*sq(rim*rim)*rim;
+  c=mix(c,(hot+vec3(.75,.42,.3))*.8*mix(vec3(1.),vec3(.95,.8,1.05),night),.6*smoothstep(1.+px*8.,.5,cheek));
+  }
+  // Wet all over: the room and the lamp in the skin, and the waterline.
+  vec3 N=B*n,mirror1=reflect(-E,N);
+  float facing=max(0.,-dot(d,n)),fresnel=.04+.96*pow(1.-facing,5.);
+  c=c*(1.-fresnel)+around(home,mirror1)*fresnel+window(mirror1,.035)*(fresnel+.045);
   vec3 cool=mix(vec3(.5,1.,1.15),vec3(.14,.4,1.3),night);
-  c+=window(reflect(-E,N),.05)*(fresnel+.03)+cool*fresnel*.35;
-  float line=.055+.02*sin(5.*u+clock*1.3+wish.x);
-  c=mix(c,c*.35+near*.5+col*.12,smoothstep(line+.02,line-.03,t));
-  c+=cool*exp(-sq((t-line)*70.))*(.35+.65*max(0.,-n.x*.4+.6))*.7;
+  float line=.09+.03*sin(4.*p.x+clock*1.3+own);
+  c=mix(c,c*.4+near*.5+col*.12,smoothstep(line+.03,line-.05,p.y));
+  c+=cool*exp(-sq((p.y-line)*32.))*(.35+.65*max(0.,.6-.4*n.x))*.6;
   color=vec4(stored(c),cover);
- }`,outline);
+ }`,outline.replace(' void main(){',gelled.replaceAll('IO','out')+' void main(){').replace(/\}$/,`
+  jelly=texelFetch(pieces,ivec2(bead,18),0);
+  own=wish.x*2.399;
+  // It leans back a little, so that the eye sees over its shoulders.
+  float roll=.75*jelly.x;
+  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
+  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
+  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
+  lampward=normalize(SUN*B);
+  hot=pow(shade.rgb,vec3(.7));rind=-log(clamp(shade.rgb,.015,.93))*.55;
+ }`));
  // Mist over the bowl, at a quarter of the resolution. It is five sheets that
  // hang at five heights and slide past each other as the eye would see them.
  // Billows are carved out of broad banks by finer ones, each sheet shades
