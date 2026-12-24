@@ -630,7 +630,8 @@ function bowlShaders(g){
   vec3 wave=waves(p+.1*f.rg);
   // Calm in the lee of a piece.
   float calm=1.-.6*min(1.,texture(contacts,tank(p)).r);
-  color=vec4(rise+.06*f.rg+calm*wave.xy,.5+1.6*wave.z+1.4*f.b,f.a);
+  // The swell flattens as it shrinks in the picture.
+  color=vec4((rise+.06*f.rg+calm*wave.xy)*(1.-.72*grown(1.,8.)),.5+1.6*wave.z+1.4*f.b,f.a);
  }`,g.behind);
 
  // All that lies below, at about a third of the resolution: the refraction softens it anyway.
@@ -700,7 +701,7 @@ function bowlShaders(g){
   float deep=grown(2.,9.);
   if(deep>0.){
    vec3 sea=mix(mix(vec3(.008,.055,.21),vec3(.02,.36,.46),exp(11.*d)*(1.-.6*grown(10.,18.))),vec3(.004,.014,.075),night)*(.55+.9*height)*(.4+.6*open);
-   c=mix(c,sea*(.3+.7*skylight)+diffuse(p)*.16,deep);
+   c=mix(c,sea*(.3+.7*skylight)+diffuse(p)*vec3(.05,.11,.17),deep);
   }
   color=vec4(c,1.);
  }`,g.behind);
@@ -737,8 +738,6 @@ function bowlShaders(g){
   vec2 tilt=film.xy-.55*wet.ba;
   // The water climbs every edge it touches.
   if(d>-.2)tilt+=.18*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(-abs(d)*30.);
-  // The swell flattens as it shrinks, and fine ripples take its place.
-  tilt*=1.-.72*grown(1.,8.);
   vec4 deep=texture(under,uv);
   float foam1=film.w>.08?lace(p,cubic(swirl,tank(p)).rg,film.w):0.;
   float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
@@ -774,7 +773,8 @@ function bowlShaders(g){
   // Ultraviolet: everything wet and alive answers the violet in cyan.
   c+=ultra*night*skylight*ring*(.3+.7*shaft)*vec3(.004,.1,.24);
   if(zoom>1.){
-   vec2 fine=texture(grain,p*1.9+.009*clock).rg+texture(grain,p.yx*4.3-.013*clock).gb-1.;
+   vec2 bent=p+.09*(texture(grain,p*.37-.004*clock).rg-.5),turned=mat2(.8,.6,-.6,.8)*bent;
+   vec2 fine=texture(grain,bent*.97+.007*clock).rg+.8*texture(grain,turned*2.1-.011*clock).gr+.6*texture(grain,bent.yx*4.7+.016*clock).rg-1.2;
    float far=grown(1.,8.),face1=dot(fine+tilt,normalize(SUN.xy)),satin=exp(-3.*dot(p-.25*SUN.xy,p-.25*SUN.xy));
    c*=1.+far*1.5*face1;
    c+=far*lamp()*satin*(.05+.5*smoothstep(.16,.42,face1));
@@ -1879,7 +1879,7 @@ function bowlShaders(g){
    float d=sqrt(sqrt(v.x+v.y));
    high=.32-30.*max(0.,d-.95);
   }else{
-   if(form.x==11.)v=(v+vec2(0.,.24))/vec2(1.,1.17);
+   if(form.x==11.)v=(v+vec2(0.,.48))/vec2(1.,.95);
    float d=length(v);
    high=d<1.?sqrt(1.-d*d):30.*(1.-d);
    vec3 e=cross(U,V);
@@ -2073,16 +2073,16 @@ function bowlShaders(g){
   vec2 ground1=plane(uv*2.-1.);
   float low=mix(.42,.05,grown(8.,15.)),thick=mix(.09,.035,grown(8.,15.)),top=texture(stand,uv).r;
   float edge=mix(.72,.52,grown(6.,12.)),clear=1.;
-  vec3 sum=vec3(0),key=lamp()*mix(1.5,.5,night),sky1=mix(vec3(.5,.62,.75),vec3(.05,.07,.2),night)*skylight;
+  vec3 sum=vec3(0),key=lamp()*mix(1.15,.5,night),sky1=mix(vec3(.5,.62,.75),vec3(.05,.07,.2),night)*skylight;
   for(int i=2;i>=0;i--){
-   float z=low+thick*float(i),shown=smoothstep(.03,-.03,top-z);
+   float z=low+thick*float(i),shown=smoothstep(.05,-.05,top-z);
    if(shown<=0.)continue;
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=p+.012*clock*vec2(1.,-.6);
    vec4 here=strata(at),toward=strata(at+.05*normalize(SUN.xy));
    float body=here.r+.16*(here.g-.5),a=smoothstep(edge+.05*float(i),edge+.05*float(i)+.13,body)*shown*grown(6.,9.);
    if(a<=0.)continue;
    float lit=clamp(.62+4.5*(here.r-toward.r)+.16*float(i),0.,1.25);
-   vec3 c=key*lit+sky1+diffuse(p)*.5/(1.+3.*z);
+   vec3 c=key*lit*lit+sky1*.8+diffuse(p)*.5/(1.+3.*z);
    a*=.85;sum+=clear*a*c;clear*=1.-a;
   }
   // Air: thin and blue, thicker the more of it there is to see through.

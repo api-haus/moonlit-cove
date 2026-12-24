@@ -230,7 +230,7 @@ function shoreShaders(g,common,lighting){
      float leaf=mix(1.-.5*frond-.25*sq(R),sqrt(max(0.,1.-R*R)),smoothstep(6.,7.5,zoom));
      if(R<1.&&leaf>.25+.45*R*smoothstep(7.5,6.,zoom)){top=.55+.7*leaf;as=.7;}
     }
-    if(as>0.&&foot+r*top>h){h=foot+r*top;kind=as;own=b.y;lit=as==.45?step(.35,a.y):0.;}
+    if(as>0.&&foot+r*top>h){h=foot+r*top;kind=as;own=b.y;lit=as==.45?.3*step(.35,a.y):0.;}
    }
   }
   // Towns too small for their houses to show: lights that gather by the sea.

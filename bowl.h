@@ -244,11 +244,15 @@ void bowlFluid(float thickness,float floorRelief){
 }
 // How strongly the water moves by itself.
 void bowlCurrent(float gain){currentGainTarget=bounded(gain,0,5);if(!wet)currentGain=currentGainTarget;}
+// Big things move slowly and ring long. 0 is a pool of balls, 1 a planet's.
+// The next woodScale of each piece takes the ring up.
+static float pace=1,damping1=1;
+void bowlGiant(float size){size=bounded(size,0,1);pace=1-.38f*size;damping1=1-.68f*size;}
 static void tuneWood(Timber *b,float pitch){
  b->pitch=pitch;
- tune(&b->body,bounded(b->bodyHz*pitch,20,.42*sr),b->bodyWidth);
- tune(&b->edge,bounded(b->edgeHz*pitch,20,.42*sr),b->edgeWidth);
- tune(&b->grain,bounded(b->grainHz*pitch,20,.42*sr),350);
+ tune(&b->body,bounded(b->bodyHz*pitch,20,.42*sr),b->bodyWidth*damping1);
+ tune(&b->edge,bounded(b->edgeHz*pitch,20,.42*sr),b->edgeWidth*damping1);
+ tune(&b->grain,bounded(b->grainHz*pitch,20,.42*sr),350*damping1);
 }
 static void tuneBed(float pitch,float width){
  bedPitch=pitch;bedWidth=width;
@@ -682,7 +686,7 @@ static void bowlFrame(float *sea){
  if(!targetWet&&!wet)return;
  wet+=(targetWet-wet)*(2.8/sr);
  if(!targetWet&&wet<.00001f)wet=0;
- if(poolTick<=0){poolStep();poolTick+=sr/120;}
+ if(poolTick<=0){poolStep();poolTick+=sr/(120*pace);}
  poolTick--;
  woodGain=approach(woodGain,woodGainTarget,mixStep);
  waterGainBowl=approach(waterGainBowl,waterGainTarget,mixStep);

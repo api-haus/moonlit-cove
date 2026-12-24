@@ -211,16 +211,17 @@ class NightWater extends AudioWorkletProcessor{
    const pitch=new Map();
    let tuning=p.bowl;
    const retune=()=>{
-    const m=tuning,wet=m.water/100,tone=m.waterTone/100;
-    e.ambience(m.room/100,Math.min(1,.24*wet));
-    e.bowlFluid(m.viscosity/100,m.floorRelief/100);
-    e.bowlCurrent(m.current/100);
+    const m=tuning,wet=m.water/100,far=m.scale/210,tone=m.waterTone/100-far;
+    e.bowlGiant(far);
+    e.ambience(m.room/100,Math.min(1,.24*wet)*(1-.75*far));
+    e.bowlFluid(m.viscosity/100*(1+.5*far),m.floorRelief/100);
+    e.bowlCurrent(m.current/100*(1-.35*far));
     e.bowlGirth(m.girth/100);
     e.bowlMix(m.woodVolume/100,wet);
-    e.waterBed(wet,2**tone,2**(.8*tone),1+tone);
+    e.waterBed(wet,2**tone,2**(.8*tone),1+m.waterTone/100);
     const centers=this.ids.map((_,i)=>e.woodCenter(i)),order=centers.slice().sort((a,b)=>a-b),mid=(order.length-1)/2;
     const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]),spread=m.woodSpread/100-1;
-    centers.forEach((hz,i)=>e.woodScale(i,2**((m.woodPitch+(pitch.get(this.ids[i])||0))/12)*(hz/median)**spread))
+    centers.forEach((hz,i)=>e.woodScale(i,2**(-1.6*far+(m.woodPitch+(pitch.get(this.ids[i])||0))/12)*(hz/median)**spread))
    };
    const wire=b=>[b.kind,b.r,b.weight,b.bounce,b.charge,b.still];
    const add=b=>{

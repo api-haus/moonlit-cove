@@ -8,7 +8,7 @@ let session=null,mode='idle',hush,hideControls,remember=0,wakeLock=null;
 const action=id('action'),lagoon=id('lagoon'),calm=matchMedia('(prefers-reduced-motion: reduce)');
 const seconds=()=>+world.length*60;
 const gain=()=>Math.pow(world.level/100,1.28);
-const surf=()=>world.shore/100;
+const surf=()=>Math.min(1,world.shore/100+.3*world.scale/210);
 const droneGain=()=>world.drone/100;
 // Map linear travel to an exponential depth with an exact zero endpoint.
 const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*world.purr/100))/1000;
@@ -16,9 +16,9 @@ const tint=()=>world.character/100;
 const send=message=>session?.node?.port.postMessage(message);
 // What the kernel needs to know about the bowl as a whole.
 const bowlTuning=()=>({viscosity:world.viscosity*(session?.palette.flow??1),
- ...Object.fromEntries(['floorRelief','current','girth','room','water','waterTone','woodVolume','woodPitch','woodSpread'].map(key=>[key,world[key]]))});
+ ...Object.fromEntries(['scale','floorRelief','current','girth','room','water','waterTone','woodVolume','woodPitch','woodSpread'].map(key=>[key,world[key]]))});
 const bowlLight=()=>({night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
- thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,sparkle:world.sparkle/100,pace:world.pace/100,quality:world.quality});
+ thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
  clearTimeout(blackTimer);
@@ -313,7 +313,10 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,
  else if(key==='length')send({timer:seconds()});
  else if(key==='screen')reveal();
  else if(key==='awake'){if(value==='yes')keep();else freeScreen()}
- else{send({bowl:bowlTuning()});scene?.wake();wakeBowl()}
+ else{
+  if(key==='scale')send({shore:surf()});
+  send({bowl:bowlTuning()});scene?.wake();wakeBowl()
+ }
  keepWorld()
 }});
 const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,playing:()=>mode==='live'&&visualsOn});

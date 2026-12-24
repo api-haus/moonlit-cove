@@ -13,9 +13,16 @@ const topics=[
  {name:'Sound',icon:'<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>'},
  {name:'Rest',icon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>'}
 ];
+// How wide the picture is, in tenths of a doubling from three metres.
+const vistas=[[0,'Fishing hole'],[20,'Lagoon'],[70,'River'],[105,'Lake'],[140,'Sea'],[170,'Ocean'],[190,'Continents'],[205,'Planet']];
+function vista(v){
+ const metres=3*2**(v/10),wide=metres<1000?[metres,' m']:[metres/1000,' km'];
+ return {name:vistas.findLast(([from])=>v>=from)[1],wide:Number(wide[0].toPrecision(2)).toLocaleString('en')+wide[1]}
+}
 const dials=[
  {topic:'Bowl',id:'count',name:'Balls',min:0,max:96,value:bowlful(),show:String},
  {topic:'Bowl',id:'girth',name:'Ball size',min:40,max:220,value:100,show:share},
+ {topic:'Bowl',id:'scale',name:'Zoom out',min:0,max:210,value:0,show:v=>vista(v).name},
  {topic:'Bowl',id:'magnets',name:'Magnets',min:0,max:100,value:42,show:share},
  {topic:'Water',id:'hue',kind:'hue',name:'Colour',min:-180,max:180,value:0,show:v=>v?signed('°')(v):'Azure'},
  {topic:'Water',id:'viscosity',name:'Thickness',min:55,max:230,value:100,show:share},

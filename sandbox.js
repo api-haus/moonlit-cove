@@ -146,12 +146,40 @@ function createSandbox({host,water,toys,controls,playing}){
  }
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,pointer);
  window.addEventListener('blur',()=>release());
- // A wheel over a ball blows it up or lets it down.
+ // The picture takes in more or less of the world. The balls stay as they are.
+ let named='',wide1=0;
+ function widen(by){
+  wide1=Math.max(0,Math.min(210,(Math.abs(wide1-world.scale)<1?wide1:world.scale)+by));
+  const next=Math.round(wide1);
+  if(next===world.scale)return;
+  controls.set('scale',next);
+  const {name,wide}=vista(next);
+  if(name!==named)tell(`${name}, ${wide} across`);
+  named=name
+ }
+ // Two fingers pinch it.
+ let apart=0;
+ const spread=({touches:[a,b]})=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+ document.addEventListener('touchstart',event=>{
+  apart=playing()&&event.touches.length===2&&!event.target.closest('.ui')?spread(event):0;
+  if(apart)release()
+ });
+ document.addEventListener('touchmove',event=>{
+  if(!apart||event.touches.length!==2)return;
+  const now=spread(event);
+  widen(60*Math.log2(apart/now));apart=now
+ },{passive:true});
+ document.addEventListener('keydown',event=>{
+  if(!playing()||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('input'))return;
+  const by={'-':10,'_':10,'=':-10,'+':-10}[event.key];
+  if(by)widen(by)
+ });
+ // A wheel zooms. Over the picked ball it blows it up or lets it down.
  document.addEventListener('wheel',event=>{
   if(!playing()||event.ctrlKey||event.target.closest('.ui,#action'))return;
-  const [x,y]=water.point(event),id=picked??water.pick(x,y);
-  if(id===null)return;
   event.preventDefault();
+  const [x,y]=water.point(event),id=picked;
+  if(id===null||water.pick(x,y)!==id){widen(event.deltaY*(event.deltaMode?1:.05));return}
   toys.change([id],p=>({r:p.r*Math.exp(-event.deltaY*.0012)}),'wheel');
   refresh()
  },{passive:false});
