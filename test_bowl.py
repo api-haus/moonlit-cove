@@ -18,7 +18,7 @@ def desktop(b,url):
         p.goto(url);p.click('#action')
         p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(700)
     go();size=lambda:p.evaluate('toys.size');live=lambda:p.evaluate('toys.frame().ids.length')
-    n=size()
+    p.evaluate('toys.deal({count:58})');p.wait_for_timeout(500);n=size()
     # tap adds one
     p.click('[aria-label="Add Jade"]');p.mouse.move(500,300);p.mouse.down();p.mouse.up();p.wait_for_timeout(300)
     check('tap adds one',size()==n+1==live(),(n,size(),live()))

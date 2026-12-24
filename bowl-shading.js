@@ -231,6 +231,38 @@ function bowlShaders(g){
   float size=.06+.4*h.a*h.a+.04*j.a;
   color=vec4(smoothstep(size,size*.55,length(fract(q)-.5-(vec2(h.a,j.a)-.5)*(.9-2.*size))));
  }`);
+ // One tile of foam, as the depth of water it takes to drown each spot.
+ // Bubbles of uneven size lean on each other, so their films curve and no two
+ // are spaced alike. They thicken where the noise gathers them.
+ const foam=g.pass(`
+ uniform sampler2D grain;
+ float roll(ivec2 c,int n,int k){return texelFetch(grain,((c%n+n)%n+ivec2(k*37,k*91))&255,0).a;}
+ float slope(ivec2 c,vec2 f,int n,int k){float a=6.2832*roll(c,n,k);return dot(vec2(cos(a),sin(a)),f);}
+ // Gradient noise that repeats after n cells.
+ float noise(vec2 p,int n,int k){
+  p*=float(n);
+  ivec2 c=ivec2(floor(p));
+  vec2 f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);const ivec2 e=ivec2(0,1);
+  return 1.4*mix(mix(slope(c,f,n,k),slope(c+e.yx,f-vec2(1,0),n,k),u.x),mix(slope(c+e.xy,f-vec2(0,1),n,k),slope(c+e.yy,f-1.,n,k),u.x),u.y);
+ }
+ // How far a spot is from the film between the two bubbles nearest to it.
+ float film(vec2 p,int n,int k){
+  p*=float(n);
+  ivec2 c=ivec2(floor(p));
+  float one=9.,two=9.;
+  for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+   ivec2 at=c+ivec2(x,y);
+   float d=length(vec2(at)+vec2(roll(at,n,k),roll(at,n,k+1))-p)-.55*roll(at,n,k+2);
+   if(d<one){two=one;one=d;}else two=min(two,d);
+  }
+  return two-one;
+ }
+ void main(){
+  vec2 p=uv+.035*vec2(noise(uv,5,1),noise(uv,5,2))+.012*vec2(noise(uv,14,3),noise(uv,14,4));
+  float heap=noise(p,5,5)+.6*noise(p,11,6)+.4*noise(p,23,7)+.25*noise(p,51,8);
+  float films=1.-smoothstep(0.,.42,film(p,41,9)),fizz=1.-smoothstep(0.,.5,film(p,103,12));
+  color=vec4(.42+.3*heap+.26*films+.14*fizz);
+ }`);
  const swirl=g.pass(common+`
  uniform sampler2D flow;
  void main(){
@@ -469,19 +501,6 @@ function bowlShaders(g){
  // All that lies below, at two fifths of the resolution: the refraction softens it anyway.
  const under=g.pass(common+lighting+`
  uniform sampler2D contacts,volume,skin;
- // Bubbles gather in strands. The pattern is carried by the flow, and is
- // swapped for a fresh one before it stretches.
- float lace(vec2 p,vec2 v,float amount){
-  float t=clock*.6,a=fract(t),b=fract(t+.5);
-  vec2 x=p-v*(a-.5)*1.1,y=p-v*(b-.5)*1.1+.37;
-  vec4 k=mix(texture(grain,x*1.15),texture(grain,y*1.15),abs(2.*a-1.));
-  // Round holes of two sizes open where the foam is thin.
-  vec2 o=abs(2.*a-1.)<.5?x:y;
-  float holes=.55*bubble(o*21.)+.35*bubble(o*43.+.3);
-  float body=k.b*.9+.35*(k.g-.45)+.28-holes*(1.15-amount);
-  float edge=.98-.95*amount;
-  return smoothstep(edge,edge+.3,body)*smoothstep(.02,.2,amount);
- }
  // Fine sand combed by the current, with a few grains of mica in it.
  vec3 sand(vec3 at,vec2 tilt,float open,vec3 prism){
   vec2 q=at.xy;
@@ -532,10 +551,26 @@ function bowlShaders(g){
   vec3 milk=scatter*exp(-mix(vec3(3.2,1.35,.32),vec3(3.,3.1,.75),night)*way);
   float glow=(.16+.95*sq(clamp(height,0.,1.))*face)*(.35+shaft)*(.3+.7*open);
   c=c*(1.-.42*smoothstep(.15,.8,way))+milk*glow*mix(.8,.62,night);
-  color=vec4(c,f.a>.02?lace(p,f.rg,f.a):0.);
+  color=vec4(c,1.);
  }`,g.behind);
  const water=g.pass(common+lighting+`
- uniform sampler2D contacts,under,skin;
+ uniform sampler2D contacts,under,skin,foam;
+ // Foam is carried by the flow, and swapped for a fresh patch before it
+ // stretches. Each patch is turned and set down somewhere else. The flow has
+ // to be read smoothly: a crease in it would draw its grid into the foam.
+ float raft(vec2 p,vec2 v,float t,float turn){
+  float age=fract(t),n=floor(t);
+  vec2 q=p-v*(age-.5)*1.1;
+  return texture(foam,mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*q*.47+n*vec2(.7549,.5698)).r;
+ }
+ float lace(vec2 p,vec2 v,float amount){
+  float t=clock*.6,fade=abs(2.*fract(t)-1.);
+  float body=mix(raft(p,v,t,.61),raft(p,v,t+.5,2.17),fade);
+  // Two patches laid over each other are flatter than one.
+  body=.42+(body-.42)/sqrt(1.-2.*fade*(1.-fade));
+  float edge=1.1-.8*amount;
+  return smoothstep(edge,edge+.32,body)*smoothstep(.08,.22,amount);
+ }
  vec3 lip(vec2 p,float d){
   float t=d*24.;
   vec2 v=p/bounds;
@@ -562,7 +597,7 @@ function bowlShaders(g){
   // The water climbs every edge it touches.
   if(d>-.2)tilt+=.5*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(d*30.);
   vec4 deep=texture(under,uv);
-  float foam=deep.a;
+  float foam1=film.w>.08?lace(p,cubic(swirl,tank(p)).rg,film.w):0.;
   float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
   vec3 c=deep.rgb;
   // Wet surface. Looking down it is a window; tilted, it is a mirror.
@@ -584,7 +619,7 @@ function bowlShaders(g){
   // Foam stands proud of the water and scatters whatever lands on it.
   float puff=.55+.45*clamp(.5-2.*dot(tilt,-SUN.xy),0.,1.);
   vec3 froth=mix(vec3(.95,1.,.98),vec3(.42,.5,1.35),night)*(.55+.6*shaft)*puff+there*.5;
-  c=mix(c,froth,foam*.85);
+  c=mix(c,froth,foam1*.85);
   // Ultraviolet: everything wet and alive answers the violet in cyan.
   c+=ultra*night*ring*(.3+.7*shaft)*vec3(.004,.1,.24);
   color=vec4(stored(tone(c)),1.);
@@ -1121,5 +1156,5 @@ function bowlShaders(g){
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
  }`);
- return {under,cards,ground,cells,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
+ return {under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
 }

@@ -172,6 +172,9 @@ async function createBowlView(canvas){
  params.cells=g.target(512,512,'RGBA8',false,true);
  g.draw(shader.cells,params.cells,params);
  gl.bindTexture(gl.TEXTURE_2D,params.cells.tex);gl.generateMipmap(gl.TEXTURE_2D);
+ params.foam=g.target(1024,1024,'RGBA8',false,true);
+ g.draw(shader.foam,params.foam,params);
+ gl.bindTexture(gl.TEXTURE_2D,params.foam.tex);gl.generateMipmap(gl.TEXTURE_2D);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
  params.rims=g.target(64,crowd);

@@ -48,7 +48,8 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - [Camera and frame scheduling](../bowl-view.js) fit the current rectangular simulation to the viewport. The camera tilts 0.29 radians away from vertical. The pointer ray intersects spheres for picking and the water plane for stirring. The shared mixer uses the horizontal coordinate of this projection.
 - [Forward shading](../bowl-shading.js) writes linear HDR colour at canvas resolution. Each piece carries a full orientation: it rolls with travel, rocks with the water slope and settles over 0.22 seconds. Grain, bores, facets and marks are cut from solid space, so rolling brings the far side into view. Cut stones trace one ray through 13 pairs of facets and split it into colours where it leaves. Jade, ivory and glass march the lamp through their volume. Pieces are drawn from back to front as 102-vertex domes.
 - **Water** has a wave surface with exact slopes, a refracted view of a sand bed, and shadows, caustics and rainbows projected along the bent lamp rays. A pass at two fifths of the resolution draws all that lies below the surface. A quarter-resolution pass marches six steps for shafts of shade and light. Subsurface light crosses thin crests as turquoise and falls to azure with distance.
-- **Surface and foam** come from the fluid solver. A third-resolution pass turns its height into slopes and ripples round moving pieces. Reflections and glints have a stylised hard edge. Foam rides the flow, breaks into bubbles and fades with a 1.1-second time constant.
+- **Surface and foam** come from the fluid solver. A third-resolution pass turns its height into slopes and ripples round moving pieces. Reflections and glints have a stylised hard edge. Foam rides the flow and fades with a 1.1-second time constant.
+- **Foam pattern** is baked once: films between bubbles of uneven size, bent by noise and gathered into rafts. Two patches of it cross-fade every 1.7 seconds. Each is turned and placed differently, so the 2.1-unit tile does not show.
 - **Waterlines** are simulated at eight points round every piece. Water climbs the leading side, sloshes, and sinks. It leaves foam and a wet film that drains. Wood, jade and ivory have pores: dull pits when dry, glossy drops when wet.
 - **Crowding** past 22 pieces grows the radii towards 87% nominal cover. Pieces squeezed from both sides rise over their neighbours, up to 0.85 of their radius, and sink back when there is room. Bowls of 22 or fewer stay flat.
 - **Per-piece data** lives in one 96 × 18 float texture, with eight nearest neighbours for shadows and mirror images. A depth-only pass skips water hidden behind pieces.
@@ -99,7 +100,7 @@ With the GPU clock held at 1.6 GHz by untimed filler work and one timer round th
 | Every piece shaded in full | 6.09 | 6.15 | 3.53 | 0.92 |
 | Cards, stored marks, alternate frames | 1.90 | 1.98 | 0.72 | 0.21 |
 
-58 pieces take 1.82 ms and 22 take 1.4 ms. The first of three runs has a 95th percentile up to 2.7 ms while the clock settles, and is left out of that column. Late frames count intervals over 25 ms in 12 seconds of paced drawing. The fluid step returns the same surface as its earlier version over 400 steps.
+58 pieces take 1.82 ms and 22 take 1.4 ms. The later foam pattern brings 96 pieces to 1.94 ms, and to 1.98 ms with foam all over the water. The first of three runs has a 95th percentile up to 2.7 ms while the clock settles, and is left out of that column. Late frames count intervals over 25 ms in 12 seconds of paced drawing. The fluid step returns the same surface as its earlier version over 400 steps.
 
 ```sh
 processqueue deck:1 bash deck_bench.sh profile
