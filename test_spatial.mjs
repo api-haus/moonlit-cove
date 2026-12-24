@@ -107,17 +107,34 @@ console.log('Identical positions and magnet timing across view switches',flips,'
  const calm=(speed,word)=>{
   const e=new WebAssembly.Instance(kernel).exports,rate=48000,part=480,loud=[];
   e.bowlPopulation(1,1,0,0);e.init(rate,82487,.6,0);e.bounds(1,1);e.bowl(1);e.beadShape(0,11,.3,1,-1,0,0);e.render(part);e.probeCry(0,speed,word);
-  let peak=0,low=0,bright=0,all=0;
+  let peak=0,low=0,bright=0,all=0;const heard=[];
   while(e.saying()&&loud.length<800){
    e.utterProbe(part);
    let power=0;
-   for(const v of new Float32Array(e.memory.buffer,e.buffer(),part)){peak=Math.max(peak,Math.abs(v));low+=.23*(v-low);bright+=(v-low)**2;all+=v*v;power+=v*v}
+   for(const v of new Float32Array(e.memory.buffer,e.buffer(),part)){peak=Math.max(peak,Math.abs(v));low+=.23*(v-low);bright+=(v-low)**2;all+=v*v;power+=v*v;heard.push(v)}
    loud.push(power)
   }
   // Four parts hold one beat of the purr.
   const swell=loud.slice(4).map((_,i)=>Math.sqrt(loud[i]+loud[i+1]+loud[i+2]+loud[i+3])),top=Math.max(...swell);
   const rise=(swell.findIndex(v=>v>.9*top)-swell.findIndex(v=>v>.1*top))*part/rate;
   assert(rise>.25,`word ${word} swells in ${rise} s`);assert(bright/all<.05,`word ${word} is bright: ${bright/all}`);
+  // A held note that glides is a siren.
+  const notes=[];let held=0,parts=0;
+  for(let at=0;at+5000<heard.length;at+=4800){
+   if(loud[at/part]<.05*Math.max(...loud))continue;
+   let best=0,lag=0;
+   for(let L=120;L<350;L++){
+    let both=0,here=0,there=0;
+    for(let i=0;i<4000;i+=4){both+=heard[at+i]*heard[at+i+L];here+=heard[at+i]**2;there+=heard[at+i+L]**2}
+    both/=Math.sqrt(here*there);if(both>best+.02){best=both;lag=L}
+   }
+   parts++;held+=best;if(best>.8)notes.push(rate/lag)
+  }
+  if(notes.length>1){
+   assert(Math.max(...notes)/Math.min(...notes)<1.09,`word ${word} glides: ${notes.map(Math.round)}`);
+   assert(notes.every((hz,i)=>hz<1.04*notes[0]),`word ${word} climbs: ${notes.map(Math.round)}`)
+  }
+  if(word>=DOZE)assert(held/parts<.75,`word ${word} sings: ${held/parts}`);
   return peak
  };
  for(const word of [PURR,COO,SIGH,NUM,DOZE,DOZE+1,DOZE+2])calm(0,word);

@@ -46,6 +46,8 @@ const buildOptions = {minify: true, target: 'es2022', legalComments: 'none'};
 const processor = await transform(standalone.match(worklet)[2], buildOptions)
     .then(out => ({code: obscure(out.code)}));
 let page = standalone.replace(worklet, (_, start, source, end) => start + processor.code.trim() + end);
+// A shared link keeps its picture for weeks unless the address changes.
+const cover = createHash('sha256').update(await readFile(new URL('cover.jpg', root))).digest('hex').slice(0, 10);
 page = page.replace('</title>', `</title>
 <meta name="description" content="A tropical night by the sea. Listen to an endless soundscape of soft surf and slowly shifting harmonics.">
 <meta name="copyright" content="${license}">
@@ -54,11 +56,13 @@ page = page.replace('</title>', `</title>
 <meta property="og:title" content="Moonlit Cove">
 <meta property="og:description" content="The sand is still warm beneath the palms.">
 <meta property="og:url" content="https://api.haus/">
-<meta property="og:image" content="https://api.haus/cover.jpg">
+<meta property="og:image" content="https://api.haus/cover.jpg?${cover}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A moonlit tropical cove and floating wooden beads in blue and violet shallows.">
-<link rel="icon" href="data:,">`);
+<meta property="og:image:alt" content="Smiling, glittering slimes and glowing lanterns adrift in coloured mist.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">`);
 
 const [player, surface] = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 // Split a script into its code and the text of its templates, however deeply
@@ -145,7 +149,7 @@ for (const name of await readdir(new URL('textures/', root))) {
     await writeFile(new URL('textures/' + named, dist), bytes);
 }
 await writeFile(new URL('index.html', dist), html);
-await copyFile(new URL('cover.jpg', root), new URL('cover.jpg', dist));
+for (const name of ['cover.jpg', 'icon.png']) await copyFile(new URL(name, root), new URL(name, dist));
 const worker = await transform(await readFile(new URL('sw.js', root), 'utf8'), buildOptions);
 await writeFile(new URL('sw.js', dist), obscure(worker.code));
 await writeFile(new URL('_headers', dist), `/*
@@ -162,6 +166,8 @@ https://moonlit.zori.is/*
 /textures/*
   Cache-Control: public, max-age=31536000, immutable
 /cover.jpg
+  Cache-Control: public, max-age=86400
+/icon.png
   Cache-Control: public, max-age=86400
 `);
 const brotli = brotliCompressSync(html, {
