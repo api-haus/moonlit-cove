@@ -51,7 +51,7 @@ const fluffs=[
  {name:'Grumble',colours:['#ff8a1e','#8d5cf0','#35b8c9']},
  {name:'Puff',colours:['#ff9ac2','#8fc8ff','#ffd27a','#a5e8b0']},
  {name:'Starfluff',colours:['#4fd8ff','#ff6ad0','#9dff6a','#ffb648']},
- {name:'Mop',colours:['#efe2c8','#c9a27a','#b9c3cc']},
+ {name:'Pup',colours:['#efe2c8','#c9a27a','#b9c3cc']},
  {name:'Cub',colours:['#b98a62','#9aa3ad','#e8a07a']}
 ];
 const fluffKind=24,skinsOf={9:gemstones,[fluffKind]:fluffs};

@@ -648,6 +648,23 @@ async function createBowlView(canvas){
     const free=kind===eggKind||kind===drinkKind||kind===fluffKind&&pelts[shade[k+3]].rolls;
     stones.set([.3*reach(hang[0]-x)+.05*Math.sin(.9*t+s)+.4*Math.tanh((fluid.elevation(x+e,y)-fluid.elevation(x-e,y))/e),(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.12*Math.sin(.31*t+2*s),
      reach(hang[0]-x)+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(hang[1]-y)],k);
+    if(kind===fluffKind){
+     // Its hair hangs on two springs, the tips behind the middle, in radii:
+     // they trail, whip over and settle, also when it turns. Without weight
+     // they are slacker and hardly slowed.
+     const loose=Math.min(1,Math.max(0,(params.zoom-15.5)/4)),seat=[x/r,y/r,sphere[k+2]/r,stones[k+1]];
+     if(memory.fresh[i]||!moving||!hang[37])for(const at of [6,14])hang.set([...seat,0,0,0,0],at);
+     hang[37]=1;
+     for(let step=0,dt=moving/4;step<4&&moving;step++)for(let c=0;c<4;c++)
+      for(const [at,to,stiff,slow] of [[6,seat[c],mix(130,20,loose),mix(8.5,4.5,loose)],[14,hang[6+c],mix(75,11,loose),mix(5.5,3,loose)]]){
+       let off=to-hang[at+c];
+       if(c===3)off=Math.atan2(Math.sin(off),Math.cos(off));
+       hang[at+4+c]+=(stiff*off-slow*hang[at+4+c])*dt;hang[at+c]+=hang[at+4+c]*dt
+      }
+     const lag=(at,c)=>{const off=hang[at+c]-seat[c];return 1.7*Math.tanh(1.3*(c===3?Math.atan2(Math.sin(off),Math.cos(off)):off))};
+     stones.set([0,1,2,3].map(c=>lag(6,c)),crowd*4+k);stones.set([0,1,2,3].map(c=>lag(14,c)),crowd*8+k);
+     stones[crowd*12+k]=loose
+    }
     if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
    }
    if(kind===giftKind){

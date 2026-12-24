@@ -54,7 +54,7 @@ The cove follows the calendar. Each feast gathers for weeks, stands at its heigh
 
 **Light → Time of year** holds one of them, or none. All year a few starfish, beetles, flowers and other small living things float by in blocks of ice that melt in minutes, and in winter in the better part of an hour. Tap a piece to freeze it or free it under **Ice**, or to change a slime's **Hat**. **Snow and ice** and **Fairy lights** turn down to nothing.
 
-**Fluff** comes in seven skins: sugar cushion, lop-ear, grumble, puff, starfluff, mop and cub. About one ball in ten is fluff. Tap one to change its skin. Its hair stands up when it is knocked, starfluff glows, and some doze off at night.
+**Fluff** comes in seven skins: sugar cushion, lop-ear, grumble, puff, starfluff, pup and cub. About one ball in ten is fluff. Tap one to change its skin. Its hair stands up when it is knocked, starfluff glows, and some doze off at night.
 
 Things fly by, and which ones depends on how wide the picture is: snowflakes, raindrops, leaves, birds, planes, then saucers. They bump into the pieces, and slimes swallow them. **Light → Things that fly by** sets how many. Slimes also purr: softly to themselves now and then, with a coo or a slow sigh as they go over the rim, and a hum when they swallow something. They never get louder or sudden, so they suit falling asleep. Some slimes sleep, with a bubble at the nose, and murmur like sleepy birds as they breathe; a touch wakes them for a moment. The bigger the slime and the further out you zoom, the lower and slower it murmurs. **Sound → Slime voices** sets how loud.
 
