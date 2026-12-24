@@ -12,8 +12,12 @@ const drawnMarks=[
  [2,'Moon','<path d="M19 15A8 8 0 1 1 10 4a6.5 6.5 0 0 0 9 11Z"/>'],
  [3,'Spiral','<path d="M12 12c1-2 4 0 3 2.5-1.5 3-7 2-7-2.500C8 6 17 5 19 11c1 5-3 9-8 9"/>'],
  [4,'Zigzag','<path d="m3 9 4 5 4-5 4 5 4-5M5 15l4 5 4-5 4 5"/>'],
- [5,'Splash','<path d="M12 5c3-3 5 0 4 3 4-1 6 2 3 4 2 3 0 6-3 4 0 5-4 5-5 1-3 3-7 1-5-2-5 0-5-5-1-5-1-4 3-7 7-5Z"/>']
+ [5,'Splash','<path d="M12 5c3-3 5 0 4 3 4-1 6 2 3 4 2 3 0 6-3 4 0 5-4 5-5 1-3 3-7 1-5-2-5 0-5-5-1-5-1-4 3-7 7-5Z"/>'],
+ [6,'Socket','<path d="M7 3h10l5 9-5 9H7l-5-9Z"/>']
 ];
+// The same ones cut into the ball, with light in the cut.
+for(const [i,title,icon] of drawnMarks.slice(2))
+ drawnMarks.push([i+10,'Carved '+title.toLowerCase(),`<g stroke-width="4.5" opacity=".38">${icon}</g>${icon}`]);
 const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
 const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
 // Whole bowls to start from.

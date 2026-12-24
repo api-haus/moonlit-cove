@@ -186,14 +186,15 @@ function bowlShaders(g){
  vec3 dye(float h){
   return h<.34?vec3(.06,1.,.2):h<.52?vec3(1.,.3,.01):h<.6?vec3(1.,.05,.42):h<.82?vec3(.02,.8,1.):vec3(.8,1.,.04);
  }
- // Which pieces carry painted marks: most wood, all lacquer, some stone.
+ // Which pieces carry marks: most wood, all lacquer, some stone. 1 is painted
+ // on, 2 is cut in. Stone is cut as often as not, wood seldom.
  float painted(int i){
   float kind=finish(i).x;
   float mark=look(i).y;
-  if(mark>-1.5&&mark!=-1.)return 1.;
+  if(mark>-.5)return mark>9.5?2.:1.;
   if(mark<-1.5)return 0.;
   float share=kind<5.?.86:kind==8.?1.:kind==6.?.65:kind==5.?.4:0.;
-  return step(chance(float(i)*3.1+.5),share);
+  return step(chance(float(i)*3.1+.5),share)*(1.+step(chance(float(i)*5.7+1.3),kind<5.?.2:.55));
  }
  // Discs of uneven size at uneven places, from a tile drawn once.
  float bubble(vec2 q){return texture(cells,q/32.).r;}
@@ -349,7 +350,7 @@ function bowlShaders(g){
    // Fluorescent finishes turn the violet they absorb into cyan. Cut stones
    // return what reaches them as a wheel of colours that turns with them.
    bounce+=fluoresce(kind)*ultra*night*(direct.b+incoming.b)*vec3(.0,.27,1.);
-   bounce+=painted(i)*night*(direct.b+incoming.b)*.3*(dye(chance(float(i)*7.))+dye(chance(float(i)*7.+1.)));
+   bounce+=min(1.,painted(i))*night*(direct.b+incoming.b)*.3*(dye(chance(float(i)*7.))+dye(chance(float(i)*7.+1.)));
    if(kind==9.){
     float turn=atan(radial.y,radial.x)-finish(i).y;
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
@@ -699,6 +700,7 @@ function bowlShaders(g){
    }
    return d;
   }
+  if(shape>=6.)return .86-max(abs(v.x)*.866+abs(v.y)*.5,abs(v.y));
   if(shape<5.){
    float zig=abs(fract(v.x*1.4+h)-.5)*.9-.22;
    return min(.14-abs(abs(v.y-zig)-.27),.95-r);
@@ -729,7 +731,9 @@ function bowlShaders(g){
   color=vec4(-1.,0.,0.,0.);
   if(chance(id+23.)<.1)return;
   vec3 u=normalize(cross(heart,abs(heart.z)<.8?vec3(0.,0.,1.):vec3(1.,0.,0.))),w=cross(heart,u);
-  float turn=6.283*chance(id+31.),size=.46+.2*chance(id+47.),shape=wish.y<0.?6.*chance(id+59.):wish.y+.5,h=chance(id+71.);
+  float turn=6.283*chance(id+31.),size=.46+.2*chance(id+47.),shape=wish.y<0.?6.*chance(id+59.):mod(wish.y,10.)+.5,h=chance(id+71.);
+  // Left to itself a chisel cuts sockets and moons.
+  if(wish.y<0.&&painted(bead)>1.5)shape=shape<3.8?6.5:shape<5.2?2.5:.5;
   vec3 x=cos(turn)*u+sin(turn)*w,y=cross(heart,x);
   vec2 v=vec2(dot(q,x),dot(q,y))/size;
   if(dot(v,v)>2.)return;
@@ -1225,6 +1229,36 @@ function bowlShaders(g){
     float d=near.x,wide=1.5*fwidth(d);
     if(d>-.27){
     vec3 hue=textureLod(dyes,tile(bead,tiled,DYESIDE.),0.).rgb;
+    if(style.y>1.5){
+     // Cut in with a chisel: an upright wall in flat facets down to a floor
+     // that keeps the skin. Follow the eye to that floor. Where it lands
+     // outside the mark, the wall stood in between.
+     const float DEEP=.2;
+     float up=dot(local,Le),way=up-sqrt(max(0.,up*up-DEEP*(2.-DEEP)));
+     vec3 floor1=normalize(local-way*Le);
+     vec4 low=textureLod(gels,tile(bead,unroll(floor1),GELSIDE.),0.);
+     float down=clamp(d/max(1e-3,d-low.x),0.,1.),inside=smoothstep(0.,max(.02,wide),d)*whole;
+     float wall=smoothstep(.012,-.012,low.x);
+     vec3 lean1=mix(near.yzw,low.yzw,down);
+     vec3 facet=normalize(floor(normalize(lean1+1e-4)*1.9+.5)+.3*local);
+     float glint=fract(sin(dot(facet,vec3(41.3,17.7,29.1)))*917.3);
+     float charge=(mix(.16,1.9,night)*(sq(max(0.,(plain+.5)/1.5))*seat+.35*K.a)+.1)*ultra*wish.w;
+     // The wall glows from its foot. The floor takes some of that light, and
+     // the shadow of the rim.
+     vec3 fire=hue*charge*(.35+.95*down)*(.55+.9*glint)+.1*sq(charge*down);
+     fire+=hue*key*max(0.,dot(facet,sun))*.3+key*pow(max(0.,dot(reflect(-Le,facet),sun)),14.)*.5;
+     float shaded=smoothstep(-.06,.05,low.x+dot(low.yzw,sun)*DEEP/max(.3,dot(floor1,sun)));
+     float spill=exp(-7.*max(0.,low.x));
+     vec3 bed=base*.8;
+     base=mix(base,mix(bed,vec3(0),wall),inside);
+     lit=mix(lit,max(0.,dot(floor1,sun))*open*shaded,inside);
+     deep=mix(deep,mix(deep*.6+hue*charge*spill*.55,fire,wall),inside);
+     S.rgb*=1.-inside*mix(.55,.9,wall);
+     // The worn arris round it catches the lamp, and lets a little glow out.
+     float arris=smoothstep(max(.035,wide),0.,abs(d-.01))*whole;
+     lit+=arris*.5*max(0.,dot(normalize(local-.7*near.yzw/max(1.,length(near.yzw))),sun))*open;
+     deep+=(1.-inside)*whole*hue*charge*.22*exp(12.*min(0.,d));
+    }else{
     float thick=swell(d);
     // How the skin of the gel falls away, over a small step.
     vec3 slope=near.yzw*(swell(d+.03)-thick)*1.667;
@@ -1244,7 +1278,7 @@ function bowlShaders(g){
     deep+=(1.-edge)*whole*hue*pow(max(0.,1.+3.7*min(0.,d)),2.5)*violet*.3*night*ultra*wish.w;
     // Gel is glossier than what it lies on, and hides the light inside.
     S.rgb*=WOOD?1.+edge*(1.-soaked):1.-.6*edge*float(kind<8);
-    }
+    }}
    }
    // Neighbours in the mirror. Dull skins blur their outline, wet ones do not.
    float blurred=max(.75*fwidth(I.a),(kind<7?.5:.04)*(1.-.9*soaked)+.3*mar.x);
