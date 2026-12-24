@@ -110,17 +110,17 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
-// Wood, polished balls, marbles and cut stones are drawn by programs of their
-// own. Deal the order out in layers, the four in turn, so that whatever overlaps
+// Wood, polished balls, marbles, cut stones and slimes are drawn by programs of
+// their own. Deal the order out in layers, the five in turn, so that whatever overlaps
 // still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1];
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4],kindsApart=5;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
   const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3];
   let level=0;
   for(const p of placed)if(p.level>=level&&Math.hypot(p.x-x,p.y-y)<1.2*(p.r+r))level=p.level;
-  while(level%4!==sort)level++;
+  while(level%kindsApart!==sort)level++;
   placed.push({x,y,r,level});
   (layers[level]||=[]).push(i)
  }
@@ -205,6 +205,7 @@ async function createBowlView(canvas){
  params.rims=g.target(128,crowd);
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  params.atlas=[1024,512];
+ params.beacons=new Float32Array(32);params.beams=new Float32Array(24);
  [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
  const worn=[],dealt={key:''};let laid='',turn=0,phase=2,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
@@ -218,7 +219,7 @@ async function createBowlView(canvas){
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
- const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5);
+ const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(6);
  // Targets are kept while their size stays the same.
  function room(name,...size){
   const old=params[name];
@@ -242,6 +243,7 @@ async function createBowlView(canvas){
    scene=frame.resize(w,h);params.resolution=[w,h];
    room('contacts',Math.ceil(w/3),Math.ceil(h/3));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
+   room('veil',Math.ceil(w/4),Math.ceil(h/4));
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
    room('under',Math.ceil(w*.36),Math.ceil(h*.36),'RGBA16F',true)
   }
@@ -311,7 +313,7 @@ async function createBowlView(canvas){
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
-  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;
+  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist;
   params.dial=[Math.cos(light.hue),Math.sin(light.hue)];
   memory.follow(ids);
   // Poses arrive at half the display rate. Glide, and stay close to a hand.
@@ -340,6 +342,7 @@ async function createBowlView(canvas){
   for(let i=0;i<params.count;i++)rise[i]+=(surface[4*i+3]-rise[i])*(memory.fresh[i]?1:settle);
   lap(poses,rise,still?0:moving,params.clock,fluid);
   const rolled=tumble(poses,moving,fluid,pieces);
+  params.lit=0;
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
@@ -354,6 +357,25 @@ async function createBowlView(canvas){
    const night=params.night;
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
    shade[k+3]=kind===9?stoneOf(piece):-1;
+   if(kind===slimeKind){
+    // It shines, so no lamp colours it. Its top hangs on a spring behind its
+    // foot, and it ducks when it is hit.
+    const own=6*i,hang=sway.subarray(own,own+6),glows=parseInt((tint==null?colourOf(piece):'#'+tint.toString(16).padStart(6,'0')).slice(1),16);
+    for(let c=0;c<3;c++)shade[k+c]=linear((glows>>16-8*c&255)/255);
+    if(memory.fresh[i]||!moving)hang.set([x,y,0,0,1,0]);
+    for(let step=0,dt=moving/4;step<4&&moving;step++){
+     hang[2]+=(190*(x-hang[0])-9*hang[2])*dt;hang[3]+=(190*(y-hang[1])-9*hang[3])*dt;
+     hang[5]+=(260*(1+.03*Math.sin(2.1*params.clock+piece.look)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
+     hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
+    }
+    const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
+    stones.set([reach(hang[0]-x),0,Math.max(.7,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
+    if(params.lit<8){
+     params.beacons.set([x,y,sphere[k+2]+.25*r,1.5*r],4*params.lit);
+     for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*piece.glow;
+     params.lit++
+    }
+   }
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
     if(!worked.has(which))worked.set(which,stoneRows(piece));
@@ -406,6 +428,7 @@ async function createBowlView(canvas){
   }
   if(params.half1!==1){
    g.draw(shader.volume,params.volume,params);
+   g.draw(shader.mist,params.veil,params);
    gl.enable(gl.BLEND);
    g.draw(shader.rainbow,params.volume,{...params,resolution:[params.volume.w,params.volume.h]},params.count);
    gl.disable(gl.BLEND)
@@ -434,10 +457,10 @@ async function createBowlView(canvas){
   g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems];
-  runs.forEach((n,i)=>{if(n)g.draw(by[i%4],scene,params,n,30);params.first+=n});
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes];
+  runs.forEach((n,i)=>{if(n)g.draw(by[i%kindsApart],scene,params,n,30);params.first+=n});
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
-  frame.present(1.1*light.brightness,light.sparkle,params.half1!==0)
+  frame.present(1.1*light.brightness,light.sparkle,params.half1!==0,params.veil)
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.

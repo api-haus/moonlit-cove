@@ -355,6 +355,8 @@ function bowlShaders(g){
     float turn=atan(radial.y,radial.x)-finish(i).y;
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
+   // A slime is a lamp.
+   if(kind==11.)bounce=pow(texelFetch(pieces,ivec2(i,14),0).rgb,vec3(.4545))*look(i).w*mix(.8,1.25,night);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));
@@ -667,7 +669,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==11.?.7:.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -918,7 +920,7 @@ function bowlShaders(g){
   vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   at=corner*card.z/(card.z-4.);
   // Half of them at a time. Stones are drawn whole.
-  bool rest=style.x==9.||(half1>=0&&(bead&1)!=half1);
+  bool rest=style.x==9.||style.x==11.||(half1>=0&&(bead&1)!=half1);
   gl_Position=rest?vec4(2.,2.,2.,1.):vec4((card.xy+card.z*(corner*.5+.5))/atlas*2.-1.,0.,1.);
  }`);
  // Wear on a surface, from one map of heights: how much there is, and which
@@ -939,6 +941,24 @@ function bowlShaders(g){
  // Wood, polished balls, marbles and cut stones share what water does to them
  // and little else. Each gets a program of its own, as one would slow the
  // others: what a program holds costs every pixel, used or not.
+ const outline=placed+`
+ uniform float soft;
+ uniform int first;
+ void main(){
+  place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
+  vec3 e=cross(U,V),p;
+  // Twelve corners about it, at the depth of its front.
+  int k=gl_VertexID/3+gl_VertexID%3;
+  float a=float(k%2==0?k/2:12-(k+1)/2)*.5235988;
+  // A slime stands up on the screen, taller than its footprint.
+  bool tall=style.x==11.;
+  p=b.xyz+(b.w*(tall?1.42:style.x==9.?1.14:1.04)+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
+  gl_Position=vec4(project(p),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
+  // Where the line of sight through this corner passes the centre.
+  vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
+  o-=dot(o,way)*way;
+  at=vec2(dot(o,U),dot(o,V));
+ }`;
  const piece=sort=>g.pass(surface+`const bool WOOD=${sort===0},MARBLE=${sort===2},CUT=${sort===3};`+worn+`
  uniform vec2 atlas;
  uniform sampler2D gels,dyes,glaze,shine,image;
@@ -1340,21 +1360,103 @@ function bowlShaders(g){
   }
 
   color=vec4(stored(c),cover);
- }`.replaceAll('GELSIDE',gelSide).replaceAll('DYESIDE',dyeSide),placed+`
- uniform float soft;
- uniform int first;
+ }`.replaceAll('GELSIDE',gelSide).replaceAll('DYESIDE',dyeSide),outline);
+ // A slime: a solid of revolution that always stands upright on the screen, so
+ // where the eye meets it, its normal and how thick it is there all come
+ // without a march. u runs right, v up, in radii of its footprint.
+ const slimes=g.pass(surface+`
  void main(){
-  place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
-  vec3 e=cross(U,V),p;
-  // Twelve corners about it, at the depth of its front.
-  int k=gl_VertexID/3+gl_VertexID%3;
-  float a=float(k%2==0?k/2:12-(k+1)/2)*.5235988;
-  p=b.xyz+(b.w*(style.x==9.?1.14:1.04)+soft)*(cos(a)*U+sin(a)*V);
-  gl_Position=vec4(project(p),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
-  // Where the line of sight through this corner passes the centre.
-  vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
-  o-=dot(o,way)*way;
-  at=vec2(dot(o,U),dot(o,V));
+  // How far its top trails behind, how tall it stands, and its eyelids.
+  vec4 jelly=texelFetch(pieces,ivec2(bead,18),0);
+  float t=(.82-at.y)/(2.*jelly.z);
+  if(t<=0.||t>=1.){color=vec4(0);return;}
+  float u=at.x*sqrt(jelly.z)-jelly.x*t*t,v=2.*t-.82;
+  float R=1.71*pow(t,.28)*pow(1.-t,.56),d=R-abs(u);
+  float cover=smoothstep(0.,max(1.2*fwidth(d),.001),d);
+  if(d<=0.){color=vec4(0);return;}
+  float z=sqrt(R*R-u*u);
+  vec3 E=cross(U,V),n=normalize(vec3(u,-.5*R*R*(.28/t-.56/(1.-t)),z));
+  vec3 N=n.x*U-n.y*V+n.z*E,col=shade.rgb,hot=pow(col,vec3(.6));
+  hot+=vec3(.1,.45,.0)*col.r*(1.-col.b)+vec3(0.,.3,.05)*col.b*(1.-col.r)+vec3(.35,.1,0.)*col.g*(1.-col.b);
+  // The light inside sits low and a little to one side. Colour deepens with
+  // the jelly between it and the skin.
+  float side=chance(wish.x*3.)<.5?-1.:1.;
+  float core=exp(-1.7*(u*u+sq(v+.1))),spot=exp(-6.*(sq(u-.34*side)+sq(v+.3)));
+  vec2 q=vec2(u,v)*.21+n.xy*.05+wish.x*.137+.012*vec2(sin(clock*.37),cos(clock*.29));
+  float net=texture(grain,q).b,cloud=texture(grain,q*1.7+.3).r;
+  vec3 c=col*(.2+1.25*core)*(.45+.55*z)*(.7+.6*cloud)+hot*(1.9*spot+.35*core*core);
+  c+=hot*net*net*(.25+1.1*core)*1.3;
+  // Thin edges let the light out.
+  float facing=n.z;
+  c+=(col*.7+hot*.12)*pow(1.-facing,2.5);
+  c*=wish.w*mix(.8,1.,night);
+  vec3 near=diffuse(b.xy);
+  c+=col*(near*.4+key.rgb*.22*max(0.,dot(N,SUN)));
+  // The face, wrapped about the body. It looks round, slowly.
+  float wide=asin(clamp(u/R,-1.,1.))-.16*sin(clock*.31+wish.x*2.),high=v-.05*sin(clock*.23+wish.x);
+  float half1=sign(wide),px=fwidth(wide)+.002;
+  vec2 eye=vec2(wide-.47*half1,(high-.04)/max(.06,jelly.w));
+  float lid=length(eye/vec2(.15,.185));
+  float dark=smoothstep(1.+px*6.,1.-px*6.,lid);
+  vec3 ink=col*.035+vec3(.012,.004,.004)+col*.35*smoothstep(-.02,-.17,eye.y)*smoothstep(1.,.75,lid);
+  float shine=smoothstep(.052+px,.052-px,length(eye-vec2(.05,.075)))+smoothstep(.028+px,.028-px,length(eye+vec2(.055,.075)));
+  c=mix(c,mix(ink,vec3(1.5,1.4,1.15),min(1.,shine)*step(.5,jelly.w)),dark);
+  vec2 lip=vec2(abs(wide)-.062,high+.17);
+  float curl=lip.y<0.?abs(length(lip)-.062):length(vec2(abs(lip.x)-.062,lip.y));
+  c=mix(c,ink,smoothstep(.016+px,.016-px,curl));
+  float cheek=length(vec2(abs(wide)-.6,high+.17)/vec2(.15,.075));
+  c=mix(c,(hot+vec3(.75,.42,.3))*.85*mix(vec3(1.),vec3(.95,.8,1.05),night),.8*smoothstep(1.+px*8.,1.-px*8.,cheek));
+  // Wet all over: the lamp, the room, and the waterline.
+  float fresnel=.04+.96*pow(1.-facing,5.);
+  vec3 back=reflect(-E,normalize(N+.05*vec3(eddy(b.xy+.4*at),0.)));
+  c+=window(back,.05)*(fresnel+.03)+indoors(back,.15)*fresnel*.6;
+  vec3 cool=mix(vec3(.5,1.,1.15),vec3(.14,.4,1.3),night);
+  float line=.055+.02*sin(5.*u+clock*1.3+wish.x);
+  c=mix(c,c*.35+near*.5+col*.12,smoothstep(line+.02,line-.03,t));
+  c+=cool*exp(-sq((t-line)*70.))*(.35+.65*max(0.,-n.x*.4+.6))*.7;
+  color=vec4(stored(c),cover);
+ }`,outline);
+ // Mist over the bowl, at a quarter of the resolution. It is five sheets that
+ // hang at five heights and slide past each other as the eye would see them.
+ // Billows are carved out of broad banks by finer ones, each sheet shades
+ // those under it, and all of them take their colour from the light field, so
+ // a glow is seen in the air above what gives it.
+ const mist=g.pass(common+lighting+`
+ uniform float haze;
+ uniform vec4 beacons[8];
+ uniform vec3 beams[8];
+ uniform int lit;
+ void main(){
+  vec3 eye=vec3(0.,camera.yz)/camera.w,ground1=vec3(plane(uv*2.-1.),0.);
+  vec3 sum=vec3(0);
+  float clear=1.;
+  vec3 room=mix(vec3(.24,.32,.36),vec3(.03,.028,.12),night);
+  vec2 wind=vec2(.0061,-.0037)*clock;
+  for(int i=0;i<5;i++){
+   float z=.74-.15*float(i);
+   vec2 p=ground1.xy+(eye.xy-ground1.xy)*z/eye.z;
+   vec2 way=wind*(1.+.35*float(i))+float(i)*vec2(.171,.093);
+   vec2 bank=texture(grain,p*.105+way).rg;
+   vec2 curl=(bank-.5)*.16;
+   float billow=texture(grain,p*.31+curl-1.7*way).g,wisp=texture(grain,p*.83+2.*curl+way*2.3).r;
+   float body=bank.r+.42*(billow-.5)+.2*(wisp-.5);
+   float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze;
+   float out1=max(0.,wall(p));
+   vec3 light=diffuse(clamp(p,-bounds,bounds))*1.7/(1.+18.*out1*out1)+room;
+   // Thick parts face the lamp with a pale crest and keep a dark foot.
+   light*=.3+1.5*smoothstep(.3,.8,.55*wisp+.45*billow);
+   float a=1.-exp(-.36*dense);
+   sum+=clear*a*light;
+   clear*=1.-.75*a;
+  }
+  // Each slime lights the air round it as far as the haze lets it.
+  float thick=.22+1.6*(1.-clear);
+  for(int i=0;i<lit;i++){
+   vec3 way=normalize(ground1-eye),o=beacons[i].xyz-eye;
+   float far=length(o-way*dot(o,way))/beacons[i].w;
+   sum+=beams[i]*thick*haze*(.34*exp(-.8*far*far)+.12/(1.+far*far));
+  }
+  color=vec4(sum,1.-clear);
  }`);
- return {...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {slimes,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

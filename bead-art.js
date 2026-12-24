@@ -12,6 +12,7 @@ const beadKinds=[
  {name:'Obsidian',colour:'#231d37'},
  {name:'Diamond',colour:'#345579'},
  {name:'Steel',colour:'#414655'},
+ {name:'Slime',colour:'#ff4214'},
 ];
 // What a diamond may turn out to be: each gem of the Raycat quarry, worn as a
 // skin. What the glass takes of each colour over one radius, by zone: a heart
@@ -31,7 +32,9 @@ const gemstones=[
 ];
 // Which of them a piece is, when nobody has chosen: its own number tells.
 const stoneOf=p=>p.kind!==9?0:p.stone>=0?p.stone:Math.floor((p.look*.618034+.09)%1*gemstones.length);
-const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:beadKinds[p.kind].colour;
+// The jellies, each lit from inside in a colour of its own.
+const slimeKind=11,jellies=['#ff4214','#e21cff','#1767ff','#22cf35','#12dcb4','#ffa514'];
+const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:p.kind===slimeKind?jellies[Math.floor(p.look)%jellies.length]:beadKinds[p.kind].colour;
 // How deep each of thirteen pairs of facets is cut, then how far the cut sits
 // off the middle: axes, edges, corners. No two stones get the same.
 const cuts={

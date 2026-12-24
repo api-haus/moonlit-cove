@@ -23,6 +23,7 @@ const dials=[
  {topic:'Water',id:'floorRelief',name:'Floor',min:-100,max:100,value:32,show:v=>v?signed('%')(v):'Flat'},
  {topic:'Light',id:'sky',kind:'chips',name:'Time of day',value:'night',options:[['night','Night'],['day','Day']]},
  {topic:'Light',id:'brightness',name:'Brightness',min:30,max:220,value:100,show:share},
+ {topic:'Light',id:'mist',name:'Mist',min:0,max:200,value:100,show:v=>v?share(v):'None'},
  {topic:'Light',id:'ultra',name:'UV glow',min:0,max:300,value:100,show:share},
  {topic:'Light',id:'sparkle',name:'Sparkle',min:0,max:400,value:100,show:share},
  {topic:'Sound',id:'level',name:'Volume',min:0,max:100,value:67,show:share},

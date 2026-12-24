@@ -386,6 +386,9 @@ static void populate(U key){
    float distance=.88f*__builtin_sqrtf((i+.28f)/beadCount);
    p->x=distance*sine(az);p->y=distance*sine(az+.25);
    b->material=pickMaterial(&materialSeed);
+   if(b->material!=MAGNET&&rand1(&heftSeed)<.065f){
+    b->material=SLIME;p->r=bounded(1.35f*p->r,.16f,.24f);
+   }
    if(b->material==MAGNET){
     b->polarity=rand1(&materialSeed)<.5f?-1:1;b->charge=1;
     b->flipAt=t+1.2+7*rand1(&materialSeed);
@@ -458,6 +461,8 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
  b->release=(.004f+.013f*p->r/(.07f+tangent))*sr;
  foam+=.045f*power;
+ // A slime squelches.
+ if(b->material==SLIME)detach(screenPan(p->x,p->y),2.4f+6*p->r,1.1f*power,.1f,0);
  if(wall){lip+=soft;lipPan=screenPan(p->x,p->y);lipDepth=p->y/halfY;}
 }
 #ifdef CHECK

@@ -77,7 +77,7 @@ if(process.argv[3]==='materials-test'){
   const poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength())
   if(k%3===0)assert(poses.every((r,i)=>i%5!==2||r===poses[2]))
  }
- assert.equal(seen.size,11)
+ assert.equal(seen.size,12)
  assert(palettes.size>25)
  for(const sr of [44100,48000,96000]){
   const e=make('check',sr,739451,0,[22,1.4,2,.45])

@@ -31,7 +31,7 @@ const bowls=[
 ];
 function createSandbox({host,water,toys,controls,playing}){
  let tool='hand',press=null,picked=null,scope='one',portraits=[],quiet;
- const anyKind=()=>Math.random()*10|0;
+ const anyKind=()=>Math.random()<.065?slimeKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
  function tell(text){
   say.textContent=text;say.classList.add('on');
