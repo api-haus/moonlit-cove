@@ -24,6 +24,20 @@ The [fixed room kernel](../room.h) places the bowl about a metre from the listen
 
 Each sound keeps its direct stereo image. The [room send](../ambience.h) takes the sum of both channels after the individual volume controls. The return joins the direct sound before sleep and stop fades. Both the optional surf and the drone share the bowl's space. The room has no external audio files.
 
+### Open space
+
+[`vast.h`](../vast.h) surrounds the bowl once the picture is zoomed out. It is a live port of the echo paths and diffuse network of the Stampede acoustics engine, which the fixed room was also baked from. **Echo** scales both.
+
+| Part | With zoom |
+| --- | --- |
+| Shores | Seven echo paths. The nearest shore moves from 5 m to about 190 m, so the first echo arrives after 0.03 to 1.1 s. A path that changes length fades to a new read position over 70 ms |
+| Field | Sixteen feedback delays of 61 to 164 ms with an orthogonal mix. Low decay time grows from 1.1 s to about 13 s. High frequencies decay faster, and faster still with size |
+| Air | The input loses high frequencies as the shores move away |
+| Fixed room | Draws back by 14 dB by the sixth doubling |
+| Space | From 17 to 19 doublings the shores fade out and the whole mix loses highs. The field remains, and rings a third longer |
+
+Only the pieces, the drops and 5% of the rest enter this space. A bed of water in a 13-second field would turn to noise.
+
 ### Sound controls
 
 | Control | Effect |

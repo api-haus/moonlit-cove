@@ -42,6 +42,7 @@ static void wallFrame(float *pair,float gain){
 }
 static void mixLocation(float *sea,float mono,float side,float far,float wide,
                         float water,float texture,float waterPan,float level){
+ vastSend=.022f*level*curve((spatialMix?far:mono-texture)/.016f);
  for(int k=0;k<2;k++){
   float near=water+mono+(k?.59f:-.59f)*side;
   float dry=.022f*level*curve(near/.016f);

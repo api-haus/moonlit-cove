@@ -31,6 +31,30 @@ for(const rate of [44100,48000,96000]){
  console.log(rate,'Hz',left,right,centre);
 }
 
+// Zoomed out, the shores answer later and louder and the field rings longer.
+// Space has no shores, and a little less level.
+{
+ const rate=48000,heard=[0,8,16,21].map(zoom=>{
+  const e=new WebAssembly.Instance(kernel).exports;
+  e.init(rate,82487,.6,0);e.bounds(1,2);e.bowlView(.91,.021);e.ambience(1,0);e.bowlGiant(zoom/21);
+  const samples=new Float32Array(e.memory.buffer,e.buffer(),256),power=new Float64Array(rate*9);
+  for(let i=0;i<1200;i++)e.locationProbe(128,0,0,0);
+  for(let n=0;n<power.length;n+=128){
+   e.locationProbe(128,0,0,+(n===0));
+   for(let i=0;i<128;i++)power[n+i]=samples[2*i]**2+samples[2*i+1]**2
+  }
+  const over=(a,b)=>power.subarray(a*rate,b*rate).reduce((x,y)=>x+y,0);
+  let echo=.05*rate;
+  for(let i=echo;i<2*rate;i++)if(power[i]>power[echo])echo=i;
+  assert(power.every(Number.isFinite));
+  return {echo:echo/rate,wet:over(.02,9),late:over(5,9)}
+ }),[pool,bay,land,space]=heard;
+ assert(bay.wet>4*pool.wet&&land.wet>bay.wet&&space.wet<land.wet&&space.wet>bay.wet*.2);
+ assert(land.echo>.7&&bay.echo<.4);
+ assert(pool.late<land.late*1e-6&&bay.late<land.late*.01&&space.late>land.late*.3);
+ console.log('Pool, bay, land, space',heard)
+}
+
 // Alternating views must never perturb the magnet cadence or motion.
 function make(){
  const e=new WebAssembly.Instance(kernel).exports;
