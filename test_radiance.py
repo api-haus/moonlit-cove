@@ -38,6 +38,8 @@ with sync_playwright() as p:
  # temporal blending in the solver to isolate re-injected diffuse light.
  page.add_script_tag(path="shore-shading.js")
  page.add_script_tag(path="festive-shading.js")
+ page.add_script_tag(path="air.js")
+ page.add_script_tag(path="vapor.js")
  page.add_script_tag(path="bowl-shading.js")
  error,profiles=page.evaluate('''()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
