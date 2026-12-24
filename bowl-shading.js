@@ -2434,7 +2434,8 @@ function bowlShaders(g){
    float d=sqrt(sqrt(v.x+v.y));
    high=.32-30.*max(0.,d-.95);
   }else{
-   float d=length(v);
+   // Boxes and carvings are slighter than the ball they are held in.
+   float d=length(v)*(form.x==15.||form.x>18.5&&form.x<22.5?1.4:1.);
    high=d<1.?sqrt(1.-d*d):30.*(1.-d);
    vec3 e=cross(U,V);
    high=v.x*U.z+v.y*V.z+high*e.z;
@@ -2590,18 +2591,18 @@ function bowlShaders(g){
  // hang at five heights and slide past each other as the eye would see them.
  // Billows are carved out of broad banks by finer ones, each sheet shades
  // those under it, and all of them take their colour from the light field, so
- // a glow is seen in the air above what gives it.
- const mist=g.pass(common+lighting+`
+ // a glow is seen in the air above what gives it. The air itself is in air.js.
+ const mist=g.pass(common+lighting+aerial+`
  uniform float haze;
+ uniform sampler2D stand;
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w,ground1=vec3(plane(uv*2.-1.),0.);
   vec3 sum=vec3(0);
   float clear=1.;
   vec3 room=mix(vec3(.17,.24,.28),vec3(.03,.028,.12),night)*skylight;
   vec2 wind=vec2(.0061,-.0037)*clock;
-  float thin=1.-grown(1.5,5.);
-  if(thin==0.){color=vec4(0);return;}
-  for(int i=0;i<5;i++){
+  float thin=1.-grown(1.5,5.),top=max(0.,texture(stand,uv).r);
+  if(thin>0.)for(int i=0;i<5;i++){
    float z=.74-.15*float(i);
    vec2 p=ground1.xy+(eye.xy-ground1.xy)*z/eye.z;
    vec2 way=wind*(1.+.35*float(i))+float(i)*vec2(.171,.093);
@@ -2609,7 +2610,7 @@ function bowlShaders(g){
    vec2 curl=(bank-.5)*.16;
    float billow=texture(grain,p*.31+curl-1.7*way).g,wisp=texture(grain,p*.83+2.*curl+way*2.3).r;
    float body=bank.r+.42*(billow-.5)+.2*(wisp-.5);
-   float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze*thin;
+   float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze*thin*smoothstep(.1,-.1,top-z);
    // Light spreads and thins out on its way up, so the mist glows round a
    // lamp and leaves the lamp itself clear.
    vec3 light=textureLod(glow,.5+p/extent,1.+4.5*z).rgb*1.5/(1.+1.6*z)+room;
@@ -2619,7 +2620,11 @@ function bowlShaders(g){
    sum+=clear*a*light;
    clear*=1.-.75*a;
   }
-  color=vec4(sum,1.-clear);
+  // Under them the air, in which the feet of things stand deeper than their tops.
+  vec3 p=mix(ground1,eye,top/eye.z);
+  float thick=(.2+.35*grown(1.,6.)-.17*grown(14.,18.))*haze*(.6+.8*texture(grain,p.xy*.16+wind).r)*smoothstep(.02,-.05,wall(p.xy));
+  vec4 veil=air(eye,p,thick,textureLod(glow,.5+p.xy/extent,3.).rgb*.7);
+  color=vec4(sum+clear*veil.rgb,1.-clear*(1.-veil.a));
  }`);
  // Clouds, seen from above: three sheets, lower in the picture the further off
  // it is. Whatever stands higher rises out of them.
@@ -2643,9 +2648,6 @@ function bowlShaders(g){
    // In space the mist takes over. See vapors.
    a*=.85-.85*grown(15.5,18.);sum+=clear*a*c;clear*=1.-a;
   }
-  // Air: thin and blue, thicker the more of it there is to see through.
-  float air=.14*grown(5.,13.)*smoothstep(.12,-.1,top-.1);
-  sum+=clear*air*mix(vec3(.3,.55,.85),vec3(.03,.06,.24),night)*skylight;clear*=1.-air;
   color=vec4(sum,1.-clear)*(1.-grown(18.5,20.5)*smoothstep(.1,.125,wall(ground1)));
  }`);
  // Boats, seen from above, each with its wake. x runs from the stern to the

@@ -743,7 +743,7 @@ async function createBowlView(canvas){
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
   const high=params.zoom>5;
-  if((params.tall||high)&&params.half1!==0){
+  if(params.half1!==0){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
