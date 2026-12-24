@@ -720,6 +720,15 @@ async function createBowlView(canvas){
    gl.blendFunc(gl.ONE,gl.ONE);
    gl.disable(gl.BLEND)
   }
+  // How high things stand comes first: the mist, the clouds and the suds read it.
+  if(params.half1!==0){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
+   g.draw(shader.stand,params.stand,params,params.count);
+   params.first=0;
+   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)g.draw(shader.crests,params.stand,params,n,6);params.first+=n});
+   gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
+  }
   if(params.half1!==1){
    g.draw(shader.mist,params.veil,params);
    // From further off nothing in the water can be made out.
@@ -743,20 +752,12 @@ async function createBowlView(canvas){
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
   const high=params.zoom>5;
-  if(params.half1!==0){
-   gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
-   g.draw(shader.stand,params.stand,params,params.count);
-   params.first=0;
-   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)g.draw(shader.crests,params.stand,params,n,6);params.first+=n});
-   gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
-   if(high){
-    room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params);
-    if(far.brew&&params.zoom>14){
-     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-     g.draw(far.vapors,params.deck,params);
-     gl.disable(gl.BLEND)
-    }
+  if(high&&params.half1!==0){
+   room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params);
+   if(far.brew&&params.zoom>14){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    g.draw(far.vapors,params.deck,params);
+    gl.disable(gl.BLEND)
    }
   }
   if(params.tall&&params.half1!==0){
