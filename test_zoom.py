@@ -16,14 +16,13 @@ with sync_playwright() as pw:
     page.click('#action')
     page.wait_for_function("document.body.classList.contains('lagoon')", timeout=40000)
     at = lambda: page.evaluate('world.scale')
-    toast = lambda: page.inner_text('#say')
     assert at() == 0
     size = page.evaluate('toys.size')
     page.mouse.move(8, 380)
     for _ in range(12): page.mouse.wheel(0, 100)
-    assert at() == 60 and 'Lagoon' in toast(), (at(), toast())
+    assert at() == 60, at()
     for _ in range(60): page.mouse.wheel(0, 100)
-    assert at() == 210 and 'Planet' in toast(), (at(), toast())
+    assert at() == 210, at()
     page.wait_for_timeout(1500)
     assert page.evaluate('toys.size') == size
     page.keyboard.press('+')

@@ -109,6 +109,12 @@ function bowlShaders(g){
  // Half the side of the ice round a piece, in radii of what it holds.
  float iced(int i){return max(0.,-texelFetch(pieces,ivec2(i,26),0).w);}
  float iceHalf(int i){float ice=iced(i);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
+ // What a block of ice is like, from its piece's own number.
+ float iceChance(float own,float k){return fract(sin(own*12.9898+k*78.233)*43758.5453);}
+ vec3 iceHue(float own){
+  float k=iceChance(own,23.)*7.;
+  return k<2.?vec3(.08,.62,.95):k<3.?vec3(.0,.78,.72):k<4.?vec3(.25,.9,.45):k<5.?vec3(1.,.3,.55):k<6.?vec3(1.,.55,.08):vec3(.5,.25,1.);
+ }
  // Its own number, for grain and marks; the mark and dye asked for, below
  // zero for whatever it was born with; and how strongly it glows.
  vec4 look(int i){return texelFetch(pieces,ivec2(i,12),0);}
@@ -419,7 +425,8 @@ function bowlShaders(g){
    // A solve is seen a little later, so put each piece where it will be then.
    vec2 centre=sphere(i).xy+texelFetch(pieces,ivec2(i,26),0).xy,delta=p-centre;
    float r=sphere(i).w,dist=dot(delta,delta);
-   if(dist>sq(1.3*r+3.*cell))continue;
+   float ice=1.1*iceHalf(i);
+   if(dist>sq(max(1.3,ice)*r+3.*cell))continue;
    float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
    float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish(i).x;
@@ -454,6 +461,13 @@ function bowlShaders(g){
    float film=exp(-cell*wake*(pool+shaft)*4.);
    emission=mix(blue,emission,film);
    transmit*=film;
+   if(ice>0.){
+    // Ice takes a little of what passes and gives part back in its own
+    // colour. Cloudy ice takes most.
+    float own=look(i).x,taken=1.-exp(-cell*(iceChance(own,24.)<.75?1.6:4.)*(1.-smoothstep(ice-soft,ice+soft,q)));
+    emission=mix(linear(iceHue(own)*(.65*incoming+.3*direct)),emission,1.-taken);
+    transmit*=1.-taken;
+   }
   }
   // The drifting lights are too small to stand in anything's way.
   for(int i=0;i<5;i++){

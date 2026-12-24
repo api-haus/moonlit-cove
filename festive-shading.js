@@ -633,7 +633,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  // number also picks a colour, how broken it is, and whether it is clear,
  // bubbly, crackled or cloudy.
  const ice=g.pass(surface+seen+`flat in float frozen;`+rough1+`
- float some(float k){return fract(sin(wish.x*12.9898+k*78.233)*43758.5453);}
+ float some(float k){return iceChance(wish.x,k);}
  float tri(float x){return abs(fract(x)-.5)*2.;}
  float smax(float a,float c,float k){return -smin(-a,-c,k);}
  vec2 body(vec3 p){
@@ -676,8 +676,8 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    vec3 q=abs(p+d*t)/H;
    float mid1=q.x+q.y+q.z-max(q.x,max(q.y,q.z))-min(q.x,min(q.y,q.z)),rim1=smoothstep(.45,1.15,length(at));
    vec3 glow1=near*.8+through*.6+room*.8+key.rgb*.1;
-   float dye1=some(23.)*7.;int type=int(some(24.)*4.);
-   vec3 hue=dye1<2.?vec3(.08,.62,.95):dye1<3.?vec3(.0,.78,.72):dye1<4.?vec3(.25,.9,.45):dye1<5.?vec3(1.,.3,.55):dye1<6.?vec3(1.,.55,.08):vec3(.5,.25,1.);
+   int type=int(some(24.)*4.);
+   vec3 hue=iceHue(wish.x);
    // Bubbles, cracks, cloud.
    vec3 much=type==0?vec3(.4,.4,.3):type==1?vec3(2.2,.3,.6):type==2?vec3(.4,2.1,.5):vec3(.7,.5,3.2);
    a=.1+.06*t+.3*rim1;
