@@ -691,31 +691,32 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  }`,encloses(false));
  // A block of ice round whatever stands there: deep turquoise, chipped at the
  // corners, cleft down its sides, a crisp white line along every edge, and a
- // crust of white ice that ends in points. Faces are smooth and a little
- // hollow, rims are crisp. It melts by losing more of its corners.
+ // crust of white ice that hangs in drips. Faces are smooth and a little
+ // hollow, rims are worn round. It melts by losing more of its corners.
  const ice=g.pass(surface+seen+`flat in float frozen;`+rough1+`
  float some(float k){return fract(sin(wish.x*12.9898+k*78.233)*43758.5453);}
  float tri(float x){return abs(fract(x)-.5)*2.;}
+ float smax(float a,float c,float k){return -smin(-a,-c,k);}
  vec2 body(vec3 p){
-  float melt=1.-frozen,H=iceHalf(bead),d=block(p,H*vec3(1.,.93+.1*some(1.),1.),.05)+.014*sin(p.x*3.1+wish.x)*sin(p.y*2.7+2.*wish.x)*sin(p.z*2.9+.5);
+  float melt=1.-frozen,H=iceHalf(bead),d=block(p,H*vec3(1.,.93+.1*some(1.),1.),.17)+.014*sin(p.x*3.1+wish.x)*sin(p.y*2.7+2.*wish.x)*sin(p.z*2.9+.5);
   // Chips off five corners, each at a slant of its own and scooped out, the
   // way ice breaks.
   for(int i=0;i<5;i++){
    float k=float(i);
    vec3 m=normalize(vec3(i==1||i==3?-1.:1.,i>1&&i<4?-1.:1.,i==4?-1.:1.)*(.45+vec3(some(k+2.),some(k+5.),some(k+8.))));
    float in1=H*(dot(abs(m),vec3(1.))-.2-.4*some(k+11.)-.5*melt),wide1=H*(1.3+some(k+80.));
-   d=max(d,wide1-length(p-m*(in1+wide1)));
+   d=smax(d,wide1-length(p-m*(in1+wide1)),.13);
   }
   // A jagged cleft part of the way down, narrowing as it goes in.
-  float jag=abs(fract(p.y*1.3+some(3.))-.5)*.3+abs(fract(p.y*3.1+some(4.))-.5)*.1,ends1=smoothstep(-.9,-.1,p.y/H*(some(6.)<.5?-1.:1.));
-  d=max(d,(.055*ends1-.3*max(0.,-d)-abs(p.x+.25*p.z-H*(1.1*some(14.)-.55)-jag))*.8);
+  float jag=.05*sin(p.y*5.+wish.x)+.025*sin(p.y*11.+2.*wish.x),ends1=smoothstep(-.9,-.1,p.y/H*(some(6.)<.5?-1.:1.));
+  d=smax(d,(.06*ends1-.34*max(0.,-d)-abs(p.x+.25*p.z-H*(1.1*some(14.)-.55)-jag))*.8,.07);
   // The crust: over one corner of the top, down in points, and at the foot
   // across from it.
   vec3 q=p/H;q.x*=some(16.)<.5?-1.:1.;
-  float u=q.z-q.x,t1=tri(u*.83+some(17.)),t2=tri(u*1.9+some(18.)),point1=max(t1*t1*t1*t1,.62*t2*t2*t2*t2);
-  float top1=min(q.y-.84+1.35*point1,.8*(q.x+.45*q.z+.2*sin(q.z*4.+wish.x)-.42)),foot=.8*min(-.74-q.y+.12*sin(u*4.+wish.x),q.z-q.x-1.05);
-  // Swells from a crisp edge to a round back.
-  float crust=max(top1,foot),swell=clamp(2.6*crust,0.,1.);
+  float u=q.z-q.x,t1=tri(u*.83+some(17.)),t2=tri(u*1.9+some(18.)),point1=-smin(-smoothstep(.25,1.,t1),-.6*smoothstep(.35,1.,t2),.2);
+  float top1=min(q.y-.86+1.05*point1,.8*(q.x+.45*q.z+.2*sin(q.z*4.+wish.x)-.42)),foot=.8*min(-.74-q.y+.12*sin(u*4.+wish.x),q.z-q.x-1.05);
+  // Swells from its edge to a round back.
+  float crust=smax(top1,foot,.1),swell=clamp(2.2*crust,0.,1.);
   float laid1=H*.15*swell*(2.-swell)*(.72+.28*sin(q.x*4.3+wish.x)*sin(q.z*3.7+q.y*2.))*smoothstep(.1,.6,frozen);
   return vec2((d-laid1)*.7,crust>0.&&laid1>.0?2.:1.);
  }
@@ -733,7 +734,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   }else{
    // How far this stands out from what is round it: edges, chips and the lips
    // of the clefts, which all go white.
-   float bent=body(p-n*.16).x/.7+.16,lip=smoothstep(.095,.095+3.*px,bent)+.3*smoothstep(.02,.1,bent),cleft=smoothstep(.6,.25,open);
+   float bent=body(p-n*.16).x/.7+.16,lip=.62*smoothstep(.015,.1,bent),cleft=smoothstep(.6,.25,open);
    // Where it has cracked through: a hair of white, and light that fades away
    // from it on one side.
    float hair=0.,shift1=.12*(a1.b-.5);
@@ -741,7 +742,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     float k=float(i);
     vec3 m=normalize(vec3(some(k+30.),some(k+34.),some(k+38.))-.5);
     float w=dot(m,p)-H*.9*(some(k+42.)-.5)+.05*sin(dot(p,m.yzx)*5.+k)+.05*tri(dot(p,m.zxy)*2.3),run=smoothstep(.25,.6,tri(dot(p,m.zxy)*.8+k*.37));
-    hair=max(hair,smoothstep(px*2.,px*.4,abs(w))*run);shift1+=step(0.,w)*exp(-w*9.)*.3*run;
+    hair=max(hair,smoothstep(px*3.+.02,0.,abs(w))*run);shift1+=step(0.,w)*exp(-w*9.)*.3*run;
    }
    n=normalize(n+.14*(a1.rgb-.5));N=B*n;
    vec3 out1=reflect(-E,N),d=refract(ahead,n,.763),near=diffuse(home.xy+N.xy*b.w*.6),through=diffuse(b.xy+(B*d).xy*b.w);
@@ -756,7 +757,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    // Clearest in the middle, where what it holds is.
    a=(mix(.42,.74,smoothstep(.3,1.05,length(at)))+.08*smoothstep(.6,1.,up)+.1*smoothstep(.3,.0,up)+.35*cleft)*mix(.5,1.,frozen);
    c=deep1*glow1*mix(.72,1.5,night)*(1.-.55*cleft)*a;
-   float vein=.8*hair+smoothstep(.95,.96,mid1)*.4;
+   float vein=.55*hair+smoothstep(.86,1.,mid1)*.35;
    vec3 pale=vec3(.62,.96,1.)*glow1;
    c+=pale*vein*.55;a+=vein*.3;
    // Fine bubbles low down.
