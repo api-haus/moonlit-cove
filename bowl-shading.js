@@ -1718,9 +1718,9 @@ function bowlShaders(g){
   float cold=grown(16.5,19.);
   if(cold>0.){
    vec4 fern=texture(grain,p.xy*.55+own),fine=texture(grain,p.xy*2.3+p.z*.7);
-   float rime=smoothstep(.62,1.05,1.-facing+.5*(fern.r-.5)+.45*(fine.g-.5));
+   float rime=smoothstep(.5,.95,1.-facing+.5*(fern.r-.5)+.45*(fine.g-.5));
    vec3 icy=(key.rgb*.5+near*.6+mix(vec3(.4),vec3(.1,.13,.3),night))*vec3(.8,.93,1.)*(.55+.9*fine.r);
-   c=mix(c,icy,rime*.5*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
+   c=mix(c,icy,rime*.62*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
   }
   color=vec4(stored(c),cover);
  }`,outline(gelled.replaceAll('IO','out'),`
@@ -2622,7 +2622,7 @@ function bowlShaders(g){
   }
   // Under them the air, in which the feet of things stand deeper than their tops.
   vec3 p=mix(ground1,eye,top/eye.z);
-  float thick=(.2+.35*grown(1.,6.)-.17*grown(14.,18.))*haze*(.6+.8*texture(grain,p.xy*.16+wind).r)*smoothstep(.02,-.05,wall(p.xy));
+  float thick=(.2+.35*grown(1.,6.)-.46*grown(13.,17.))*haze*(.6+.8*texture(grain,p.xy*.16+wind).r)*smoothstep(.02,-.05,wall(p.xy));
   vec4 veil=air(eye,p,thick,textureLod(glow,.5+p.xy/extent,3.).rgb*.7);
   color=vec4(sum+clear*veil.rgb,1.-clear*(1.-veil.a));
  }`);

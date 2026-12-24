@@ -86,15 +86,18 @@ function vaporShaders(g,common,lighting){
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=.5+.5*p/spread;
    vec4 here=texture(vapor,at);
    if(here.b<.004)continue;
+   // However much has gathered, hollows stay open between the billows.
+   here.b=.21*(1.-exp(-here.b/.21));
    vec2 run=here.rg*3.3;
    float n=mix(puff(p-run*(turns.x-.5),z),puff(p-run*(turns.y-.5)+.37,z),abs(2.*turns.x-1.)),floor1=drop(wall(p));
-   float full=here.b*mix(.15,2.6,smoothstep(.34,.68,n)),over=floor1+full-z;
+   float full=here.b*mix(.06,2.5,smoothstep(.35,.62,n)),over=floor1+full-z;
    float a=smoothstep(0.,.09,over)*smoothstep(-.09,.0,z-floor1)*smoothstep(.0,.07,here.b)*shown;
    if(a<=0.)continue;
-   // Lit from the side, darker in its hollows and where it is thin.
-   float shade=here.b-texture(vapor,at+.035*sun1/spread).b,lit=clamp(.42+3.2*shade+1.7*(n-.5)+.7*(z-floor1)/max(full,.08),.08,1.3);
-   vec3 c=key*lit*lit+sky1*(.6+.4*lit)+diffuse(p)*.4;
-   a*=mix(.26,.5,off);
+   // Lit from the side: what is thicker towards the lamp throws its shade.
+   float toward=mix(puff(p-run*(turns.x-.5)+.06*sun1,z),puff(p-run*(turns.y-.5)+.37+.06*sun1,z),abs(2.*turns.x-1.));
+   float lit=clamp(.12+7.5*(n-toward)+2.6*(n-.5)+.75*(z-floor1)/max(full,.08),.03,1.3);
+   vec3 c=key*lit*lit+sky1*(.6+.4*lit)+diffuse(p)*.4*(.35+.65*lit);
+   a*=mix(.34,.5,off);
    sum+=clear*a*c;clear*=1.-a;
   }
   color=vec4(sum,1.-clear)*grown(14.,17.5);

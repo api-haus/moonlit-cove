@@ -66,8 +66,8 @@ function framePrograms({pass}){
  void main(){
   vec4 over=texture(glamour,uv);
   vec3 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb;
-  ${clouded?'vec4 cloud=texture(deck,uv);c=c*(1.-cloud.a)+cloud.rgb;':''}
   c=c*(1.-over.a)+over.rgb;
+  ${clouded?'vec4 cloud=texture(deck,uv);c=c*(1.-cloud.a)+cloud.rgb;':''}
   c=encode(clamp(grade(c),0.,1.));
   // Half a step of ordered noise keeps the night gradients from banding.
   float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
