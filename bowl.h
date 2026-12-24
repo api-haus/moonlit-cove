@@ -264,7 +264,7 @@ void bowlCurrent(float gain){currentGainTarget=bounded(gain,0,5);if(!wet)current
 // Big things move slowly and ring long. 0 is a pool of balls, 1 a planet's.
 // The next woodScale of each piece takes the ring up.
 static float pace=1,damping1=1;
-void bowlGiant(float size){size=bounded(size,0,1);open1=s((size-.8f)/.1f);vastness(size);pace=1-.38f*size;damping1=1-.68f*size;}
+void bowlGiant(float size){size=bounded(size,0,1);open1=s((size-.8f)/.1f);vastness(size);pace=1-.45f*size;damping1=1-.68f*size;}
 static void tuneWood(Timber *b,float pitch){
  b->pitch=pitch;
  tune(&b->body,bounded(b->bodyHz*pitch,20,.42*sr),b->bodyWidth*damping1);

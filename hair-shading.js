@@ -186,7 +186,7 @@ function hairShaders(g,surface,placed,gelled){
  }`,rooted);
  // Hair stands clear of the clouds and the foam. See stand.
  const tresses=g.pass(combed+`
-  color=vec4(b.z+b.w*(2.-3.*(1.-cover)));
+  color=vec4(b.z+b.w*(2.-3.*(1.-cover)),-1.,.6-.325*max(0.,low/px-.2),1.);
  }`,rooted);
  return {locks,tresses}
 }

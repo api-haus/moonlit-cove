@@ -1596,9 +1596,17 @@ function bowlShaders(g){
  flat IO vec4 jelly;
  flat IO float own;
 `;
- const slimes=g.pass(surface+gelled.replaceAll('IO','in')+`
- uniform sampler2D flakes,larder;
-`+crumbling+`
+ const upright=outline(gelled.replaceAll('IO','out'),`
+  jelly=texelFetch(pieces,ivec2(bead,18),0);
+  own=wish.x*2.399;
+  // It leans back a little, so that the eye sees over its shoulders.
+  float roll=.75*jelly.x;
+  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
+  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
+  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
+  lampward=normalize(SUN*B);
+  hot=pow(shade.rgb,vec3(.7));rind=-log(clamp(shade.rgb,.015,.93))*.55;`);
+ const flesh=`
  const vec3 GIRTH=vec3(5.4,-8.6,3.2);
  // Where a ray enters, side -1, or leaves, side 1. Low is how far it stays
  // outside, below zero when it hits.
@@ -1615,6 +1623,11 @@ function bowlShaders(g){
   }
   return s;
  }
+`;
+ const slimes=g.pass(surface+gelled.replaceAll('IO','in')+`
+ uniform sampler2D flakes,larder;
+`+crumbling+`
+`+flesh+`
  vec3 skin(vec3 p){float t=.5*p.y;return normalize(vec3(p.x,-.25*(GIRTH.x+t*(2.*GIRTH.y+3.*t*GIRTH.z)),p.z));}
  vec3 around(vec3 from,vec3 d){
   if(d.z>0.)return indoors(d,.06);
@@ -1747,16 +1760,15 @@ function bowlShaders(g){
    c=mix(c,icy,rime*.62*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
   }
   color=vec4(stored(c),cover);
- }`,outline(gelled.replaceAll('IO','out'),`
-  jelly=texelFetch(pieces,ivec2(bead,18),0);
-  own=wish.x*2.399;
-  // It leans back a little, so that the eye sees over its shoulders.
-  float roll=.75*jelly.x;
-  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
-  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
-  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
-  lampward=normalize(SUN*B);
-  hot=pow(shade.rgb,vec3(.7));rind=-log(clamp(shade.rgb,.015,.93))*.55;`));
+ }`,upright);
+ // How far inside its outline each spot lies, for the clouds to be cut by. See stand.
+ const girths=g.pass(surface+gelled.replaceAll('IO','in')+flesh+`
+ void main(){
+  vec3 o=at.x*across+at.y*down+foot;
+  float low,s=body(o,ahead,-1.,low),y=o.y+ahead.y*s;
+  // Mist laps over its foot.
+  color=y>2.1?vec4(-1):vec4(-1.,-1.,.5-.25*low/max(length(vec2(dFdx(low),dFdy(low))),1e-4),mix(.4,1.,smoothstep(.05,.8,y)));
+ }`,upright);
  // A bar of soap: a rounded box with a crest pressed into both faces, found by
  // stepping to it. Its space is the bar's own, z up, in radii.
  const barred=`
@@ -2292,7 +2304,7 @@ function bowlShaders(g){
  }`,crowned);
  // A hat stands clear of the clouds and the foam. See stand.
  const crests=g.pass(brimmed+`
-  color=vec4(b.z+b.w*(2.-30.*max(0.,low-.2*px)));
+  color=vec4(b.z+b.w*(2.-30.*max(0.,low-.2*px)),-1.,.6-.325*max(0.,low/px-.2),1.);
  }`,crowned);
  // A light that drifts in the air.
  // Flakes on their way down. Those high up are near the eye, large and faint.
@@ -2446,6 +2458,8 @@ function bowlShaders(g){
  }`);
  // How high each piece stands along the line of sight. Past its outline the
  // height falls away steeply but without a break, so a small picture will do.
+ // Holds the height; that without slimes; how far inside the outline of what
+ // rises out of the clouds, .5 on it and .25 a texel; and how much of it does.
  const stand=g.pass(common+`
  flat in vec4 b,form;
  flat in vec3 U,V;
@@ -2467,7 +2481,7 @@ function bowlShaders(g){
    // A slime's face is held up to the eye.
    if(form.x==11.&&d<1.)high=max(high,1.4-.6*d*d);
   }
-  color=vec4(b.z+b.w*high);
+  color=vec4(vec2(b.z+b.w*high,form.x==11.?-1.:b.z+b.w*high),-1.,-1.);
  }`,common+`
  out vec2 uv;
  flat out vec4 b,form;
@@ -2653,12 +2667,12 @@ function bowlShaders(g){
  }`);
  // Clouds, seen from above: three sheets, lower in the picture the further off
  // it is. Whatever stands higher rises out of them.
- const clouds=()=>g.pass(common+lighting+`
+ const clouds=()=>g.pass(common+lighting+clearing+`
  uniform sampler2D stand,gloom;
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.);
-  float low=mix(.44,.055,grown(8.,15.)),thick=mix(.13,.05,grown(8.,15.)),top=texture(stand,uv).r;
+  float low=mix(.44,.055,grown(8.,15.)),thick=mix(.13,.05,grown(8.,15.)),top=clearing(texture(stand,uv));
   float edge=mix(.7,.485,grown(6.,12.)),clear=1.;
   vec3 sum=vec3(0),key=lamp()*mix(1.15,.5,night),sky1=mix(vec3(.5,.62,.75),vec3(.05,.07,.2),night)*skylight;
   for(int i=1;i>=0;i--){
@@ -2720,5 +2734,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }

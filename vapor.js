@@ -2,6 +2,11 @@
 // from above: it wells up in three banks, streams out from each round the pieces,
 // curls, and pours off over the rim. Between the banks the water lies open.
 // A texel holds its velocity, its depth and its spin.
+// The height that clouds meet. They run on a little under the outline of what
+// rises out of them, and the finish cuts them there. See stand.
+const clearing=`
+ float clearing(vec4 at){return at.b>.99&&at.a>.99?at.r:at.g;}
+`;
 function vaporShaders(g,common,lighting){
  // The floor it runs on: the pool, the rim, and the drop beyond.
  const ground=`
@@ -65,7 +70,7 @@ function vaporShaders(g,common,lighting){
  // Seen as clouds, through seven levels, near ones first. Each puff floats clear
  // of the water on a dark, rounded base, heaps up into lumps, is bright on its
  // crown and dim on its far side, and throws a shadow on what lies below.
- const vapors=()=>g.pass(common+lighting+ground+`
+ const vapors=()=>g.pass(common+lighting+ground+clearing+`
  uniform sampler2D stand,gloom;
  // Broad billows, crusted with round lumps that meet in creases.
  float heap1(vec2 p,float z){
@@ -84,7 +89,7 @@ function vaporShaders(g,common,lighting){
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.),sun1=normalize(SUN.xy);
-  float past=wall(ground1),height=texture(stand,uv).r,off=smoothstep(.02,.22,past);
+  float past=wall(ground1),height=clearing(texture(stand,uv)),off=smoothstep(.02,.22,past);
   float high=mix(.5,.2,off),low=mix(.04,-.32,off),step1=(high-low)/7.,clear=1.;
   // The flow about here, evened out: a single eddy must not tug at a billow.
   vec2 run=vec2(0);

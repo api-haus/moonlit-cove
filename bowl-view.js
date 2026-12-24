@@ -10,6 +10,8 @@ function bowlScope([bx,by]){
  });
  return [0,1].map(i=>.04+Math.max(at[0][i],at[1][i]))
 }
+// How fast time goes in the picture. The bowl's own keeps step: see bowlGiant.
+const slowness=zoom=>1-.45*Math.min(1,zoom/21);
 // The part of a picture that a box on the water covers, up to a height over it.
 function boxRect([x0,y0,x1,y1],high,bounds,{w,h}){
  const [scale,s,c,inv]=bowlCamera(bounds),X=[],Y=[];
@@ -452,10 +454,11 @@ async function createBowlView(canvas){
   const key=[innerWidth,innerHeight,devicePixelRatio,tier].join('/'),resized=key!==config;
   if(resized){allocate(bounds,devicePixelRatio,profile);config=key;late=stable=0}
   if(session.seed!==seeded){worn.length=0;laid='';coast=false;seeded=session.seed}
-  const goal=taken.slice(),moving=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
-  const dt1=moving;
+  const goal=taken.slice(),dt1=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
+  // The further off, the greater things are, and the slower they move.
+  const tempo=slowness(params.zoom),moving=dt1*tempo;
   follow(goal,within||bounds,bounds);
-  if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
+  if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001*tempo;
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
   params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist*(1+.7*decked.gloom);
@@ -466,7 +469,7 @@ async function createBowlView(canvas){
   // Small lights drift over the pool. They come out as it gets dark.
   // What the season brings comes and goes over a second or two. What is laid
   // out with the ground changes at once.
-  for(const {id} of feasts)mood[id]=still||!moving||mood[id]===undefined?light.season[id]:mood[id]+(light.season[id]-mood[id])*(1-Math.exp(-moving/.8));
+  for(const {id} of feasts)mood[id]=still||!dt1||mood[id]===undefined?light.season[id]:mood[id]+(light.season[id]-mood[id])*(1-Math.exp(-dt1/.8));
   if(Object.values(mood).some(v=>v>0&&v<.004))for(const id in mood)if(mood[id]<.004&&!light.season[id])mood[id]=0;
   decked=scenery(mood);params.lampHues=decked.lamps;
   if(felt!==light.season){
@@ -511,8 +514,8 @@ async function createBowlView(canvas){
   if(!lastWater||now-lastWater>=1000/waterHz-1){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
    before.set(fluid.pixels);
-   fluid.step(poses,swept,dt,light.thickness*session.palette.flow);
-   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?i:[]),fluid,dt);
+   fluid.step(poses,swept,dt*tempo,light.thickness*session.palette.flow);
+   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?i:[]),fluid,dt*tempo);
    if(foam.tallest())pour();
    lastWater=now;waterStep=dt*1000
   }
@@ -671,7 +674,7 @@ async function createBowlView(canvas){
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const goal1=far?light.zoom||0:0,step1=goal1-params.zoom;
-  if(step1){params.zoom=Math.abs(step1)<.004||still||!moving?goal1:params.zoom+step1*(1-Math.exp(-moving/.16));wide=false}
+  if(step1){params.zoom=Math.abs(step1)<.004||still||!dt1?goal1:params.zoom+step1*(1-Math.exp(-dt1/.16));wide=false}
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
   if(!coast){survey();coast=true;wide=false;laying=null;sunlit=-1}
@@ -736,7 +739,7 @@ async function createBowlView(canvas){
    gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
    params.first=0;
-   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6);params.first+=n});
+   runs.forEach((n,i)=>{if(n&&i%kindsApart===4){if(high)g.draw(shader.girths,params.stand,params,n,30);for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6)}params.first+=n});
    if(far&&high)g.draw(far.flights,params.stand,{...params,mode:2},flySlots);
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
   }
@@ -859,7 +862,7 @@ async function createBowlView(canvas){
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
-  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck]:[])
+  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[])
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.

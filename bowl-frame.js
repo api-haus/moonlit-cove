@@ -39,7 +39,7 @@ function framePrograms({pass}){
  }`);
  // From far off, clouds lie over it all.
  const finish=clouded=>pass(`
- uniform sampler2D frame,glamour${clouded?',deck':''};
+ uniform sampler2D frame,glamour${clouded?',deck,stand':''};
  uniform float exposure;
  // Rolls highlights off along their own hue. Below the knee it is almost
  // the identity, so the authored blues and violets stay where they were.
@@ -67,7 +67,7 @@ function framePrograms({pass}){
   vec4 over=texture(glamour,uv);
   vec3 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb;
   c=c*(1.-over.a)+over.rgb;
-  ${clouded?'vec4 cloud=texture(deck,uv);c=c*(1.-cloud.a)+cloud.rgb;':''}
+  ${clouded?'vec4 at=texture(stand,uv),cloud=texture(deck,uv)*(1.-clamp(.5+12.*(at.b-.5),0.,1.)*at.a);c=c*(1.-cloud.a)+cloud.rgb;':''}
   c=encode(clamp(grade(c),0.,1.));
   // Half a step of ordered noise keeps the night gradients from banding.
   float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -85,12 +85,12 @@ function createFrame(g,{glisten,star,finish}){
    return scene
   },
   // The stars are soft enough to keep for a second frame.
-  present(exposure,sparkle,fresh,veil,last=finish,deck){
+  present(exposure,sparkle,fresh,veil,last=finish,deck,stand){
    if(fresh){
     g.draw(glisten,small[0],{frame:scene});
     g.draw(star,small[1],{glints:small[0],veil,sparkle,span:Math.min(small[0].w,small[0].h)*.13})
    }
-   g.draw(last,null,{frame:scene,glamour:small[1],exposure,deck})
+   g.draw(last,null,{frame:scene,glamour:small[1],exposure,deck,stand})
   }
  }
 }

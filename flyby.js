@@ -292,15 +292,15 @@ function flightShaders(g,common,lighting){
    if(hit.x<.002||s>end)break;
    s+=hit.x*.9;
   }
-  float cover=smoothstep(px,0.,low),glass=0.,on=0.;
+  float cover=smoothstep(px,0.,low),glass=0.,on=0.,inner=.6-.375*low/px;
   vec3 dome=vec3(0.,0.,.2),v=o-dome;
   if(kind>4.5){
    // The glass of the cabin stands before what is in it.
    float h=dot(v,d),q=h*h-dot(v,v)+.17;
    glass=smoothstep(0.,.03,q);on=-h-sqrt(max(q,0.));
-   if((o+d*on).z<.2||cover>.5&&best<on)glass=0.;
+   if((o+d*on).z<.2)glass=0.;else{inner=max(inner,.5+.45*q/px);if(cover>.5&&best<on)glass=0.;}
   }
-  if(mode==2){color=vec4(max(cover,glass)>.4?over.z+.35:-1.);return;}
+  if(mode==2){color=vec4(max(cover,glass)>.4?over.z+.35:-1.,-1.,inner,1.);return;}
   if(max(cover,glass)<=0.){color=vec4(0);return;}
   vec3 p=o+d*best,n=normal1(p),N=B*n,E=-ahead,out1=reflect(ahead,N);
   float is=form(p).y,facing=max(0.,dot(N,E)),fresnel=.04+.96*pow(1.-facing,5.);
