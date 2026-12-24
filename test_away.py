@@ -15,6 +15,7 @@ with sync_playwright() as pw:
     page.goto(page_file)
     page.click('#action')
     page.wait_for_function("document.body.classList.contains('lagoon')", timeout=40000)
+    page.evaluate("controls.set('screen','0')")
     size = lambda: page.evaluate('toys.size')
     outside = "(()=>{const [w,h]=waterSize(),[x,y]=toys.where(toys.all()[0]);return Math.abs(x)>w+.05||Math.abs(y)>h+.05})()"
 
