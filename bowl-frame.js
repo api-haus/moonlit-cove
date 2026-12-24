@@ -75,13 +75,16 @@ function createFrame(g,{glisten,star,finish}){
  return {
   resize(w,h){
    [scene,...small].forEach(g.release);
-   scene=g.target(w,h,'RGBA16F',true);
+   scene=g.target(w,h,'R11F_G11F_B10F',true);
    small=[0,1].map(()=>g.target(Math.ceil(w/4),Math.ceil(h/4)));
    return scene
   },
-  present(exposure,sparkle){
-   g.draw(glisten,small[0],{frame:scene});
-   g.draw(star,small[1],{glints:small[0],span:Math.min(small[0].w,small[0].h)*.13});
+  // The stars are soft enough to keep for a second frame.
+  present(exposure,sparkle,fresh){
+   if(fresh){
+    g.draw(glisten,small[0],{frame:scene});
+    g.draw(star,small[1],{glints:small[0],span:Math.min(small[0].w,small[0].h)*.13})
+   }
    g.draw(finish,null,{frame:scene,glamour:small[1],exposure,sparkle})
   }
  }

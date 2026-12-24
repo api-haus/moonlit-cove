@@ -97,12 +97,15 @@ function createRadiance(g,n,{extend,merge}=radiancePrograms(g)){
  const medium=rays[0];
  const cones=[target(size,size),target(size,size)];
  return {
-  update(shader,uniforms){
+  // Both halves at once, or one of them: gather the rays, then merge them.
+  update(shader,uniforms,half){
    const live=uniforms.bounds.map(v=>Math.min(.5,(v+.05)/uniforms.extent));
-   draw(shader,medium,uniforms);
-   for(let i=1;i<levels;i++)
-    draw(extend,rays[i],{side:n,span:1<<i,stride:(1<<i)+1,live,source:rays[i-1]},4);
-   for(let i=levels-1;i>=0;i--)
+   if(half!==1){
+    draw(shader,medium,uniforms);
+    for(let i=1;i<levels;i++)
+     draw(extend,rays[i],{side:n,span:1<<i,stride:(1<<i)+1,live,source:rays[i-1]},4)
+   }
+   if(half!==0)for(let i=levels-1;i>=0;i--)
     draw(merge,cones[i%2],{side:n,span:1<<i,stride:i&&1<<i,live,segments:rays[i],farther:cones[1-i%2]},4);
    return cones[0]
   },

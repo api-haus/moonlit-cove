@@ -25,8 +25,8 @@ WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
 window.order=[];
 const upload=WebGL2RenderingContext.prototype.texSubImage2D;
 WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
- // The other upload is the table of pieces, fourteen rows high.
- if(this.canvas.id==='lagoon' && args[5]!==14)window.flowField=args.at(-1);
+ // The other upload is the table of pieces, eighteen rows high.
+ if(this.canvas.id==='lagoon' && args[5]!==18)window.flowField=args.at(-1);
  return upload.apply(this,args)
 };
 const post=MessagePort.prototype.postMessage;

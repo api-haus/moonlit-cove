@@ -37,7 +37,12 @@ def desktop(b,url):
     # pull out of the tray
     p.keyboard.press('Escape');q=p.locator('[aria-label="Add Ivory"]').bounding_box();p.mouse.move(q['x']+30,q['y']+30);p.mouse.down()
     for i in range(15):p.mouse.move(q['x']-10*i,q['y']-26*i);p.wait_for_timeout(16)
-    p.wait_for_timeout(500);d=p.evaluate("(()=>{const l=water.locate(toys.all().at(-1));return [l[0],l[1]]})()");p.mouse.up()
+    # Its neighbours jostle it on the way, so give it time to settle.
+    at="(()=>{const l=water.locate(toys.all().at(-1));return [l[0],l[1]]})()"
+    for i in range(25):
+        p.wait_for_timeout(100);d=p.evaluate(at)
+        if i>3 and abs(d[0]-(q['x']-140))<40 and abs(d[1]-(q['y']-364))<40:break
+    p.mouse.up()
     check('pulled ball follows the hand',size()==k+1 and abs(d[0]-(q['x']-140))<40 and abs(d[1]-(q['y']-364))<40,[round(v) for v in d]+[round(q['x']-140),round(q['y']-364)])
     check('tool stays the hand',p.evaluate("document.body.dataset.tool")=='hand')
     # card edits

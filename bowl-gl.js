@@ -10,11 +10,13 @@ function bowlGL(gl){
   uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
   gl_Position=vec4(uv*2.-1.,0.,1.);
  }`;
+ // The same, behind everything that writes depth.
+ const behind=vertex.replace('0.,1.)','.9999,1.)');
  const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
  function pass(body,vs=vertex){
   if(shaders.has(body))return shaders.get(body);
   const program=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; out vec4 color;\n'+body]]){
+  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+body]]){
    const s=gl.createShader(type);
    gl.shaderSource(s,header+src);gl.compileShader(s);
    gl.attachShader(program,s);gl.deleteShader(s)
@@ -55,7 +57,7 @@ function bowlGL(gl){
  function texture(w,h,data=null,repeat=false,format='RGBA8'){
   const tex=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,format[1]==='1'?gl.RGB:gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
    gl.texParameteri(gl.TEXTURE_2D,key,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:format==='RGBA32F'?gl.NEAREST:gl.LINEAR);
@@ -63,8 +65,8 @@ function bowlGL(gl){
   if(repeat)gl.generateMipmap(gl.TEXTURE_2D);
   return {tex,w,h}
  }
- function target(w,h,format='RGBA16F',depth=false){
-  const t=texture(w,h,null,false,format);
+ function target(w,h,format='RGBA16F',depth=false,repeat=false){
+  const t=texture(w,h,null,repeat,format);
   t.fb=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
@@ -77,15 +79,24 @@ function bowlGL(gl){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete light buffer');
   return t
  }
+ // Two pictures of one size, drawn together.
+ function pair(w,h){
+  const a=target(w,h),b=texture(w,h,null,false,'RGBA16F');
+  gl.bindFramebuffer(gl.FRAMEBUFFER,a.fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,b.tex,0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+  return [a,b]
+ }
  function release(t){
   if(!t)return;
   if(t.fb)gl.deleteFramebuffer(t.fb);
   if(t.depth)gl.deleteRenderbuffer(t.depth);
   gl.deleteTexture(t.tex)
  }
- function draw(shader,dest,params,instances){
+ // Instances are strips of four corners, or triangles when told how many.
+ function draw(shader,dest,params,instances,corners){
   gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);
-  gl.viewport(0,0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
+  gl.viewport(dest?.x??0,dest?.y??0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
   if(!shader.uniforms)reflect(shader);
   gl.useProgram(shader.program);
   let unit=0;
@@ -103,8 +114,9 @@ function bowlGL(gl){
     default:throw Error('Unknown uniform '+key)
    }
   }
-  if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
+  if(corners)gl.drawArraysInstanced(gl.TRIANGLES,0,corners,instances);
+  else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,target,texture,draw,release,ready}
+ return {pass,behind,pair,target,texture,draw,release,ready}
 }

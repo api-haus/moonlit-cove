@@ -8,23 +8,25 @@ The same poses, clock and strokes reach every run, so two source trees can be co
 directly. --cdp times the scene inside a browser that is already running, such as Chrome
 on a Steam Deck reached through an SSH tunnel.
 """
-import argparse, base64, json, shutil
+import argparse, base64, json, os, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
+FILL = int(os.environ.get('FILL', 4))
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
 const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,sparkle:1};
 const names=new Map(),spans=new Map(),live=[],spare=[];
-let gl,timer,timing=false;
+let gl,timer,timing='',each=[];
 function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)names.set(o[k],k);return o}}
 bowlShaders=label(bowlShaders);radiancePrograms=label(radiancePrograms);
 if(typeof framePrograms!=='undefined')framePrograms=label(framePrograms);
+const plainGL=bowlGL;
 bowlGL=(make=>context=>{
  const g=make(gl=context),draw=g.draw;
  timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
  g.draw=(shader,dest,...rest)=>{
-  if(!timing||!timer)return draw(shader,dest,...rest);
+  if(timing!=='passes'||!timer)return draw(shader,dest,...rest);
   const query=spare.pop()||gl.createQuery();
   gl.beginQuery(timer.TIME_ELAPSED_EXT,query);draw(shader,dest,...rest);gl.endQuery(timer.TIME_ELAPSED_EXT);
   live.push([names.get(shader)||'other',query])
@@ -61,28 +63,47 @@ function collect(){
  if(gl.getParameter(timer.GPU_DISJOINT_EXT)){for(const [,q] of live.splice(0))spare.push(q);return}
  while(live.length&&gl.getQueryParameter(live[0][1],gl.QUERY_RESULT_AVAILABLE)){
   const [name,q]=live.shift();spare.push(q);
-  spans.set(name,(spans.get(name)||0)+gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+  const ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
+  spans.set(name,(spans.get(name)||0)+ms);if(name==='frame')each.push(ms)
  }
 }
 const tick=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0)});
+// Untimed work after each frame. A light frame would otherwise let the GPU
+// slow its clock, and the same work would take longer the less there was.
+let filler;
+function fill(rounds){
+ filler??={g:plainGL(gl)};
+ filler.pass??=filler.g.pass(`void main(){float x=uv.x;for(int i=0;i<400;i++)x=sin(x*1.7+uv.y);color=vec4(x);}`);
+ filler.dest??=filler.g.target(1024,1024,'RGBA8');
+ for(let k=0;k<rounds;k++)filler.g.draw(filler.pass,filler.dest,{})
+}
 // Two frames in flight. With the GPU saturated its clocks stay up and the
 // interval between completions is the cost of one displayed frame.
 async function burst(count,quality,passes){
- timing=passes;spans.clear();
+ timing=passes||'';spans.clear();each=[];
  const fences=[],js=[],from=index,begin=performance.now();
  while(index<from+count){
-  const a=performance.now();frame(quality);js.push(performance.now()-a);
+  const a=performance.now();
+  // One timer round the whole frame, as passes cannot be timed inside it.
+  const whole=timing==='frame'&&(spare.pop()||gl.createQuery());
+  if(whole)gl.beginQuery(timer.TIME_ELAPSED_EXT,whole);
+  frame(quality);
+  if(whole){gl.endQuery(timer.TIME_ELAPSED_EXT);live.push(['frame',whole])}
+  js.push(performance.now()-a);
+  if(passes)fill(FILL);
   fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();
   while(fences.length>1){
    const s=gl.getSyncParameter(fences[0],gl.SYNC_STATUS);
-   if(s===gl.SIGNALED)gl.deleteSync(fences.shift());else await tick()
+   if(s===gl.SIGNALED)gl.deleteSync(fences.shift());
+   // Spinning would spend the power the GPU needs for its clock.
+   else await(passes?new Promise(r=>setTimeout(r,2)):tick())
   }
   if(passes)collect()
  }
  const total=(performance.now()-begin)/count;
  if(passes)for(let k=0;k<200&&live.length;k++){await new Promise(r=>setTimeout(r,5));collect()}
  js.sort((a,b)=>a-b);
- return {frame:total,js:js[count>>1],passes:Object.fromEntries([...spans].map(([k,v])=>[k,v/count]))}
+ return {frame:total,js:js[count>>1],each:each.sort((a,b)=>a-b),passes:Object.fromEntries([...spans].map(([k,v])=>[k,v/count]))}
 }
 // Paced by the display, as the page is.
 function paced(ms,quality){
@@ -100,12 +121,17 @@ function paced(ms,quality){
 def page_html(src, look, count=22):
     parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
-    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count))]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL))]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
+
+def show(passes):
+    for name, ms in sorted(passes.items(), key=lambda kv: -kv[1]):
+        print(f'  {name:10} {ms:6.3f} ms GPU per frame')
+    print(f'  {"sum":10} {sum(passes.values()):6.3f} ms GPU per frame')
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['capture', 'profile', 'pace', 'close'])
+    ap.add_argument('mode', choices=['capture', 'profile', 'passes', 'pace', 'close'])
     ap.add_argument('out', nargs='?', type=Path)
     ap.add_argument('--src', type=Path, default=Path(__file__).parent)
     ap.add_argument('--size', default='1280x800')
@@ -125,9 +151,9 @@ def main():
         else:
             exe = shutil.which('google-chrome') or next((str(p) for p in
                 (Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell')), None)
-            angle = 'metal' if shutil.which('sw_vers') else 'vulkan'
+            angle = os.environ.get('ANGLE') or ('metal' if shutil.which('sw_vers') else 'vulkan')
             browser = pw.chromium.launch(executable_path=exe, args=['--headless=new', '--enable-gpu',
-                '--ignore-gpu-blocklist', f'--use-angle={angle}'])
+                '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', f'--use-angle={angle}'])
         context = browser.new_context(viewport=dict(width=w, height=h), device_scale_factor=a.ratio)
         p = context.new_page()
         p.set_default_timeout(120000)
@@ -145,6 +171,10 @@ def main():
             for run in range(3):
                 r = p.evaluate('([ms,q])=>paced(ms,q)', [4000, a.quality])
                 print(f"paced {run+1}: {r['hz']:.1f} Hz, p95 {r['p95']:.1f} ms, worst {r['worst']:.1f} ms, late {r['late']}")
+        elif a.mode == 'passes':
+            count = int(a.frames or 200)
+            p.evaluate("([n,q])=>burst(n,q,'')", [60, a.quality])
+            show(p.evaluate("([n,q])=>burst(n,q,'passes')", [count, a.quality])['passes'])
         else:
             count = int(a.frames or 400)
             p.evaluate('([n,q])=>burst(n,q,false)', [120, a.quality])
@@ -163,11 +193,11 @@ def main():
                 own[names[node]] = own.get(names[node], 0) + dt/1000/count
             for name, ms in sorted(own.items(), key=lambda kv: -kv[1])[:12]:
                 print(f'  {name:26} {ms:6.3f} ms JavaScript per frame')
-            r = p.evaluate('([n,q])=>burst(n,q,true)', [count, a.quality])
-            total = sum(r['passes'].values())
-            for name, ms in sorted(r['passes'].items(), key=lambda kv: -kv[1]):
-                print(f'  {name:10} {ms:6.3f} ms GPU per frame')
-            print(f'  {"sum":10} {total:6.3f} ms GPU per frame')
+            for run in range(3):
+                each = p.evaluate("([n,q])=>burst(n,q,'frame')", [count, a.quality])['each']
+                print(f'  whole frame {run+1}: median {each[len(each)//2]:.2f} ms GPU, mean {sum(each)/len(each):.2f}, 95th percentile {each[int(len(each)*.95)]:.2f}')
+            r = p.evaluate("([n,q])=>burst(n,q,'passes')", [count, a.quality])
+            show(r['passes'])
         print('GL error', p.evaluate('gl.getError()'))
         context.close()
 

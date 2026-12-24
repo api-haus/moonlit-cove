@@ -84,6 +84,43 @@ function bowlRims(memory,level,wet,froth){
   }
  }
 }
+// The pieces that can lean into the lamp of each one, four at the most and the
+// closest to its rays first. Then everyone in order, the furthest first.
+function sortPieces(sphere,near,over,order,count,[,s,c]){
+ const [X,Y,Z]=[-.407,-.488,.772],line=[...Array(count).keys()];
+ for(let i=0;i<count;i++){
+  const a=4*i,found=[];
+  for(let k=0;k<8;k++){
+   const n=near[4*(i+(k>>2)*crowd)+(k&3)],b=4*n;
+   if(n<0)break;
+   const x=sphere[b]-sphere[a],y=sphere[b+1]-sphere[a+1],z=sphere[b+2]-sphere[a+2],t=x*X+y*Y+z*Z;
+   const gap=Math.hypot(x-t*X,y-t*Y,z-t*Z)-1.3*sphere[b+3]-sphere[a+3];
+   if(t+sphere[a+3]>0&&gap<0)found.push([gap,n])
+  }
+  found.sort((a,b)=>a[0]-b[0]);
+  for(let k=0;k<4;k++)over[a+k]=found[k]?.[1]??-1
+ }
+ const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
+ line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
+}
+// A card for the soft light of each piece, sized by how large it looks, laid out
+// in rows. Returns whether anything moved, as then every card is out of date.
+function dealCards(table,sizes,ids,last,[w,h]){
+ const count=sizes.length,key=sizes.join()+'/'+ids.join();
+ if(key===last.key)return false;
+ last.key=key;
+ const line=[...Array(count).keys()].sort((a,b)=>sizes[b]-sizes[a]);
+ for(let scale=1;;scale*=.9){
+  let x=0,y=0,tall=0,fits=true;
+  for(const i of line){
+   const side=Math.max(16,Math.round(sizes[i]*scale));
+   if(x+side>w){x=0;y+=tall;tall=0}
+   tall=Math.max(tall,side);fits&&=y+side<=h;
+   table[4*i]=x;table[4*i+1]=y;table[4*i+2]=side;x+=side
+  }
+  if(fits)return true
+ }
+}
 // The simulation moves discs and turns them about the vertical. Give each a
 // full orientation for the eye: it rolls the way it travels, rocks with the
 // slope of the water, and keeps turning for a moment after it stops.
@@ -125,11 +162,24 @@ async function createBowlView(canvas){
  const [{n,grain}]=await Promise.all([prepareBowlMaps(),g.ready()]);
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
- // waterline, wet film and foam, then look and paint.
- const rows=14,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // waterline, wet film and foam, then look, paint, the colour they make, who
+ // leans over it, the order of drawing, and the place of its card.
+ const rows=18,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
- const look=row(12),paint=row(13);
+ const look=row(12),paint=row(13),shade=row(14);
+ // Drawn once. The marks of a piece are drawn again when it takes new ones.
+ params.cells=g.target(512,512,'RGBA8',false,true);
+ g.draw(shader.cells,params.cells,params);
+ gl.bindTexture(gl.TEXTURE_2D,params.cells.tex);gl.generateMipmap(gl.TEXTURE_2D);
+ params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
+ params.ground=g.target(384,240);
+ params.rims=g.target(64,crowd);
+ gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ params.atlas=[1024,512];
+ [params.glaze,params.shine]=g.pair(...params.atlas);
+ const worn=[],dealt={key:''};let laid='',turn=0,part1=1,lastSolve=0;
+ const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
   // canvas pixels, light side, light Hz, fluid side, fluid Hz
   [420000,64,30,48,15],[700000,128,30,64,24],
@@ -149,14 +199,17 @@ async function createBowlView(canvas){
   params.resolution=[scene.w,scene.h];
   params.bounds=bounds;params.camera=bowlCamera(bounds);
   params.extent=2.12*Math.max(...bounds);params.lightSize=n;
-  g.release(params.flow);g.release(params.contacts);g.release(params.volume);g.release(params.skin);g.release(params.irradiance);hrc?.dispose();
+  g.release(params.flow);g.release(params.contacts);g.release(params.volume);g.release(params.skin);g.release(params.under);g.release(params.irradiance);g.release(params.glow);g.release(params.swirl);hrc?.dispose();
   hrc=createRadiance(g,n,programs);fluid=createBowlFlow(bounds,cells);
   before=fluid.pixels.slice();between=fluid.pixels.slice();
-  params.irradiance=g.target(n,n);
+  params.irradiance=g.target(n,n);params.glow=g.target(1.5*n,1.5*n);
+  params.swirl=g.target(3*fluid.w,3*fluid.h);
   params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F');
-  params.contacts=g.target(Math.ceil(scene.w*.5),Math.ceil(scene.h*.5));
-  params.volume=g.target(Math.ceil(scene.w*.5),Math.ceil(scene.h*.5));
-  params.skin=g.target(Math.ceil(scene.w*.5),Math.ceil(scene.h*.5));
+  params.contacts=g.target(Math.ceil(scene.w/3),Math.ceil(scene.h/3));
+  params.volume=g.target(Math.ceil(scene.w*.25),Math.ceil(scene.h*.25));
+  params.skin=g.target(Math.ceil(scene.w/3),Math.ceil(scene.h/3));
+  params.under=g.target(Math.ceil(scene.w*.4),Math.ceil(scene.h*.4),'RGBA16F',true);
+  worn.length=0;laid='';
   lastLight=lastWater=undefined;
   canvas.dataset.quality=String(tier)
  }
@@ -223,39 +276,77 @@ async function createBowlView(canvas){
    pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
    pigment[k+3]=kind<5?.23:kind===6?.46:.94;
    look[k]=piece.look;look[k+1]=piece.mark;look[k+2]=piece.dye;look[k+3]=piece.glow;
-   paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null)
+   paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
+   const night=params.night;
+   for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
+   shade[k+3]=pigment[k+3]
   }
   memory.fresh.fill(0,0,params.count);
   nearestPieces(sphere,row(4,2),params.count);
+  sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera);
+  const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
+  for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.3*across*sphere[4*i+3]+4)/8)));
+  // Half of the cards each frame, or all of them when they have moved.
+  params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||!(elapsed<100)?-1:turn^=1;
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
+  const land=params.relief+'/'+bounds;
+  if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
+  for(let i=0;i<params.count;i++){
+   const key=look.subarray(4*i,4*i+3).join();
+   if(worn[i]===key)continue;
+   worn[i]=key;
+   for(const [sheet,side,dyed] of [[params.gels,gelSide,0],[params.dyes,dyeSide,1]])
+    g.draw(shader.gel,{fb:sheet.fb,x:i%12*side,y:(i/12|0)*side,w:side,h:side},{...params,bead:i,side,dyed})
+  }
+  g.draw(shader.swirl,params.swirl,params);
+  g.draw(shader.rim,params.rims,params);
   const hz=still?4:idle?12:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
-   const dt=lastLight&&now-lastLight<350?(now-lastLight)*.001:0;
-   params.feedbackAge=dt;
-   params.radiance=hrc.update(shader.medium,params);
-   g.draw(shader.integrate,params.irradiance,params);
+   const cold=!lastLight||now-lastLight>=350,half=hz<60||cold?undefined:part1^=1;
+   if(half!==1){params.feedbackAge=cold?0:(now-lastSolve)*.001;lastSolve=now}
+   params.radiance=hrc.update(shader.medium,params,half);
+   if(half!==0)g.draw(shader.integrate,params.irradiance,params);
+   // A solve takes two frames. Blend towards each one, so light never steps.
+   if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,half===undefined?1:.6)}
+   g.draw(shader.glow,params.glow,params);
+   gl.disable(gl.BLEND);
    lastLight=now
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER,params.contacts.fb);
-  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
-  g.draw(shader.contact,params.contacts,params,params.count);
-  gl.disable(gl.BLEND);
+  // Shadows on the water one frame, the light inside it the next.
+  gl.blendFunc(gl.ONE,gl.ONE);
+  if(params.half1!==0){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.contacts.fb);
+   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.enable(gl.BLEND);
+   g.draw(shader.contact,params.contacts,params,params.count);
+   gl.disable(gl.BLEND)
+  }
+  if(params.half1!==1){
+   g.draw(shader.volume,params.volume,params);
+   gl.enable(gl.BLEND);
+   g.draw(shader.rainbow,params.volume,{...params,resolution:[params.volume.w,params.volume.h]},params.count);
+   gl.disable(gl.BLEND)
+  }
+  // Nothing under a piece is shaded: first where they stand, then the water.
+  const dot=2*bounds[0]/scene.w,solid=(dest,shrink)=>{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,dest.fb);
+   gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,false,false);
+   g.draw(shader.core,dest,{...params,shrink:shrink*dot},params.count,102);
+   gl.colorMask(true,true,true,true);gl.depthMask(false)
+  };
   g.draw(shader.skin,params.skin,params);
-  g.draw(shader.volume,params.volume,params);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb);
-  gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.colorMask(false,false,false,false);
-  g.draw(shader.core,scene,params,params.count);
-  gl.colorMask(true,true,true,true);
+  g.draw(shader.cards,params.glaze,params,params.count);
+  gl.enable(gl.DEPTH_TEST);
+  solid(params.under,7);
+  g.draw(shader.under,params.under,params);
+  solid(scene,2);
   g.draw(shader.water,scene,params);
-  gl.enable(gl.BLEND);
-  g.draw(shader.rainbow,scene,params,params.count);
-  gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-  g.draw(shader.beads,scene,params,params.count);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  params.soft=2*dot;
+  g.draw(shader.beads,scene,params,params.count,102);
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
-  frame.present(1.1*light.brightness,light.sparkle)
+  frame.present(1.1*light.brightness,light.sparkle,params.half1!==0)
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.

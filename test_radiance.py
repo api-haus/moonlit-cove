@@ -15,7 +15,7 @@ with sync_playwright() as p:
  if(abs(uv.x-.28)<.02&&abs(uv.y-.5)<.14)color=vec4(.85,.12,.04,0);
  if(abs(uv.x-.55)<.02&&abs(uv.y-.5)<.08)color=vec4(0,0,0,glass);
  }`);
- const params={flow:g.texture(1,1),bounds:[1,1],extent:2,glass:0};
+ const params={swirl:g.texture(1,1),bounds:[1,1],extent:2,glass:0};
  h.update(shader,params);
  const data=new Float32Array(4);
  // Readings stay on the 0 to 255 scale the bounds below were set in.
@@ -44,7 +44,7 @@ with sync_playwright() as p:
  function sample(n){
   const h=createRadiance(g,n,programs);
   const params={bounds:[1,1],extent:2.12,clock:0,relief:0,accent:[0,0,0],ultra:1,dial:[1,0],
-   flow:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
+   swirl:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
    pieces:g.texture(1,3,new Float32Array([0,0,0,.26, 0,0,0,0, 0,0,1,0]),false,'RGBA32F')};
   function solve(age){
    params.feedbackAge=age;
