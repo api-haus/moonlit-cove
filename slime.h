@@ -4,11 +4,11 @@
 // sinks by more than a semitone: a held note that glides is a siren. Nothing
 // hisses, clicks, cuts in or grows with how hard a slime is thrown. A parallel
 // formant voice after Klatt 1980.
-enum { PURR,COO,SIGH,NUM,DOZE,WORDS=DOZE+3,MOUTHS=3 };
+enum { PURR,COO,SIGH,NUM,DOZE,WORDS=DOZE+3,MOUTHS=3,POSES=16 };
 // Seconds, pitch as a share of the speaker's own, three resonances in Hz, how
 // far the mouth is open, then voice, breath and purr.
 typedef struct {float at,pitch,f1,f2,f3,open,voice,breath,purr;} Pose;
-static const Pose words[WORDS][9]={
+static const Pose words[WORDS][POSES]={
  {{0,1,330,1150,2700,.03f,0,0,.6f},{.45f,1,330,1150,2700,.04f,.4f,.06f,.75f},{1,1,340,1200,2700,.05f,.6f,.08f,.8f},{1.6f,.99f,330,1150,2700,.04f,.3f,.06f,.8f},
   {2.2f,.98f,330,1150,2700,.04f,.5f,.07f,.8f},{3,.97f,320,1100,2700,.03f,.25f,.05f,.75f},{3.9f,.96f,320,1100,2700,.03f,0,0,.6f}},
  {{0,1,350,950,2700,.02f,0,0,.4f},{.4f,1,380,1000,2700,.06f,.6f,.06f,.45f},{.8f,.99f,350,950,2700,.03f,.12f,.06f,.5f},{1.25f,.98f,400,1000,2700,.07f,.5f,.06f,.5f},
@@ -17,14 +17,20 @@ static const Pose words[WORDS][9]={
   {2.7f,.96f,330,900,2700,.02f,0,0,.6f}},
  {{0,1,330,1100,2700,.02f,0,0,.5f},{.5f,1,330,1100,2700,.03f,.42f,.05f,.5f},{.8f,.99f,330,1100,2700,.03f,.12f,.05f,.5f},{1.15f,.98f,350,1150,2700,.05f,.5f,.05f,.5f},
   {1.5f,.98f,340,1150,2700,.04f,.35f,.05f,.6f},{2.2f,.96f,330,1100,2700,.02f,0,0,.6f}},
- // Asleep, in shares of a breath: air that purrs on the way out, and a little
- // of it on the way in. Hardly any note.
- {{0,1,320,1050,2700,.007f,0,0,.8f},{.22f,1,335,1100,2700,.012f,.1f,1.01f,.8f},{.38f,.99f,325,1050,2700,.010f,.08f,.77f,.85f},{.6f,.98f,320,950,2700,.007f,0,0,.8f},
-  {.82f,.98f,350,1200,2700,.010f,0,.38f,.3f},{1,.98f,320,1050,2700,.007f,0,0,.2f}},
- {{0,1,320,1050,2700,.007f,0,0,.8f},{.14f,1,320,1050,2700,.007f,.08f,.67f,.85f},{.24f,1,320,1050,2700,.007f,.04f,.29f,.85f},{.38f,.99f,335,1100,2700,.012f,.1f,1.01f,.8f},
-  {.64f,.98f,320,1000,2700,.007f,0,0,.8f},{.84f,.98f,350,1200,2700,.010f,0,.38f,.3f},{1,.98f,320,1050,2700,.007f,0,0,.2f}},
- {{0,1,320,1050,2700,.007f,0,0,.6f},{.2f,1,340,1100,2700,.012f,.05f,.96f,.6f},{.4f,.99f,335,1050,2700,.010f,.05f,.86f,.7f},{.68f,.98f,320,950,2700,.005f,0,0,.7f},
-  {.86f,.98f,350,1200,2700,.010f,0,.38f,.3f},{1,.98f,320,1050,2700,.007f,0,0,.2f}}
+ // Asleep, in shares of a breath: a bird that murmurs with its head under its
+ // wing. A few short round notes, each steady, a trill now and then, and a little
+ // air on the way in.
+ {{0.000f,3.50f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.021f,3.50f,420,1150,2700,0.012f,0.28f,0.03f,0.12f},{0.034f,3.46f,420,1150,2700,0.012f,0.24f,0.03f,0.12f},{0.055f,3.38f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {0.080f,3.50f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.105f,3.50f,420,1150,2700,0.012f,0.42f,0.03f,0.12f},{0.120f,3.46f,420,1150,2700,0.012f,0.36f,0.03f,0.12f},{0.145f,3.38f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {0.180f,3.42f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.222f,3.42f,420,1150,2700,0.012f,0.60f,0.03f,0.12f},{0.248f,3.39f,420,1150,2700,0.012f,0.51f,0.03f,0.12f},{0.290f,3.30f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}},
+ {{0.000f,3.30f,420,1150,2700,0.012f,0.00f,0.00f,0.75f},{0.049f,3.30f,420,1150,2700,0.012f,0.40f,0.04f,0.75f},{0.081f,3.27f,420,1150,2700,0.012f,0.34f,0.04f,0.75f},{0.130f,3.18f,420,1150,2700,0.012f,0.00f,0.00f,0.75f},
+  {0.170f,3.30f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.195f,3.30f,420,1150,2700,0.012f,0.45f,0.03f,0.12f},{0.210f,3.27f,420,1150,2700,0.012f,0.38f,0.03f,0.12f},{0.235f,3.18f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {0.260f,3.22f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.294f,3.22f,420,1150,2700,0.012f,0.55f,0.03f,0.12f},{0.316f,3.19f,420,1150,2700,0.012f,0.47f,0.03f,0.12f},{0.350f,3.11f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}},
+ {{0.000f,2.45f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.034f,2.45f,420,1150,2700,0.012f,0.35f,0.03f,0.12f},{0.056f,2.43f,420,1150,2700,0.012f,0.30f,0.03f,0.12f},{0.090f,2.36f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {0.130f,2.40f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.176f,2.40f,420,1150,2700,0.012f,0.60f,0.03f,0.12f},{0.204f,2.38f,420,1150,2700,0.012f,0.51f,0.03f,0.12f},{0.250f,2.32f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
+  {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}}
 };
 // Whether each one sleeps and how full its breath is, for the picture.
 static float naps[2*PIECES];
@@ -57,7 +63,7 @@ static void say(int i,int word,float loud){
  float big=__builtin_sqrtf(given[i]/.3f);
  m->word=word;m->who=i;m->loud=loud*(1-.45f*vastSize);m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
  m->hz=(205+45*wood[i].draw[0])/big*(1-.35f*vastSize);
- if(word>=DOZE){m->rate=wood[i].lungs*pace;m->hz/=big;}
+ if(word>=DOZE){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz/=big;}
  m->size=(1-.24f*vastSize)*(.94f+.12f*wood[i].draw[1])/__builtin_sqrtf(big);
 }
 // Over the rim it goes, with a coo, or a sigh if it was flung.
@@ -92,7 +98,7 @@ static void nap(void){
   b->breath+=b->lungs/120;
   if(b->breath>=1){
    b->breath-=1;
-   if(b->doze>.9f&&rough<=.3f&&hush<=.4f&&slimeRand()<.7f/(1+sleepers))say(i,DOZE+(int)(3*slimeRand()),.28f*(1+.5f*vastSize));
+   if(b->doze>.9f&&rough<=.3f&&hush<=.4f&&slimeRand()<.7f/(1+sleepers))say(i,DOZE+(int)(3*slimeRand()),.13f*(1+.5f*vastSize));
   }
   count+=b->doze>.9f;
   naps[2*i]=b->doze;naps[2*i+1]=.5f-.5f*sine(b->breath+.25f);
@@ -109,8 +115,8 @@ static float utter(Mouth *m,float grit){
   // Sixty-four samples at a time, where the mouth is between two poses.
   m->step=64;m->clock+=64/sr*m->rate;
   const Pose *a=words[m->word],*b=a+1;
-  while(b->at>0&&b->at<=m->clock){a=b++;if(b-words[m->word]==9)break;}
-  if(b-words[m->word]==9||b->at==0){m->loud=0;return 0;}
+  while(b->at>0&&b->at<=m->clock){a=b++;if(b-words[m->word]==POSES)break;}
+  if(b-words[m->word]==POSES||b->at==0){m->loud=0;return 0;}
   float u=s((m->clock-a->at)/(b->at-a->at));
   m->wander+=.05f*(.05f*(slimeRand()-.5f)-m->wander);
   float hz=m->hz*mix(a->pitch,b->pitch,u)*(1+m->wander);
