@@ -233,6 +233,32 @@ function bowlShaders(g){
   float size=.06+.4*h.a*h.a+.04*j.a;
   color=vec4(smoothstep(size,size*.55,length(fract(q)-.5-(vec2(h.a,j.a)-.5)*(.9-2.*size))));
  }`);
+ // The map of wear, with the slope worked out beside the height.
+ const wear=g.pass(`
+ uniform sampler2D scan;
+ void main(){
+  float h=texture(scan,uv).r;
+  color=vec4(h,.50196+vec2(texture(scan,uv+vec2(.003,0.)).r,texture(scan,uv+vec2(0.,.003)).r)-h,1.);
+ }`);
+ // One tile of glitter: which way each flake tilts, its hue, and where it is.
+ // Tilted ones look narrow. Some cells hold a bubble, a ring that faces outward.
+ const flakes=g.pass(`
+ uniform sampler2D grain;
+ vec4 roll(vec2 cell,vec2 at){return vec4(textureLod(grain,(cell+at+.5)/256.,0.).a,textureLod(grain,(cell+at+vec2(17.5,53.5))/256.,0.).a,
+  textureLod(grain,(cell+at+vec2(71.5,29.5))/256.,0.).a,textureLod(grain,(cell+at+vec2(113.5,87.5))/256.,0.).a);}
+ void main(){
+  vec2 q=uv*16.,cell=floor(q);
+  vec4 a=roll(cell,vec2(0.)),h=roll(cell,vec2(130.,60.));
+  float size=.1+.24*a.z*a.z,turn=6.2832*h.y;
+  vec2 way=vec2(cos(turn),sin(turn)),v=q-cell-size-(1.-2.*size)*a.xy,tilt=way*(.15+.75*a.w);
+  vec2 w=abs(vec2(dot(v,way)/(1.-.6*a.w*a.w),dot(v,vec2(-way.y,way.x))));
+  float edge=h.w<.55?max(w.x*.866+w.y*.5,w.y):(w.x+w.y)*.8,cover=smoothstep(size*.8+.02,size*.8-.02,edge);
+  if(h.x<.1){
+   float r=length(v)/size;
+   tilt=.9*v/size;cover=smoothstep(.95,.85,r)*smoothstep(.55,.85,r);
+  }
+  color=vec4(vec3(.5+.5*tilt,h.z)*cover,cover);
+ }`);
  // One tile of foam, as the depth of water it takes to drown each spot.
  // Bubbles of uneven size lean on each other, so their films curve and no two
  // are spaced alike. They thicken where the noise gathers them.
@@ -919,10 +945,7 @@ function bowlShaders(g){
  // way it falls. Everything the wear does follows from these three numbers.
  const worn=`
  uniform sampler2D wear;
- vec3 worn(vec2 q){
-  float h=texture(wear,q).r;
-  return vec3(h,texture(wear,q+vec2(.003,0.)).r-h,texture(wear,q+vec2(0.,.003)).r-h);
- }`;
+ vec3 worn(vec2 q){return texture(wear,q).rgb-vec3(0.,.50196,.50196);}`;
  // The loop over the facets, written out: a direction, how far A and B reach
  // along it, and the depth of its cut.
  const ways=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1],[-1,1,1],[1,-1,1],[-1,-1,1]];
@@ -1357,6 +1380,23 @@ function bowlShaders(g){
  // where the eye meets it, its normal and how thick it is there all come
  // without a march. u runs right, v up, in radii of its footprint.
  const slimes=g.pass(surface+`
+ uniform sampler2D flakes;
+ // Glitter cast into the jelly at three depths, finer the deeper. Each flake
+ // rocks a little, flashes when it turns the lamp over it or the light inside
+ // to the eye, and otherwise stands dark.
+ vec3 glitter(vec3 c,vec2 p,vec3 n,float z,float lean,vec3 hot){
+  for(int k=2;k>=0;k--){
+   float deep=float(k);
+   vec4 it=texture(flakes,(p*(1.+.16*deep)+n.xy*.1*deep)/(3.04-.83*deep)+deep*vec2(.37,.53)+wish.x*vec2(.318,.173));
+   it.rgb/=max(it.a,.01);
+   vec2 tilt=2.*it.rg-1.+.2*sin(clock*.6+it.b*vec2(41.,57.))+vec2(lean,0.);
+   vec2 lit=max(vec2(0.),1.-vec2(.8*length(tilt-SUN.xy*.8-n.xy*.35),.9*length(tilt+vec2(p.x,p.y+.3)*.7)));
+   float flash=dot(lit*lit*lit,vec2(1.,.7));
+   vec3 foil=mix(hot,spectrum(fract(it.b*3.+.4*dot(tilt,n.xy))),.6);
+   c=mix(c,c*.3+foil*(.05+7.*flash),it.a*smoothstep(.15,.45,z-.22*deep)*(.95-.2*deep));
+  }
+  return c;
+ }
  void main(){
   // How far its top trails behind, how tall it stands, and its eyelids.
   vec4 jelly=texelFetch(pieces,ivec2(bead,18),0);
@@ -1375,13 +1415,15 @@ function bowlShaders(g){
   float side=chance(wish.x*3.)<.5?-1.:1.;
   float core=exp(-1.7*(u*u+sq(v+.1))),spot=exp(-6.*(sq(u-.34*side)+sq(v+.3)));
   vec2 q=vec2(u,v)*.21+n.xy*.05+wish.x*.137+.012*vec2(sin(clock*.37),cos(clock*.29));
-  float net=texture(grain,q).b,cloud=texture(grain,q*1.7+.3).r;
-  vec3 c=col*(.2+1.25*core)*(.45+.55*z)*(.7+.6*cloud)+hot*(1.9*spot+.35*core*core);
+  float net=texture(grain,q).b;
+  vec3 c=col*(.2+1.25*core)*(.45+.55*z)+hot*(1.9*spot+.35*core*core);
   c+=hot*net*net*(.25+1.1*core)*1.3;
   // Thin edges let the light out.
   float facing=n.z;
-  c+=(col*.7+hot*.12)*pow(1.-facing,2.5);
-  c*=(.42+.75*exp(-3.2*sq(t-.22)))*wish.w*mix(.85,.8,night);
+  float rim=1.-facing;
+  c+=(col*.7+hot*.12)*rim*rim*rim;
+  c*=(.2+.62*exp(-4.*sq(t-.2)))*wish.w*mix(.85,.75,night);
+  c=glitter(c,vec2(u,v),n,z,jelly.x,hot);
   vec3 near=diffuse(b.xy);
   c+=col*(near*.4+key.rgb*.22*max(0.,dot(N,SUN)));
   // The face, wrapped about the body. It looks round, slowly.
@@ -1399,10 +1441,9 @@ function bowlShaders(g){
   float cheek=length(vec2(abs(wide)-.6,high+.17)/vec2(.15,.075));
   c=mix(c,(hot+vec3(.75,.42,.3))*.85*mix(vec3(1.),vec3(.95,.8,1.05),night),.8*smoothstep(1.+px*8.,1.-px*8.,cheek));
   // Wet all over: the lamp, the room, and the waterline.
-  float fresnel=.04+.96*pow(1.-facing,5.);
-  vec3 back=reflect(-E,normalize(N+.05*vec3(eddy(b.xy+.4*at),0.)));
-  c+=window(back,.05)*(fresnel+.03)+indoors(back,.15)*fresnel*.6;
+  float fresnel=.04+.96*sq(rim*rim)*rim;
   vec3 cool=mix(vec3(.5,1.,1.15),vec3(.14,.4,1.3),night);
+  c+=window(reflect(-E,N),.05)*(fresnel+.03)+cool*fresnel*.35;
   float line=.055+.02*sin(5.*u+clock*1.3+wish.x);
   c=mix(c,c*.35+near*.5+col*.12,smoothstep(line+.02,line-.03,t));
   c+=cool*exp(-sq((t-line)*70.))*(.35+.65*max(0.,-n.x*.4+.6))*.7;
@@ -1450,5 +1491,5 @@ function bowlShaders(g){
   }
   color=vec4(sum,1.-clear);
  }`);
- return {slimes,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {slimes,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

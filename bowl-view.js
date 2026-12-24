@@ -190,16 +190,21 @@ async function createBowlView(canvas){
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, and the place of its card.
  const rows=26,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
- const params={wear:g.sheet(new Uint8Array(1),1,1),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
- params.cells=g.target(512,512,'RGBA8',false,true);
- g.draw(shader.cells,params.cells,params);
- gl.bindTexture(gl.TEXTURE_2D,params.cells.tex);gl.generateMipmap(gl.TEXTURE_2D);
- params.foam=g.target(1024,1024,'RGBA8',false,true);
- g.draw(shader.foam,params.foam,params);
- gl.bindTexture(gl.TEXTURE_2D,params.foam.tex);gl.generateMipmap(gl.TEXTURE_2D);
+ function tile(name,side,from=params){
+  const made=g.target(side,side,'RGBA8',false,true);
+  g.draw(shader[name],made,from);
+  gl.bindTexture(gl.TEXTURE_2D,made.tex);gl.generateMipmap(gl.TEXTURE_2D);
+  g.release(params[name]);params[name]=made
+ }
+ function scuff(side,...picture){
+  const scan=g.sheet(...picture);
+  tile('wear',side,{scan});g.release(scan)
+ }
+ tile('cells',512);tile('foam',1024);tile('flakes',512);scuff(1,new Uint8Array(1),1,1);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
  params.rims=g.target(128,crowd);
@@ -245,7 +250,7 @@ async function createBowlView(canvas){
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
    room('veil',Math.ceil(w/6),Math.ceil(h/6));
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
-   room('under',Math.ceil(w*.3),Math.ceil(h*.3),'RGBA16F',true)
+   room('under',Math.ceil(w*.27),Math.ceil(h*.27),'RGBA16F',true)
   }
   const old=params.bounds||bounds,extent=2.12*Math.max(...bounds);
   const reshaped=old.join()!==bounds.join();
@@ -369,7 +374,7 @@ async function createBowlView(canvas){
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
-    stones.set([reach(hang[0]-x),0,Math.max(.7,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
+    stones.set([reach(hang[0]-x),0,Math.max(.8,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
     if(params.lit<8){
      params.beacons.set([x,y,sphere[k+2]+.25*r,1.5*r],4*params.lit);
      for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*piece.glow;
@@ -496,7 +501,7 @@ async function createBowlView(canvas){
   if(!answer.ok)return;
   const image=await createImageBitmap(await answer.blob());
   if(gl.isContextLost())return;
-  g.release(params.wear);params.wear=g.sheet(image);image.close();
+  scuff(image.width,image);image.close();
   sunlit=-1;lastDraw=undefined;nextDraw=0
  }
  const dressed=dress().catch(()=>{});

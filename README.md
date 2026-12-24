@@ -37,7 +37,7 @@ The scene needs WebGL2. Without it the sound still plays over the cove.
 
 A new bowl holds 41 to 51 pieces with open water between them. One in five is fuller, with up to 58. Squeezed pieces ride up over their neighbours and slide back. Lower **Balls** for open water, or fill the bowl up to 96.
 
-The pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow at night and look like plain paint by day.
+The pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow at night and look like plain paint by day. On some the marks are carved in, with light in the cut. A few pieces are slimes, big and full of glitter, which light the water and the mist over it. **Light → Mist** clears the air.
 
 **Rest → Detail** adjusts the work spent on light and water. Automatic targets 60 frames per second. Saver targets 30. High raises the pixel budget. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.
 

@@ -218,8 +218,9 @@ function shoreShaders(g,common,lighting){
     vec3 sun1=vec3(dot(SUN.xy,on),dot(SUN.xy,out1),SUN.z);
     // Years of hands and ropes: scratches in the oil, dull where it is gone.
     vec2 rubbed=vec2(low.x*span*.9,v.y*2.4+v.z*2.);
-    float mar=texture(wear,rubbed).r;
-    vec2 fall=on*(texture(wear,rubbed+vec2(.004,0.)).r-mar)+out1*(texture(wear,rubbed+vec2(0.,.004)).r-mar);
+    vec3 it1=texture(wear,rubbed).rgb;
+    float mar=it1.r;
+    vec2 fall=1.33*(on*(it1.g-.50196)+out1*(it1.b-.50196));
     n=normalize(n-vec3(.3*fall,0.));
     r=reflect(dir,n);
     float open=clamp(timber(v+m*.016,span)/.016,0.,1.),clear=1.;

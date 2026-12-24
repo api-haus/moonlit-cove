@@ -35,6 +35,8 @@ Past 22 pieces the bowl packs, and pieces lean on each other all the time. The s
 
 Pieces past 22 also grow towards the size at which 64 would cover 87% of the water. Fewer pieces keep that size, so 58 cover 79% and leave water between them.
 
+A slime is never less than twice the middle size of the other pieces. `natural` in [`bowl.h`](../bowl.h) holds that rule for dealt, added, resized and changed pieces alike.
+
 | Water alone, sea and drone off | Level, dB | Air pockets per second | Audible drips per second | Spectral centroid, Hz |
 | --- | ---: | ---: | ---: | ---: |
 | 64 pieces at rest, first retune | -51.4 | 11.7 | 3.6 | 1623 |
