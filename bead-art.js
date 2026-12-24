@@ -71,8 +71,6 @@ const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||ice=
 // 4 a witch's, 5 a straw hat with a hibiscus; or hair: 6 a swoop, 7 a quiff,
 // 8 a bob, 9 dripping locks, 10 spikes, 11 two buns. When nobody has chosen, the season does.
 const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||slimeHair(look);
-// Two in five slimes are sleepers.
-const sleeper=look=>(look*.6180340+.29)%1<.4;
 // One in eight of those without a hat has hair.
 const slimeHair=look=>(look*.7548777+.11)%1<.125?6+Math.floor((look*.5698403+.37)%1*6):0;
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has

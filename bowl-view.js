@@ -330,7 +330,7 @@ async function createBowlView(canvas){
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
  let tier=2,previous,hrc,fluid,config='',seeded,coast,wide,laying,sunlit,lastLight,lastWater,lastDraw,foam;
- let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
+ let late=0,stable=0,nextDraw=0,drawn=[],scene,before,between,waterStep=1;
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
@@ -338,7 +338,7 @@ async function createBowlView(canvas){
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
- const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1),roused=memory.hold(1),doze=memory.hold(1);params.floes=ice.at;
+ const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1),rest=memory.hold(2);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
@@ -435,7 +435,7 @@ async function createBowlView(canvas){
  // bowl: {ids, pieces, poses, surface}, one entry each per piece, and the
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
- function render(now,{ids,pieces,poses:taken,surface,bounds:within},session,light,{still,grabbed,strike}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -500,7 +500,7 @@ async function createBowlView(canvas){
    for(let c=0;c<3;c++)params.wispHues[3*i+c]=params.wispHues[3*i+c]*(1-decked.sparks)+hue[c]*flash
   }
   params.dial=[Math.cos(light.hue),Math.sin(light.hue)];
-  memory.follow(ids);
+  memory.follow(ids);drawn=ids;
   // Poses arrive at half the display rate. Glide, and stay close to a hand.
   const poses=shown.subarray(0,5*params.count),pace=Math.min(80,elapsed||0),jump=!(elapsed<250);
   const smooth=1-Math.exp(-pace/29),tight=1-Math.exp(-pace/12);
@@ -590,19 +590,18 @@ async function createBowlView(canvas){
      hang[at]*=out;hang[at+2]*=out;hang[at+1]=Math.max(.25,Math.min(1.45,hang[at+1]));
      stones.set([hang[at],hang[at+1],hang[at+2],.06+.075*((seed*7.3)%1)],crowd*4*(1+n)+k)
     }
-    // Some sleep. A hand or a hard knock wakes them for a while.
-    roused[i]=ids[i]===grabbed||poses[j+4]>.6?9:Math.max(0,roused[i]-dt1);
-    const drowsy=+(sleeper(piece.look)&&!roused[i]),breath=.5-.5*Math.cos(1.35*params.clock+piece.look*2.4);
-    doze[i]=memory.fresh[i]?drowsy:doze[i]+(drowsy-doze[i])*(1-Math.exp(-dt1/(drowsy?1.6:.12)));
+    // Some sleep, and their breath is heard: see nap in the kernel.
+    for(let c=0;c<2;c++)rest[2*i+c]+=((naps?.[2*i+c]??0)-rest[2*i+c])*(memory.fresh[i]?1:settle);
+    const doze=rest[2*i],breath=rest[2*i+1];
     for(let step=0,dt=moving/4;step<4&&moving;step++){
      hang[2]+=(190*(x-hang[0])-9*hang[2])*dt;hang[3]+=(190*(y-hang[1])-9*hang[3])*dt;
-     hang[5]+=(260*(1+.03*(1-doze[i])*Math.sin(2.1*params.clock+piece.look)+.07*doze[i]*(.5-breath)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
+     hang[5]+=(260*(1+.03*(1-doze)*Math.sin(2.1*params.clock+piece.look)+.07*doze*(.5-breath)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
     // Out in space it freezes over in some two minutes. Nearer, it thaws in ten seconds.
     chill[i]=memory.fresh[i]?0:Math.max(0,Math.min(1,chill[i]+dt1*(params.zoom>17?1/130:-1/10)));
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
-    stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),doze[i]>.5?-.001-(.09+.29*breath)*(2*doze[i]-1):blink>.965?.08:1],k);
+    stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),doze>.5?-.001-(.09+.29*breath)*(2*doze-1):blink>.965?.08:1],k);
    }
    if(kind===glowKind||kind===lampKind){
     // Plastic fills up in the light and runs down in the dark, and a knock
@@ -870,7 +869,9 @@ async function createBowlView(canvas){
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
- function locate(i){
+ function locate(id){
+  const i=drawn.indexOf(id);
+  if(i<0)return null;
   const [scale,s,c,inv]=params.camera,[bx,by]=params.bounds,k=4*i;
   const [x,y,z,r]=params.sphere.subarray(k,k+4),w=1-(s*y+c*z)*inv;
   return [.5+.5*x*scale/(bx*w),.5-.5*((z*s-y*c)*scale/(by*w)+s*inv*by*.9),.5*r*scale/w]
@@ -885,7 +886,7 @@ async function createBowlView(canvas){
   const bowl={ids,pieces,poses,surface:new Float32Array(4*count).fill(0)};
   for(let k=0;k<6;k++){nextDraw=0;render(1000+17*k,bowl,{seed:37,palette:makeBowlPalette(37)},light)}
   const all=ids.map((id,i)=>{
-   const face=document.createElement('canvas'),c=face.getContext('2d'),[x,y,size]=locate(i);
+   const face=document.createElement('canvas'),c=face.getContext('2d'),[x,y,size]=locate(id);
    const R=size*Math.min(canvas.width,canvas.height);
    face.width=face.height=128;
    c.beginPath();c.arc(64,64,62,0,2*Math.PI);c.clip();
@@ -911,17 +912,18 @@ async function createBowlView(canvas){
  return {render,locate,portraits,dressed,
   touch(...args){fluid?.touch(...args)},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},
+  // The piece seen at a spot, by id: the kernel's order may have changed since.
   pick(x,y){
    const eye=params.camera;
-   if(!eye)return -1;
+   if(!eye)return null;
    const dx=x,dy=y-eye[1]/eye[3],dz=-eye[2]/eye[3],length=Math.hypot(dx,dy,dz);
-   let index=-1,closest=Infinity;
+   let id=null,closest=Infinity;
    for(let i=0;i<params.count;i++){
     const k=4*i,b=params.sphere,X=b[k]-x,Y=b[k+1]-y,Z=b[k+2];
     const d=(X*dx+Y*dy+Z*dz)/length,r=b[k+3];
     const q=r*r-X*X-Y*Y-Z*Z+d*d;
-    if(q>=0&&d-Math.sqrt(q)<closest){closest=d-Math.sqrt(q);index=i}
+    if(q>=0&&d-Math.sqrt(q)<closest){closest=d-Math.sqrt(q);id=drawn[i]}
    }
-   return index
+   return id
   }}
 }

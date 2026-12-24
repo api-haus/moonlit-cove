@@ -15,6 +15,7 @@ typedef struct {
  double flipAt;
  U fieldSeed;
  float fieldStrength,reach;
+ float doze,roused,breath,lungs; // Asleep, seconds until then, share of a breath, breaths a second.
  float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget,bodyGain;
  Mode body,edge,grain;
 } Timber;
@@ -105,6 +106,7 @@ static float open1; // From 0 on the water to 1 in space, where the pool is a pl
 static float climb[PIECES];
 static float rough; // Shaken or stirred hard just now. Left alone, a bowl keeps its pieces.
 static int roams; // Whether the ball in hand has been over the pool since it was taken.
+static float pace=1,damping1=1;
 #include "slime.h"
 // A stroke entrains air. Small pockets detach in groups as the film
 // breaks. Schedule them on the sample clock, between the physics ticks.
@@ -263,7 +265,6 @@ void bowlFluid(float thickness,float floorRelief){
 void bowlCurrent(float gain){currentGainTarget=bounded(gain,0,5);if(!wet)currentGain=currentGainTarget;}
 // Big things move slowly and ring long. 0 is a pool of balls, 1 a planet's.
 // The next woodScale of each piece takes the ring up.
-static float pace=1,damping1=1;
 void bowlGiant(float size){size=bounded(size,0,1);open1=s((size-.8f)/.1f);vastness(size);pace=1-.45f*size;damping1=1-.68f*size;}
 static void tuneWood(Timber *b,float pitch){
  b->pitch=pitch;
@@ -728,7 +729,7 @@ static void poolStep(void){
    }
   }
  }
- uncrowd();chat();
+ uncrowd();chat();nap();
  for(int i=0;i<beadCount;i++){
   directPan[i]=screenPan(poses[i].x,poses[i].y);
   directDepth[i]=poses[i].y/halfY;

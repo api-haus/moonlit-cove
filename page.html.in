@@ -289,7 +289,7 @@ class NightWater extends AudioWorkletProcessor{
   if(this.visuals&&(this.until-=n)<=0){
    const count=this.ids.length,copy=(at,size)=>new Float32Array(e.memory.buffer,at,size).slice();
    this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),ids:this.ids,bounds:this.bounds,crowd:e.bowlCrowd(),
-    poses:copy(e.floats(),5*count),surface:copy(e.surfaceState(),4*count)});
+    poses:copy(e.floats(),5*count),surface:copy(e.surfaceState(),4*count),naps:copy(e.napState(),2*count)});
    this.until=sampleRate/30
   }
   if(e.finished()){this.port.postMessage('end');return false}

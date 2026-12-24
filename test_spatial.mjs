@@ -99,14 +99,14 @@ console.log('Identical positions and magnet timing across view switches',flips,'
   for(let n=0;n<48000*3;n+=128){e.render(128);if(e.saying())words.add(e.saidWord())}
   return [...words]
  };
- const [PURR,COO,SIGH,NUM]=[0,1,2,3];
+ const [PURR,COO,SIGH,NUM,DOZE]=[0,1,2,3,4];
  assert.deepEqual(said(e=>e.probeCry(0,4,-1)),[SIGH]);
  assert.deepEqual(said(e=>e.probeCry(0,.5,-1)),[COO]);
  assert.deepEqual(said(e=>e.beadNudge(0,.1,0,1)),[NUM]);
  assert.deepEqual(said(e=>e.beadNudge(0,.1,0,0)),[]);
  const calm=(speed,word)=>{
   const e=new WebAssembly.Instance(kernel).exports,rate=48000,part=480,loud=[];
-  e.bowlPopulation(1,1,0,0);e.init(rate,82487,.6,0);e.bounds(1,1);e.bowl(1);e.beadShape(0,11,.3,1,-1,0,0);e.probeCry(0,speed,word);
+  e.bowlPopulation(1,1,0,0);e.init(rate,82487,.6,0);e.bounds(1,1);e.bowl(1);e.beadShape(0,11,.3,1,-1,0,0);e.render(part);e.probeCry(0,speed,word);
   let peak=0,low=0,bright=0,all=0;
   while(e.saying()&&loud.length<800){
    e.utterProbe(part);
@@ -120,7 +120,27 @@ console.log('Identical positions and magnet timing across view switches',flips,'
   assert(rise>.25,`word ${word} swells in ${rise} s`);assert(bright/all<.05,`word ${word} is bright: ${bright/all}`);
   return peak
  };
- for(const word of [PURR,COO,SIGH,NUM])calm(0,word);
+ for(const word of [PURR,COO,SIGH,NUM,DOZE,DOZE+1,DOZE+2])calm(0,word);
  assert(calm(9,-1)<=1.1*calm(1.3,-1));assert(calm(9,-1)<=1.1*calm(.3,-1));
+ // Two in five sleep and hum as they breathe. The great ones are slower, most of all in space.
+ const night=(r,far)=>{
+  const e=new WebAssembly.Instance(kernel).exports,hums=[];
+  e.bowlPopulation(1,1,0,0);e.init(48000,82487,.6,0);e.bounds(1.6,1);e.bowl(1);e.bowlGiant(far);
+  while(e.poseLength()>0)e.beadDrop(0);
+  for(let i=0;i<10;i++)e.beadAdd(-1.2+.6*(i%5),i<5?-.5:.5,11,r,1,-1,0,1);
+  let asleep=0,breaths=0,low=false;
+  for(let n=0;n<48000*60;n+=480){
+   e.render(480);
+   const naps=new Float32Array(e.memory.buffer,e.napState(),20),i=naps.findIndex((v,k)=>k%2===0&&v>.9);
+   asleep=Math.max(asleep,naps.filter((v,k)=>k%2===0&&v>.9).length);
+   if(i>=0){if(low&&naps[i+1]>.5)breaths++;low=naps[i+1]<.5}
+   if(e.saying()&&e.saidWord()>=DOZE)hums.push(n)
+  }
+  return {asleep,breaths,hums:hums.length}
+ };
+ const small=night(.2,0),big=night(.4,0),whale=night(.4,1);
+ assert(small.asleep>0&&small.asleep<10&&small.hums>0&&whale.hums>0);
+ assert(small.breaths>big.breaths&&big.breaths>whale.breaths,JSON.stringify([small,big,whale]));
+ console.log('Asleep, breaths and hums in a minute',JSON.stringify([small,big,whale]));
  console.log('PASS slime voices')
 }

@@ -294,16 +294,16 @@ const water={
   const [w,h]=waterSize(),flat=(v,size)=>Math.max(-1,Math.min(1,2*v/size-1));
   return bowlPointer(w*flat(e.clientX,innerWidth),h*flat(e.clientY,innerHeight),[w,h])
  },
- pick(x,y){const i=scene?.pick(x,y)??-1;return i<0?null:toys.frame().ids[i]??null},
+ pick:(x,y)=>scene?.pick(x,y)??null,
  // The nearest place in the pool.
  within:at=>waterSize().map((w,i)=>Math.max(-w,Math.min(w,at[i]))),
  stir(x,y,down){if(down)scene?.touch(...water.within([x,y]));else scene?.touch();send({stir:[x,y,down]})},
  grab(id,x,y){send({grab:[id,x,y]})},
  shake(){scene?.wake();send({shake:1.3})},
  locate(id){
-  const i=toys.frame().ids.indexOf(id);
-  if(i<0||!scene)return null;
-  const [x,y,r]=scene.locate(i);
+  const spot=scene?.locate(id);
+  if(!spot)return null;
+  const [x,y,r]=spot;
   return [x*innerWidth,y*innerHeight,r*Math.min(innerWidth,innerHeight)]
  }
 };

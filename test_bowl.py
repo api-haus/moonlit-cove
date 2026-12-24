@@ -70,6 +70,21 @@ def desktop(b,url):
     for i in range(20):p.mouse.move(150+45*i,250+10*i);p.wait_for_timeout(12)
     p.mouse.up();p.wait_for_timeout(300);m=size();check('scoop removes a swathe',m<k-4 and live()==m,(k,m))
     p.keyboard.press('Control+z');p.wait_for_timeout(300);check('ctrl z refills',size()==k==live(),size())
+    # Only what lies under the stroke goes, though the kernel renumbers the rest.
+    p.evaluate("""()=>{window.taken=[];window.path=[];const drop=toys.drop;toys.drop=(gone,key)=>{for(const id of gone)taken.push(water.locate(id));drop(gone,key)};
+     addEventListener('pointermove',e=>path.push([e.clientX,e.clientY]),true);
+     const near=(x,y)=>Math.min(...path.map(([a,b])=>Math.hypot(a-x,b-y)));window.near=near}""")
+    for y in (150,300,450):
+        p.mouse.move(300,y);p.mouse.down()
+        for i in range(60):p.mouse.move(300+12*i,y+(i%7));p.wait_for_timeout(6)
+        p.mouse.up();p.wait_for_timeout(150);p.keyboard.press('Control+z');p.wait_for_timeout(500)
+    off=p.evaluate("taken.filter(Boolean).map(([x,y,r])=>near(x,y)-r)")
+    check('scoop takes only what it crosses',len(off)>9 and max(off)<4,[len(off),[round(v) for v in sorted(off)[-4:]]])
+    # A ball just taken out leaves its number to the last one, before the next picture.
+    wrong=p.evaluate("""async()=>{const soon=()=>new Promise(go=>{const c=new MessageChannel;c.port1.onmessage=go;c.port2.postMessage(0)});let wrong=0;
+     for(let n=0;n<8;n++){const ids=toys.frame().ids,out=ids[n],last=ids.at(-1),at=toys.where(out);toys.drop([out]);while(toys.frame().ids.includes(out))await soon();wrong+=water.pick(...at)===last}
+     return wrong}""")
+    check('a gap is not mistaken for the last ball',wrong==0,wrong);p.evaluate('for(let n=0;n<8;n++)toys.undo()');p.wait_for_timeout(300)
     # pull out of the tray
     p.keyboard.press('Escape');q=p.locator('[aria-label="Add Ivory"]').bounding_box();p.mouse.move(q['x']+30,q['y']+30);p.mouse.down()
     for i in range(15):p.mouse.move(q['x']-10*i,q['y']-26*i);p.wait_for_timeout(16)
