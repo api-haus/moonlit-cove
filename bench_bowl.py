@@ -17,7 +17,7 @@ MARK = os.environ.get('MARK', '-1')  # MARK=6+i%6 gives each ball a carved mark
 KIND = os.environ.get('KIND', 'i%16==7?11:i%16==3?13:i%32==21?14:i%11')  # KIND=9 fills the bowl with every gem in turn
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
-const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,sparkle:1,hour:HOUR,zoom:ZOOM};
+const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,snow:1,fairy:1,sparkle:1,hour:HOUR,zoom:ZOOM};
 const names=new Map(),spans=new Map(),live=[],spare=[];
 let gl,timer,timing='',each=[];
 function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)if(typeof o[k]==='function'){const make=o[k];o[k]=()=>{const made=make();names.set(made,k);return made}}else names.set(o[k],k);return o}}

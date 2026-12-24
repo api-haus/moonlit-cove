@@ -254,6 +254,38 @@ function createFleet(count){
   }
  }
 }
+// Shards of ice: two in three out in the lagoon, the rest in the bowl, where
+// the pieces push them about.
+function createFloes(count){
+ const at=new Float32Array(4*count),floes=Array.from({length:count},(_,i)=>({inside:i%3===2,own:(i*.7549)%1,turn:2.4*i,size:.045+.05*((i*.618)%1),x:0,y:0,vx:0,vy:0,spin:0}));
+ let placed;
+ return {at,drift(sphere,pieces,[bx,by],[sx,sy],clock,dt){
+  floes.forEach((f,i)=>{
+   if(!placed){
+    const a=2.4*i+.7;
+    if(f.inside){f.x=.75*bx*Math.sin(3.1*a);f.y=.75*by*Math.cos(1.7*a)}
+    else if(i%2){f.x=(2*f.own-1)*sx;f.y=Math.sign(Math.sin(5*a))*(by+.3)}
+    else{f.x=Math.sign(Math.sin(5*a))*(bx+.3);f.y=(2*f.own-1)*sy}
+   }
+   let x=.012*Math.sin(.11*clock+3*f.own)-.4*f.vx,y=.012*Math.cos(.09*clock+7*f.own)-.4*f.vy;
+   const [ex,ey]=f.inside?[bx-f.size,by-f.size]:[sx,sy];
+   if(Math.abs(f.x)>ex)x-=.5*(f.x-Math.sign(f.x)*ex);
+   if(Math.abs(f.y)>ey)y-=.5*(f.y-Math.sign(f.y)*ey);
+   if(!f.inside){
+    // Round the outside of the rim.
+    const qx=Math.abs(f.x)-bx-.12-f.size,qy=Math.abs(f.y)-by-.12-f.size;
+    if(qx<0&&qy<0)if(qx>qy)f.x-=Math.sign(f.x)*qx;else f.y-=Math.sign(f.y)*qy
+   }else for(let k=0;k<4*pieces;k+=4){
+    const dx=f.x-sphere[k],dy=f.y-sphere[k+1],d=Math.hypot(dx,dy)||1,gap=d-sphere[k+3]-.75*f.size;
+    if(gap<0){const push=-gap*Math.min(1,5*dt);f.x+=dx/d*push;f.y+=dy/d*push;f.spin+=.6*push*(dx*f.vy-dy*f.vx+.3*(f.own-.5))/d}
+   }
+   f.vx+=x*dt;f.vy+=y*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;
+   f.spin+=(.05*(f.own-.5)-f.spin)*Math.min(1,.5*dt);f.turn+=f.spin*dt;
+   at.set([f.x,f.y,f.turn,f.size],4*i)
+  });
+  placed=true
+ }}
+}
 async function createBowlView(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
@@ -302,6 +334,7 @@ async function createBowlView(canvas){
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
+ const ice=createFloes(18),laden=new Float32Array(crowd);params.floes=ice.at;
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -416,6 +449,7 @@ async function createBowlView(canvas){
   if(resized){allocate(bounds,devicePixelRatio,profile);config=key;late=stable=0}
   if(session.seed!==seeded){worn.length=0;laid='';coast=false;seeded=session.seed}
   const goal=taken.slice(),moving=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
+  const dt1=moving;
   follow(goal,within||bounds,bounds);
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
@@ -433,6 +467,10 @@ async function createBowlView(canvas){
    const lit=dusk*(.8+.2*Math.sin(params.clock*(.7+.13*i)+s));
    for(let c=0;c<3;c++)params.wispHues[3*i+c]=hue[c]*lit
   }
+  // Lamps on the rim burn low by day. Snow lies deeper as the hours pass.
+  params.fairy=(light.fairy??0)*(.4+.6*Math.min(1,dusk))*Math.max(0,1-params.zoom/1.6);
+  if(params.snow!==light.snow){params.snow=light.snow||0;coast=false}
+  params.lying=Math.min(1.1,.7+params.clock/600);
   params.dial=[Math.cos(light.hue),Math.sin(light.hue)];
   memory.follow(ids);
   // Poses arrive at half the display rate. Glide, and stay close to a hand.
@@ -543,6 +581,11 @@ async function createBowlView(canvas){
     stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
    lead[k+3]=hatOf(piece);
+   // Snow gathers on some of them while they are calm, and is shaken off.
+   const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
+   const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2);
+   laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],.012*params.snow*dt1))-.5*shaken*dt1);
+   lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
    if(kind===giftKind){
     // It rocks with the water, and its bow swings behind on a spring.
     const own=38*i,hang=sway.subarray(own,own+38),e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
@@ -588,7 +631,7 @@ async function createBowlView(canvas){
    sunlit=params.night;sweep=0;seen=null
   }else if(!still&&light.pace!==0&&!(beat=(beat+1)%4)){
    const line=Math.ceil(scene.h/100);
-   if(sweep>=scene.h||!seen){sweep=0;seen={...sky}}
+   if(sweep>=scene.h||!seen){sweep=0;seen={...sky,lying:params.lying}}
    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,sweep,scene.w,line);
    const then={...params,...seen};
    shine(then);
@@ -670,6 +713,11 @@ async function createBowlView(canvas){
   gl.disable(gl.DEPTH_TEST);
   if(params.third>=0){gl.enable(gl.SCISSOR_TEST);gl.scissor(0,Math.floor(params.third*params.sea.h/3),params.sea.w,Math.ceil(params.sea.h/3)+1)}
   g.draw(shader.lagoon,params.sea,params,1,24);
+  if(params.snow){
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   g.draw(shader.frost,params.sea,params,1,24);
+   gl.disable(gl.BLEND)
+  }
   gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);
   solid(scene,2);
   gl.enable(gl.SCISSOR_TEST);gl.scissor(...params.pool);
@@ -677,6 +725,10 @@ async function createBowlView(canvas){
   gl.disable(gl.SCISSOR_TEST);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   g.draw(shader.shore,scene,params,1,24);
+  if(params.snow&&params.zoom<1.4){
+   ice.drift(sphere,params.count,bounds,params.scope,params.clock,moving);
+   g.draw(shader.shards,scene,params,Math.min(18,Math.ceil(12*params.snow)))
+  }
   if(far&&params.zoom>1.5&&params.zoom<16){
    fleet.sail(params.zoom,sphere,params.count,bounds,moving);
    gl.disable(gl.DEPTH_TEST);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -698,6 +750,10 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
+  if(params.snow){
+   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   if(params.zoom<5)g.draw(shader.snowfall,scene,params,Math.round(300*params.snow))
+  }
   if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,params,wisps)}
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.

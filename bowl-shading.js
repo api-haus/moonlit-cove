@@ -359,7 +359,7 @@ function bowlShaders(g){
  // What the light crosses, in linear light. Colours are picked in display
  // values and turned linear before the solver adds them up: added up first,
  // they would fall off far too fast.
- const medium=g.pass(common+`
+ const medium=g.pass(common+roundRim+`
  uniform vec4 wisps[5];
  uniform vec3 wispHues[5];
  uniform int count,lightSize;
@@ -370,8 +370,15 @@ function bowlShaders(g){
   float d=wall(p),cell=extent/float(lightSize);
   // The rim lets some through its openings and over its top, and past it is
   // clear air over open water.
+  vec3 strung=vec3(0);
+  if(fairy>0.&&abs(d-.034)<.13){
+   vec4 f=along(p);
+   vec2 off=fromLamp(f);
+   float wide=max(.034,1.3*cell);
+   strung=lampColour(p,f)*exp(-dot(off,off)/sq(wide))*.42*cell/wide;
+  }
   if(d>.03){
-   color=vec4(0.,0.,0.,exp(-cell*(.35+8.*smoothstep(.1,.08,d))));
+   color=vec4(strung,exp(-cell*(.35+8.*smoothstep(.1,.08,d))));
    return;
   }
   vec4 f=fluid(p);
@@ -449,7 +456,7 @@ function bowlShaders(g){
    float wide=max(.045,1.3*cell);
    emission+=wispHues[i]*exp(-dot(off,off)/sq(wide))*1.4*cell/wide;
   }
-  color=vec4(emission,transmit);
+  color=vec4(emission+strung,transmit);
  }`);
  // Cache the angular integral once per light tick. The next medium
  // injection and both full-resolution draws share this one texel.
@@ -903,6 +910,8 @@ function bowlShaders(g){
  flat IO vec3 U,V,Lu,Lv;
  // Both lamps, from its own side, and where it mirrors the first to the eye.
  flat IO vec3 sun,tube,shiny;
+ // How much snow lies on it.
+ flat IO float laden;
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
@@ -919,11 +928,28 @@ function bowlShaders(g){
   shiny=normalize(e+SUN);
   U=normalize(cross(vec3(0.,1.,0.),e));V=cross(e,U);
   Lu=turn(spun,U);Lv=turn(spun,V);
+  laden=texelFetch(pieces,ivec2(i,26),0).z;
   sun=turn(spun,SUN);tube=turn(spun,vec3(.922*cos(clock*.31),.922*sin(clock*.31),.387));
  }`;
- const surface=common+lighting.replace('vec3 diffuse(','vec3 untinted(')+unrolled+shared.replaceAll('IO','in')+`
+ const surface=common+lighting.replace('vec3 diffuse(','vec3 untinted(').replace('vec3 stored(','vec3 plainly(')+unrolled+shared.replaceAll('IO','in')+`
  vec3 diffuse(vec2 p){return tone(untinted(p));}
  uniform sampler2D rims;
+ // Snow on its crown, which leans up the picture to be seen from the side.
+ vec3 snowy(vec3 c,vec3 n,float amount){
+  vec4 lump=texture(grain,at*.23+wish.x*.371),crumb=texture(grain,at*.9+wish.x*.137);
+  float deep=amount+.8*(lump.r+lump.g-1.)+.35*(crumb.r+crumb.g-1.);
+  float white=smoothstep(0.,.05,deep);
+  vec3 soft1=normalize(n+vec3(.7*(lump.gr-.5)+.6*(crumb.gr-.5),0.)-.5*smoothstep(.3,0.,deep)*vec3(0.,-.6,.8));
+  vec3 room=mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight;
+  vec3 lit=key.rgb*.62*max(0.,-.1+1.1*dot(soft1,vec3(dot(SUN,U),dot(SUN,V),dot(SUN,cross(U,V)))))+diffuse(b.xy+b.w*.6*(n.x*U.xy+n.y*V.xy))*.9+room;
+  return mix(c,vec3(.86,.92,1.)*lit*(.6+.4*smoothstep(0.,.3,deep)),white);
+ }
+ vec3 stored(vec3 c){
+  if(laden<=0.)return plainly(c);
+  vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at)))),top=normalize(vec3(U.z,V.z-.55,cross(U,V).z));
+  float amount=(dot(n,top)-1.)*3.2+laden;
+  return plainly(amount>-.5?snowy(c,n,amount):c);
+ }
  // Into the piece's own block.
  vec3 inward(vec3 v){return dot(v,U)*Lu+dot(v,V)*Lv+dot(v,cross(U,V))*cross(Lu,Lv);}
  vec4 flecks(vec3 q){return texture(grain,q.xy*.38+q.z*vec2(.14,-.22)+wish.x*.315,-.5);}
@@ -1847,12 +1873,16 @@ function bowlShaders(g){
  float far(vec3 p){float d=box(p);return d<size.z-.05-p.z?d:min(d,bow(p));}
  void main(){
   vec3 o=at.x*across+at.y*down+start,p;
-  float px=fwidth(at.x)*1.2,s=.1,low=9.,near1=0.;
+  // Only through the block that holds it and its bow.
+  vec3 middle=vec3(0.,0.,.27),slow=1./ahead,t0=(middle-o)*slow,reach=abs((size+vec3(.12,.12,.33))*slow);
+  vec3 in1=t0-reach,out2=t0+reach;
+  float px=fwidth(at.x)*1.2,s=max(in1.x,max(in1.y,in1.z)),last=min(out2.x,min(out2.y,out2.z)),low=9.,near1=s;
+  if(s>last){color=vec4(0);return;}
   for(int i=0;i<20;i++){
    float d=far(o+ahead*s);
    if(d<low){low=d;near1=s;}
    s+=max(d*.92,.35*px);
-   if(d<.2*px||s>2.6)break;
+   if(d<.2*px||s>last)break;
   }
   float cover=smoothstep(px,.0,low-.2*px);
   if(cover<=0.){color=vec4(0);return;}
@@ -1904,6 +1934,7 @@ function bowlShaders(g){
   c=c*(1.-fresnel)+sky(out1,satin?.16:.09)*fresnel*(satin?1.4:1.);
   float under=smoothstep(.02,-.03,home.z);
   c=mix(c,c*.45+light*.4,under);
+  if(laden<0.&&n.z>.3&&p.z>size.z-.2)c=snowy(c,vec3(dot(N,U),dot(N,V),dot(N,E)),-laden*n.z-(tied?.75:.25));
   color=vec4(stored(c),cover);
  }`,outline(parcel.replaceAll('IO','out'),`
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
@@ -2132,6 +2163,104 @@ function bowlShaders(g){
   at=vec2(dot(o,U),dot(o,V));
  }`);
  // A light that drifts in the air.
+ // Flakes on their way down. Those high up are near the eye, large and faint.
+ const snowfall=g.pass(common+lighting+`
+ flat in vec4 flake;
+ flat in vec2 spot;
+ void main(){
+  float r=length(uv);
+  if(r>1.){color=vec4(0);return;}
+  float arms=.5+.5*cos(6.*atan(uv.y,uv.x)+flake.w*6.);
+  float a=mix(smoothstep(1.,.2,r),smoothstep(.25+.7*arms,.1+.5*arms,r),flake.z)*flake.x;
+  color=vec4(stored(mix(vec3(.75,.85,.95),vec3(.1,.13,.34),night)*skylight+lamp()*.25+diffuse(spot)*.7),a);
+ }`,common+`
+ out vec2 uv;
+ flat out vec4 flake;
+ flat out vec2 spot;
+ uniform vec2 scope;
+ void main(){
+  float i=float(gl_InstanceID);
+  vec4 h=fract((i+.5)*vec4(.7548777,.5698403,.6180340,.3247180)+vec4(0.,0.,floor(i/7.)*.13,.5));
+  float fall=fract(h.z+clock*(.045+.03*h.w)),z=1.15*(1.-fall);
+  vec2 p=scope*1.12*(2.*fract(h.xy+vec2(.011,.004)*clock)-1.)+.035*vec2(sin(clock*(.7+h.w)+i),cos(clock*(.5+h.z)+2.*i));
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;spot=p;
+  float near=1./(1.-dot(camera.yz,vec2(p.y,z))*camera.w),size=(.0065+.0105*h.w*h.w)*near*near;
+  flake=vec4((.95-.55*smoothstep(.3,1.1,z))*smoothstep(0.,.07,fall)*smoothstep(1.,.93,fall)*(1.-grown(1.,5.)),0.,smoothstep(.011,.016,size),h.w);
+  gl_Position=vec4(project(vec3(p,z))+uv*size*camera.x/bounds,0.,1.);
+ }`);
+ // Shards of ice adrift: plates with a bevel, thick enough to be blue.
+ const shards=g.pass(common+lighting+`
+ flat in vec4 floe;
+ flat in float own;
+ in vec2 spot;
+ void main(){
+  float first=-9.,second=-9.;vec2 side=vec2(0);
+  for(int k=0;k<6;k++){
+   float r1=fract(own*7.3+float(k)*.618),a=(float(k)+.7*r1)*1.0472;
+   vec2 n=vec2(cos(a),sin(a));
+   float d=dot(uv,n)-(.52+.42*fract(r1*17.3+own));
+   if(d>first){second=first;first=d;side=n;}else second=max(second,d);
+  }
+  float px=fwidth(uv.x);
+  // What stands under the water shows round it.
+  float cover=smoothstep(px,-px,first),sunk=smoothstep(.13,.02,first);
+  if(sunk<=0.){color=vec4(0);return;}
+  float c1=cos(floe.z),s1=sin(floe.z);
+  mat2 turn=mat2(c1,s1,-s1,c1);
+  vec4 a=texture(grain,uv*.17+own*3.1),b=texture(grain,uv*.55+own*5.7);
+  float bevel=smoothstep(-.17,-.03,first);
+  vec3 n=normalize(vec3(turn*(side*bevel*1.1+.45*(a.gb-.5)+.2*(b.rg-.5)),1.));
+  vec3 eye=normalize(vec3(0.,camera.yz)/camera.w-vec3(spot,0.)),r=reflect(-eye,n),near=diffuse(spot+n.xy*.08);
+  vec3 room=mix(vec3(.4,.52,.6),vec3(.035,.06,.2),night)*skylight;
+  float vein=smoothstep(.05,0.,abs(a.r-.5))*.6+smoothstep(.04,0.,abs(b.g-.52))*.25;
+  vec3 blue=mix(vec3(.28,.66,.8),vec3(.7,.9,.97),clamp(.25+.5*b.r+vein,0.,1.));
+  vec3 c=blue*(lamp()*(.2+.75*max(0.,dot(n,SUN)))+near*1.1+room);
+  c+=sky(r,.05)*(.05+.5*pow(1.-max(0.,dot(eye,n)),4.))+lamp()*.9*pow(max(0.,dot(r,SUN)),70.);
+  // Snow in the middle.
+  float white=smoothstep(.0,.12,-first-.34+.5*(b.r-.5)+.3*(a.g-.5));
+  c=mix(c,vec3(.86,.92,1.)*(lamp()*.7+near+room),white);
+  vec3 deep1=vec3(.12,.5,.6)*(room+near*.8+lamp()*.15);
+  color=vec4(stored(mix(deep1,c,cover)),mix(.45*sunk,mix(.8,.97,max(white,bevel)),cover)*floe.w);
+ }`,common+`
+ uniform vec4 floes[18];
+ uniform sampler2D coast;
+ out vec2 uv,spot;
+ flat out vec4 floe;
+ flat out float own;
+ void main(){
+  vec4 it=floes[gl_InstanceID];
+  own=fract((float(gl_InstanceID)+.5)*.6180340);
+  uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.1;
+  spot=it.xy+it.w*(mat2(cos(it.z),sin(it.z),-sin(it.z),cos(it.z))*uv);
+  // None over the beach.
+  float deep=wall(it.xy)<0.?1.:smoothstep(-.02,-.035,textureLod(coast,.5+.5*project(vec3(it.xy,0.)),0.).a);
+  floe=vec4(it.xy,it.z,deep*(1.-grown(.3,1.4)));
+  gl_Position=vec4(project(vec3(spot,.008)),.9998,1.);
+ }`);
+ // Frost on the glass, from the edges of the picture inwards.
+ const frost=g.pass(common+lighting+`
+ uniform float snow;
+ float ridge(vec2 p){return 1.-min(1.,2.4*abs(texture(grain,p).r-.5));}
+ void main(){
+  vec2 edge=(1.-abs(uv*2.-1.))*bounds;
+  float in1=min(edge.x,edge.y)-.14*exp(-9.*(edge.x+edge.y));
+  vec2 p=uv*bounds,bend=texture(grain,p*.4).rg-.5;
+  float reach=.13*sqrt(snow)*(.35+1.7*texture(grain,p*.33+.3).g);
+  float t=in1/reach;
+  if(t>1.){color=vec4(0);return;}
+  vec2 q=p+.12*bend;
+  float fern=pow(ridge(q*1.1),7.)*.8+pow(ridge(q.yx*2.7+bend*.4),5.)*.55+pow(ridge(q*6.1+bend*.7),4.)*.35;
+  float a=.4*pow(1.-t,4.)+smoothstep(.45,1.3,fern*(1.3-t))*sqrt(1.-t)*.7;
+  vec2 at1=plane(uv*2.-1.);
+  vec3 c=vec3(.8,.9,1.)*(mix(vec3(.62,.74,.84),vec3(.16,.22,.5),night)*skylight+lamp()*.14+diffuse(clamp(at1,-extent*.48,extent*.48))*.8);
+  color=vec4(stored(c),min(.8,a));
+ }`,`
+ out vec2 uv;
+ void main(){
+  int side=gl_VertexID/6,k=gl_VertexID%6,turn=(side+(k==1||k==2||k==4?1:0))&3;
+  vec2 q=vec2(turn==0||turn==3?-1.:1.,turn<2?-1.:1.)*(k==2||k==4||k==5?.72:1.);
+  uv=q*.5+.5;gl_Position=vec4(q,0.,1.);
+ }`);
  const wisp=g.pass(common+`
  flat in vec3 hue;
  void main(){
@@ -2449,5 +2578,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }
