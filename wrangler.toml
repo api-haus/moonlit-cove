@@ -2,7 +2,11 @@ name = "moonlit-cove"
 compatibility_date = "2026-12-20"
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "moonlit.zori.is", custom_domain = true }]
+# One deployment, two addresses.
+routes = [
+  { pattern = "api.haus", custom_domain = true },
+  { pattern = "moonlit.zori.is", custom_domain = true }
+]
 
 [assets]
 directory = "./dist"

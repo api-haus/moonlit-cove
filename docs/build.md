@@ -17,7 +17,7 @@ npx wrangler login
 npm run deploy
 ```
 
-Deploy from the Cloudflare account that manages `zori.is`. The checked-in configuration targets the `moonlit-cove` Worker and the `moonlit.zori.is` custom domain. For a separate domain, edit the Worker name and route in `wrangler.toml` before deploying. The deploy command rebuilds the assets before handing them to Wrangler. [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+Deploy from the Cloudflare account that manages `zori.is`. The checked-in configuration targets the `moonlit-cove` Worker with two custom domains, `api.haus` and `moonlit.zori.is`. One deploy updates both, without a redirect. Search engines are asked to list `api.haus` only. For a separate domain, edit the Worker name and route in `wrangler.toml` before deploying. The deploy command rebuilds the assets before handing them to Wrangler. [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 
 ## Offline playback
 

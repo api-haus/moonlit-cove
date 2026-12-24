@@ -18,12 +18,12 @@ page = page.replace('</title>', `</title>
 <meta name="description" content="A tropical night by the sea. Listen to an endless soundscape of soft surf and slowly shifting harmonics.">
 <meta name="robots" content="noindex">
 <meta name="copyright" content="${license}">
-<link rel="canonical" href="https://moonlit.zori.is/">
+<link rel="canonical" href="https://api.haus/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Moonlit Cove">
 <meta property="og:description" content="The sand is still warm beneath the palms.">
-<meta property="og:url" content="https://moonlit.zori.is/">
-<meta property="og:image" content="https://moonlit.zori.is/cover.jpg">
+<meta property="og:url" content="https://api.haus/">
+<meta property="og:image" content="https://api.haus/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A moonlit tropical cove and floating wooden beads in blue and violet shallows.">
@@ -69,6 +69,7 @@ await copyFile(new URL('sw.js', root), new URL('sw.js', dist));
 await writeFile(new URL('_headers', dist), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+https://moonlit.zori.is/*
   X-Robots-Tag: noindex
 /
   Cache-Control: no-cache
