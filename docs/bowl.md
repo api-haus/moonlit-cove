@@ -72,6 +72,22 @@ The fluid uses a bounded viscosity-dependent current and velocity damping. Floor
 
 Magnetic pairs attract or repel according to their current polarity. Each magnet draws a strength and reach at startup. A pair shares the mean reach, and the two strengths multiply. Independent seeded clocks give each magnet a mixture of quick flips and longer holds. An approaching opposite pair loses bounce on impact and excites two short, damped modes, inspired by the reference's quick snaps and clustered contacts. The magnetic sound is synthesized. [Reference video](https://www.youtube.com/shorts/usk91NB-A4M?feature=share)
 
+## Zoom
+
+`bowlGiant(size)` takes 0 at the pool to 1 at the planet. The page sets the rest beside it.
+
+| Part | At the pool | At the planet |
+| --- | ---: | ---: |
+| Pitch of every ball | 1 | 0.33 |
+| Width of each resonance, the inverse of its ring | 1 | 0.32 |
+| Pace of the 120 Hz steps | 1 | 0.62 |
+| Water thickness | 1 | 1.5 |
+| Pitch of the water bed | 1 | 0.5 |
+| Drips | 1 | 0.25 |
+| Surf | as set | 30 points more |
+
+Two bowls of 40 pieces, stirred for ten seconds: level rises 1.3 to 2.1 dB, and the share of energy below 250 Hz goes from 0.44 to 0.72. At the pool every sample equals that of the kernel without a zoom.
+
 ## Reproduce the checks
 
 Run [the simulations](../simulations/) with fixed seeds and pointer paths. The sparse-model comparison counts accepted pocket excitations. The repeated-circle test compares timing and energy envelopes within a continuing run. The fast-stir test isolates the interactive layer by subtracting a synchronized dry render and checks that it falls silent after switch-off. These are functional and listening checks of the instrument.

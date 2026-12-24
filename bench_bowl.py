@@ -20,7 +20,7 @@ const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth
 const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,sparkle:1,hour:HOUR,zoom:ZOOM};
 const names=new Map(),spans=new Map(),live=[],spare=[];
 let gl,timer,timing='',each=[];
-function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)names.set(o[k],k);return o}}
+function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)if(typeof o[k]==='function'){const make=o[k];o[k]=()=>{const made=make();names.set(made,k);return made}}else names.set(o[k],k);return o}}
 bowlShaders=label(bowlShaders);radiancePrograms=label(radiancePrograms);
 if(typeof framePrograms!=='undefined')framePrograms=label(framePrograms);
 const plainGL=bowlGL;

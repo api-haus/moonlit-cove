@@ -26,7 +26,8 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |
 | Tap a ball | Change its size, material, gem, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
-| Scroll over a ball, or pull its ring | Resize it |
+| Scroll, pinch, press `-` and `+`, or drag **Zoom out** under **Bowl** | Widen the picture, from a fishing hole to a planet. The balls stay where they are and come to look and sound enormous |
+| Scroll over the chosen ball, or pull its ring | Resize it |
 | **Shake**, **New**, **Undo** | Rattle the bowl, deal another, take back the last thing |
 
 The two small buttons under **Pause** clear the controls off the water, and put the lights out until the next press.

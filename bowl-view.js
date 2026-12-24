@@ -294,7 +294,7 @@ async function createBowlView(canvas){
   [420000,64,30,48,15],[700000,128,30,64,24],
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
- let tier=2,previous,hrc,fluid,config='',seeded,coast,sunlit,lastLight,lastWater,lastDraw,foam;
+ let tier=2,previous,hrc,fluid,config='',seeded,coast,wide,laying,sunlit,lastLight,lastWater,lastDraw,foam;
  let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
@@ -367,23 +367,24 @@ async function createBowlView(canvas){
  }
  // Lay out the shore round the pool, once for a window.
  function survey(){
-  const {w,h}=scene;g.release(params.plan);params.plan=g.target(w,h);
+  const {w,h}=scene;
+  for(const name of ['beach','plan'])room(name,w,h);
   if(params.coast?.w!==w||params.coast.h!==h){
    g.release(params.coast);g.release(params.lay);
    g.release(params.wood);g.release(params.warm);g.release(params.sea);params.sea=g.target(w,h,'R11F_G11F_B10F');
    [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
   }
-  g.draw(shader.land,params.plan,params);
-  widen('terrain',params.plan,params)
+  g.draw(shader.land,params.beach,params)
  }
- // What is seen from further off comes over the lagoon in the first doubling.
- function widen(name,dest,from){
-  if(!far||!params.zoom)return;
-  gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,Math.min(1,params.zoom/1.2));
-  g.draw(far[name],dest,from);gl.disable(gl.BLEND)
- }
+ // What is seen from further off comes over the lagoon in the first doubling
+ // and a bit, and then stands alone.
  function shine(from){
-  g.draw(shader.strand,params.coast,from);widen('nation',params.coast,from);
+  const part=far?Math.min(1,from.zoom/1.2):0;
+  if(part<1)g.draw(shader.strand,params.coast,{...from,plan:params.beach});
+  if(part){
+   gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,part);
+   g.draw(far.nation,params.coast,from);gl.disable(gl.BLEND)
+  }
   g.draw(shader.timbered,params.wood,from)
  }
  // Move pieces to the same places in a bowl of another shape.
@@ -560,10 +561,13 @@ async function createBowlView(canvas){
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const goal1=far?light.zoom||0:0,step1=goal1-params.zoom;
-  if(step1){params.zoom=Math.abs(step1)<.004||still||!moving?goal1:params.zoom+step1*(1-Math.exp(-moving/.16));coast=false}
+  if(step1){params.zoom=Math.abs(step1)<.004||still||!moving?goal1:params.zoom+step1*(1-Math.exp(-moving/.16));wide=false}
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
-  if(!coast){survey();coast=true;sunlit=-1}
+  if(!coast){survey();coast=true;wide=false;laying=null;sunlit=-1}
+  // While it widens, the ground is laid in one frame and lit in the next.
+  if(laying){shine(laying);laying=seen=null}
+  else if(!wide){if(far&&params.zoom)g.draw(far.terrain,params.plan,params);wide=true;if(sunlit===params.night)laying={...params}}
   // The shore keeps its shadows. They are cast again a strip at a time, so
   // the whole of it follows the lamp once every few seconds.
   if(sunlit!==params.night){

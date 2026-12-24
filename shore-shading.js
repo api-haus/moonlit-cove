@@ -202,6 +202,8 @@ function shoreShaders(g,common,lighting){
  const terrain=()=>g.pass(common+realm+`
  void main(){
   vec2 p=plane(uv*2.-1.);
+  // The pool hides what is under it.
+  if(wall(p)<0.){color=vec4(-.5,0.,0.,.5);return;}
   float h=country(p,9),kind=0.,lit=0.,own=.5;
   // Boulders, palms and trees, huts, each at its own true size in metres.
   for(int layer=0;layer<6;layer++){
@@ -211,11 +213,11 @@ function shoreShaders(g,common,lighting){
    vec2 q=p/cell,c=floor(q);
    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
     vec2 at=c+vec2(x,y),a=roll(at,300u+uint(layer)),b=roll(at,310u+uint(layer)),m=(at+.2+.6*a)*cell;
-    float foot=country(m,3);
-    bool hut=layer==2||layer==4;
-    bool shade=layer==5;
-    if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||shade&&foot>.05||b.x>(hut||shade?.3:layer==0?.35:.62)+.5*noise(m*3.,320u))continue;
+    bool hut=layer==2||layer==4,shade=layer==5;
     float r=cell*(layer==0?.1+.36*b.y*b.y:.26+.2*b.y)*shown;
+    if(b.x>(hut||shade?.55:layer==0?.6:.87)||length(p-m)>1.35*r)continue;
+    float foot=country(m,3);
+    if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||shade&&foot>.05||b.x>(hut||shade?.3:layer==0?.35:.62)+.5*noise(m*3.,320u))continue;
     float turn=6.2832*a.x,top=-1.;
     vec2 v=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(p-m)/r;
     float as=0.;
@@ -254,6 +256,7 @@ function shoreShaders(g,common,lighting){
  float high(vec2 p){return textureLod(plan,.5+.5*project(vec3(p,0.)),0.).r;}
  void main(){
   vec2 p=plane(uv*2.-1.),e=1./vec2(textureSize(plan,0));
+  if(wall(p)<0.){color=lay=vec4(0);return;}
   vec4 it=textureLod(plan,uv,0.);
   float h=it.r,X=plane((uv+vec2(e.x,0.))*2.-1.).x-p.x,Y=plane((uv+vec2(0.,e.y))*2.-1.).y-p.y;
   vec2 fall=vec2((textureLod(plan,uv+vec2(e.x,0.),0.).r-textureLod(plan,uv-vec2(e.x,0.),0.).r)/X,
