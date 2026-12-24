@@ -20,7 +20,8 @@ for(const [i,title,icon] of drawnMarks.slice(2))
  drawnMarks.push([i+10,'Carved '+title.toLowerCase(),`<g stroke-width="4.5" opacity=".38">${icon}</g>${icon}`]);
 const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
 const drawnIces=[drawnMarks[0],[-2,'No ice','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
- [1,'In a block of ice','<path d="M4 7.500 12 3l8 4.500v9L12 21l-8-4.500ZM4 7.500l8 4.500 8-4.500M12 12v9"/>']];
+ [1,'In clear ice','<path d="M4 7.500 12 3l8 4.500v9L12 21l-8-4.500ZM4 7.500l8 4.500 8-4.500M12 12v9"/>'],
+ [2,'In blue ice','<path d="M4 7.500 12 3l8 4.500v9L12 21l-8-4.500ZM4 7.500l2 5 2-3 2 6 2-3.500 2 4 2-5.500 2 2 2-5"/>']];
 const drawnHats=[drawnMarks[0],[-2,'No hat','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
  [1,'Top hat','<path d="M4 18c5 2 11 2 16 0M7.500 18 7 6c3-1.500 7-1.500 10 0l-.5 12M7.400 14c3 1 6 1 9.200 0"/>'],
  [2,'Santa hat','<path d="M6 16c1-8 5-12 9-11 3 1 4 4 4 7"/><circle cx="19" cy="14" r="2"/><path d="M4.500 16.500h13v3.500h-13ZM17 16.500 14 9"/>'],

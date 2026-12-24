@@ -621,6 +621,74 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   vec3 light=fall1(n,N,home,room,open);
   c=paint1*light*(1.-.5*shine)+paint1*(near*.6+key.rgb*.35*max(0.,-dot(n,lampward)))*thin;
   c+=mix(vec3(1.),paint1*2.,shine)*polished(out1,.12)*shine*.9+sky(out1,.15)*.5*pow(1.-turned,4.);`+ends,stands(.42));
+ // Ice stands with what it holds, or turns with it if that rolls.
+ const encloses=blue=>outline(upright.replaceAll('IO','out')+`
+ flat out float frozen;`,`
+  frozen=iced(bead);
+  if(frozen<=0.||(texelFetch(pieces,ivec2(bead,26),0).w<-2.)!=${blue}){gl_Position=vec4(2.);return;}
+  candle=texelFetch(pieces,ivec2(bead,18),0);
+  bool stood=style.x>16.5||style.x==15.;
+  vec3 E=cross(U,V);
+  float lean=stood?candle.x:0.,turn1=stood?candle.y+.5*sin(wish.x*2.4):0.;
+  vec3 rise=-.9*V+.436*E,front=.9*E+.436*V,X=cos(lean)*U-sin(lean)*rise,Y=sin(lean)*U+cos(lean)*rise;
+  B=mat3(cos(turn1)*X-sin(turn1)*front,Y,sin(turn1)*X+cos(turn1)*front);
+  if(!stood){
+   vec4 spun=texelFetch(pieces,ivec2(bead,3),0);
+   B=mat3(turn(spun,vec3(1.,0.,0.)),turn(spun,vec3(0.,1.,0.)),turn(spun,vec3(0.,0.,1.)));
+  }
+  across=U*B;down=V*B;start=E*B*2.;ahead=-E*B;lampward=SUN*B;`,'1.72');
+ // A block of clear ice round whatever stands there. It shows its far edges
+ // bent, cracks that catch the light, a cloud of small bubbles in the middle
+ // and frost, and rounds off as it melts.
+ const clearIce=g.pass(surface+seen+`flat in float frozen;`+rough1+`
+ vec2 body(vec3 p){
+  float melt=1.-frozen;
+  vec3 half1=iceHalf(bead)*vec3(1.,.94+.1*fract(wish.x*.37),1.);
+  float dents=.02*sin(p.x*6.+wish.x)*sin(p.y*5.+2.*wish.x)*sin(p.z*7.)*(1.+2.*melt);
+  return vec2((block(p,half1,.1+.34*melt)+dents)*.92,1.);
+ }
+ void main(){`+traced(16,1.75)+`
+  float H=iceHalf(bead),turned=max(0.,dot(E,N));
+  vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.37,.21)+own*.29),b1=texture(grain,p.xy*1.7+p.zy*.8+own*.1);
+  n=normalize(n+.16*(a1.rgb-.5)+.06*(b1.rgb-.5));N=B*n;
+  vec3 out1=reflect(-E,N),d=refract(ahead,n,.763),near=diffuse(home.xy+N.xy*b.w*.6),through=diffuse(b.xy+(B*d).xy*b.w);
+  // Where the ray leaves, and how close that is to an edge.
+  vec3 far1=(sign(d)*H-p)/d;
+  float t=max(0.,min(far1.x,min(far1.y,far1.z)));
+  vec3 q=abs(p+d*t)/H,w=abs(p)/H;
+  float mid1=q.x+q.y+q.z-max(q.x,max(q.y,q.z))-min(q.x,min(q.y,q.z)),mid2=w.x+w.y+w.z-max(w.x,max(w.y,w.z))-min(w.x,min(w.y,w.z));
+  vec3 glow1=near*.8+through*.6+room*.8+key.rgb*.1;
+  float a=.08+.06*t;
+  c=vec3(.5,.8,.95)*glow1*a;
+  float edge1=smoothstep(.86,.97,mid1)*.4;
+  c+=glow1*edge1;a+=edge1*.6;
+  // Fine bubbles, thickest in the heart.
+  for(int i=0;i<3;i++){
+   vec3 s1=p+d*t*(.3+.2*float(i));
+   float cloud=smoothstep(.5,.8,texture(grain,s1.xy*.42+s1.z*.31+own*.13).r)*exp(-2.6*dot(s1,s1)/(H*H)),bead1=smoothstep(.93,.99,texture(grain,s1.xy*.9+s1.zx*.23+own*.31).a);
+   c+=glow1*(cloud*.2+bead1*.35);a+=cloud*.12+bead1*.2;
+  }
+  // Cracks: sheets inside that shine where they are met at a slant.
+  for(int i=0;i<2;i++){
+   vec3 m=normalize(sin(own*vec3(1.3,2.1,3.7)+float(i)*vec3(2.,4.1,1.7)));
+   float s2=(.28*sin(own*5.+3.*float(i))-dot(m,p))/dot(m,d);
+   if(s2>0.&&s2<t){
+    vec3 z=p+d*s2;float tear=texture(grain,z.xy*.33+z.z*.4+own*.17).g;
+    float sheet=smoothstep(.5,.62,tear+.22*length(z)/H-.12)*(.25+.75*pow(1.-abs(dot(m,d)),2.));
+    vec3 hue=.6+.4*cos(6.2832*(dot(m,d)*2.+tear*2.+vec3(0.,.33,.67)));
+    c+=glow1*hue*sheet*.42;a+=sheet*.22;
+   }
+  }
+  // Frost creeps in from the edges and goes first.
+  float frost1=smoothstep(.62,1.05,mid2+.7*(b1.r-.5)+.35*(a1.g-.5))*smoothstep(.35,.95,frozen);
+  c+=vec3(.9,.96,1.)*fall1(n,N,home,room,open)*frost1*.5;a+=frost1*.42;
+  float f=.04+.75*pow(1.-turned,4.);
+  c+=sky(out1,.05)*f+window(out1,.04)*.1+key.rgb*(.9*pow(max(0.,dot(out1,SUN)),90.)+.12*pow(max(0.,dot(out1,SUN)),9.));
+  a=clamp(a+f*.8,0.,.92);
+  float under=smoothstep(.03,-.05,home.z);
+  a*=mix(1.,.55,under)*smoothstep(0.,.14,frozen);
+  color=vec4(stored(c/max(.12,a+.1)),a*cover);
+ }`,encloses(false));
  // A block of ice round whatever stands there: deep turquoise, chipped at the
  // corners, cleft down its sides, a crisp white line along every edge, and a
  // crust of white ice that ends in points. Faces are smooth and a little
@@ -702,21 +770,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   }
   a*=mix(1.,.6,smoothstep(.03,-.05,home.z))*smoothstep(0.,.14,frozen);
   color=vec4(stored(c),a*cover);
- }`,outline(upright.replaceAll('IO','out')+`
- flat out float frozen;`,`
-  frozen=max(0.,-texelFetch(pieces,ivec2(bead,26),0).w);
-  if(frozen<=0.){gl_Position=vec4(2.);return;}
-  candle=texelFetch(pieces,ivec2(bead,18),0);
-  bool stood=style.x>16.5||style.x==15.;
-  vec3 E=cross(U,V);
-  float lean=stood?candle.x:0.,turn1=stood?candle.y+.5*sin(wish.x*2.4):0.;
-  vec3 rise=-.9*V+.436*E,front=.9*E+.436*V,X=cos(lean)*U-sin(lean)*rise,Y=sin(lean)*U+cos(lean)*rise;
-  B=mat3(cos(turn1)*X-sin(turn1)*front,Y,sin(turn1)*X+cos(turn1)*front);
-  if(!stood){
-   vec4 spun=texelFetch(pieces,ivec2(bead,3),0);
-   B=mat3(turn(spun,vec3(1.,0.,0.)),turn(spun,vec3(0.,1.,0.)),turn(spun,vec3(0.,0.,1.)));
-  }
-  across=U*B;down=V*B;start=E*B*2.;ahead=-E*B;lampward=SUN*B;`,'1.72'));
+ }`,encloses(true));
  // What drifts down over the water, or lies on it: leaves, petals, clover and
  // hearts. Bats cross instead.
  const drifting=g.pass(common+lighting+cutouts+`
@@ -879,5 +933,5 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   spark=vec4(mix(hue,vec3(1.,.95,.85),exp(-7.*t))*(2.2+5.*exp(-6.*t))*gone*glint*sparks,wide/(.5*len+wide));
   gl_Position=vec4(q/bounds,0.,1.);
  }`);
- return {pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
+ return {pumpkins,eggs,tombs,idols,drinks,specimens,ice,clearIce,drifting,iron,rockets}
 }

@@ -310,7 +310,7 @@ const toys=createToybox({send,changed(){
  sandbox.refresh();wakeBowl();keepBowl()
 }});
 const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,changed(key,value){
- if(key==='count'){if(session)toys.fill(value,sandbox.anywhere)}
+ if(key==='count'){if(session){toys.fill(value,sandbox.anywhere);toys.dress(season())}}
  else if(key==='magnets'){if(session)toys.magnetise(value/100)}
  else if(key==='level'){if(mode==='live')session.output.gain.setTargetAtTime(gain(),session.ctx.currentTime,.09)}
  else if(key==='drone')send({drone:droneGain()});

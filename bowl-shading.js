@@ -107,7 +107,8 @@ function bowlShaders(g){
  // How wide a piece is where it stands in the water, against its ball.
  float girth(float kind){return kind>16.5?float[7](.92,.74,.62,.5,.6,.6,.7)[int(kind-16.5)]:1.;}
  // Half the side of the ice round a piece, in radii of what it holds.
- float iceHalf(int i){float ice=max(0.,-texelFetch(pieces,ivec2(i,26),0).w);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
+ float iced(int i){float v=max(0.,-texelFetch(pieces,ivec2(i,26),0).w);return v>2.?v-2.:v;}
+ float iceHalf(int i){float ice=iced(i);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
  // Its own number, for grain and marks; the mark and dye asked for, below
  // zero for whatever it was born with; and how strongly it glows.
  vec4 look(int i){return texelFetch(pieces,ivec2(i,12),0);}
