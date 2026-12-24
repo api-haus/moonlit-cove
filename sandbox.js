@@ -21,12 +21,18 @@ for(const [i,title,icon] of drawnMarks.slice(2))
 const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
 const drawnIces=[drawnMarks[0],[-2,'No ice','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
  [1,'In a block of ice','<path d="M4 7.500 12 3l8 4.500v9L12 21l-8-4.500ZM4 7.500l8 4.500 8-4.500M12 12v9"/>']];
-const drawnHats=[drawnMarks[0],[-2,'No hat','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
+const drawnHats=[drawnMarks[0],[-2,'Bare head','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
  [1,'Top hat','<path d="M4 18c5 2 11 2 16 0M7.500 18 7 6c3-1.500 7-1.500 10 0l-.5 12M7.400 14c3 1 6 1 9.200 0"/>'],
  [2,'Santa hat','<path d="M6 16c1-8 5-12 9-11 3 1 4 4 4 7"/><circle cx="19" cy="14" r="2"/><path d="M4.500 16.500h13v3.500h-13ZM17 16.500 14 9"/>'],
  [3,'Leprechaun hat','<path d="M3 18h18M7 18 8 6h8l1 12M7.300 14h9.400"/><rect x="10" y="12" width="4" height="4"/>'],
  [4,'Witch hat','<path d="M2 18c6 2.500 14 2.500 20 0M6.500 18 11 5l5 1-3 2 4.500 10M7.500 15c3 1 6 1 9 0"/>'],
  [5,'Straw hat','<ellipse cx="12" cy="16" rx="10" ry="3.500"/><path d="M6.500 15.500C6.500 9 8 7 12 7s5.500 2 5.500 8.500M6.700 13c3 1.500 7.600 1.500 10.600 0"/>']];
+const drawnHair=[[6,'Great swoop','<path d="M6 19c-4 0-5-5-3-8C4 6 8 4 12 5c1-4 9-3 9 1 0 2-1 3-2 4 2 2 2 5 1 9-1-3-3-5-5-6 0 2 0 3-1 5-2-2-3-3-4-5-2 1-2 3-2 5 0 1-1 1-2 1Z"/>'],
+ [7,'Quiff','<path d="M4 17C2 9 7 4 13 4s9 4 7 8c-3-2-6-2-8 0-2 0-3 2-3 5-2-1-3-2-3-4Z"/><circle cx="18" cy="5" r="2.500"/>'],
+ [8,'Bob','<path d="M8 20c-2 1-5 0-5-2C2 9 6 4 12 4s10 5 9 14c0 2-3 3-5 2V12c-2 0-3-1-4-2-1 1-2 2-4 2Z"/>'],
+ [9,'Dripping locks','<path d="M5 9c1-7 13-7 14 0M5 9v8M9 7v5M13 7v7M19 9v7"/><circle cx="5" cy="19" r="2"/><circle cx="9" cy="14" r="1.500"/><circle cx="13" cy="16" r="1.500"/><circle cx="19" cy="18" r="2"/>'],
+ [10,'Spikes','<path d="M4 20 2 14l4 1-2-7 5 4 0-8 4 6 4-6 0 8 5-3-2 7 3 0-3 4"/>'],
+ [11,'Two buns','<circle cx="6" cy="8" r="4"/><circle cx="18" cy="8" r="4"/><path d="M4 20c0-6 3-9 8-9s8 3 8 9M12 11c2 2 1 4-1 4"/>']];
 const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
 // Whole bowls to start from.
 const bowls=[
@@ -259,7 +265,8 @@ function createSandbox({host,water,toys,controls,playing}){
   tile('','Its own colour',p=>p.tint==null,()=>edit({tint:null},'tint'),'--dot:conic-gradient(#ab6b42,#99413d,#21705d,#557795,#ab6b42)'),
   ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16)},'tint'),'--dot:'+c)));
  const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));
- const hats=make('div',{class:'tiles marks'},...drawnHats.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),hatted=make('h3',{},'Hat');
+ const hats=make('div',{class:'tiles marks'},...drawnHats.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),hatted=make('h3',{},'Hat'),
+  cuts=make('div',{class:'tiles marks'},...drawnHair.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),haired=make('h3',{},'Hair');
  const ices=make('div',{class:'tiles marks'},...drawnIces.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.ice===v,()=>edit({ice:v},'ice')))),iced=make('h3',{},'Ice');
  const inks=make('div',{class:'tiles dots'},...dyes.map(([v,title,dot])=>tile('',title,p=>p.dye===v,()=>edit(p=>({dye:v,mark:p.mark===-2?-1:p.mark}),'dye'),'--dot:'+dot)));
  const bar=(field,options)=>(parts[field]=createBar({id:'ball-'+field,home:null,value:options.min,...options})).row;
@@ -270,7 +277,7 @@ function createSandbox({host,water,toys,controls,playing}){
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
    kinds,stones,colours,
-   hatted,hats,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
+   hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
    bar('weight',{name:'Weight',min:-3,max:3,step:.1,show:v=>v?'×'+(2**v).toFixed(v<0?2:1):'Natural',home:0,change:v=>edit({weight:2**v},'weight')}),
@@ -283,11 +290,11 @@ function createSandbox({host,water,toys,controls,playing}){
   const p=toys.get(picked);
   if(!p){pick(null);return}
   heading.textContent=p.kind===9?gemstones[stoneOf(p)].name:beadKinds[p.kind].name;
-  stones.hidden=p.kind!==9;hatted.hidden=hats.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=p.kind===slimeKind||p.kind===soapKind;
+  stones.hidden=p.kind!==9;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=p.kind===slimeKind||p.kind===soapKind;
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));
-  for(const group of [kinds,stones,colours,hats,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,stones,colours,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

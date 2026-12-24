@@ -1714,11 +1714,16 @@ function bowlShaders(g){
   float line=.09+.03*sin(4.*p.x+clock*1.3+own);
   c=mix(c,c*.4+near*.5+col*.12,smoothstep(line+.03,line-.05,p.y));
   c+=cool*exp(-sq((p.y-line)*32.))*(.35+.65*max(0.,.6-.4*n.x))*.6;
-  // Out in space a little frost creeps in from its outline.
-  float cold=grown(16.5,19.);
-  if(cold>0.){
+  // Out in space a little frost creeps in from its outline. With time it grows
+  // in ferns over all of it but the eyes, up from the foot and down from the crown.
+  float cold=grown(16.5,19.),ice1=jelly.y;
+  if(cold+ice1>0.){
    vec4 fern=texture(grain,p.xy*.55+own),fine=texture(grain,p.xy*2.3+p.z*.7);
    float rime=smoothstep(.5,.95,1.-facing+.5*(fern.r-.5)+.45*(fine.g-.5));
+   float clear1=smoothstep(.2,.38,length(vec2(abs(wide)-.47,high-.04)))*smoothstep(.1,.3,length(vec2(wide,high+.17)));
+   float grow=1.5*ice1-.62+.42*abs(p.y-.95)+.9*(fern.r-.5)+.7*(fine.g-.5)-.35*abs(fern.g-.5);
+   rime=max(rime,smoothstep(.0,.34,grow)*(.55+.45*fine.b)*clear1*step(.001,ice1));
+   cold=max(cold,min(1.,3.*ice1));
    vec3 icy=(key.rgb*.5+near*.6+mix(vec3(.4),vec3(.1,.13,.3),night))*vec3(.8,.93,1.)*(.55+.9*fine.r);
    c=mix(c,icy,rime*.62*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
   }
@@ -2210,7 +2215,7 @@ function bowlShaders(g){
  void main(){
   place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
   which=texelFetch(pieces,ivec2(bead,26),0).w;
-  if(which<.5){gl_Position=vec4(2.);return;}
+  if(which<.5||which>5.5){gl_Position=vec4(2.);return;}
   jelly=texelFetch(pieces,ivec2(bead,18),0);
   own=wish.x*2.399;
   // Half the top hats are stovepipes.
@@ -2696,5 +2701,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }

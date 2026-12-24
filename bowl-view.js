@@ -334,7 +334,7 @@ async function createBowlView(canvas){
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
- const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1);params.floes=ice.at;
+ const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
@@ -590,8 +590,10 @@ async function createBowlView(canvas){
      hang[5]+=(260*(1+.03*Math.sin(2.1*params.clock+piece.look)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
+    // Out in space it freezes over in some two minutes. Nearer, it thaws in ten seconds.
+    chill[i]=memory.fresh[i]?0:Math.max(0,Math.min(1,chill[i]+dt1*(params.zoom>17?1/130:-1/10)));
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
-    stones.set([reach(hang[0]-x),0,Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
+    stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
    }
    if(kind===glowKind||kind===lampKind){
     // Plastic fills up in the light and runs down in the dark, and a knock
@@ -726,7 +728,7 @@ async function createBowlView(canvas){
    gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
    params.first=0;
-   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)g.draw(shader.crests,params.stand,params,n,6);params.first+=n});
+   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6);params.first+=n});
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
   }
   if(params.half1!==1){
@@ -826,7 +828,7 @@ async function createBowlView(canvas){
   const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens],laid1=row(16);
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
-   if(n&&i%kindsApart===4)g.draw(shader.hats,scene,params,n,6);
+   if(n&&i%kindsApart===4)for(const worn1 of [shader.hats,shader.locks])g.draw(worn1,scene,params,n,6);
    if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,scene,params,n,30);
    params.first+=n
   });

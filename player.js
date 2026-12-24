@@ -16,7 +16,7 @@ const tint=()=>world.character/100;
 const send=message=>session?.node?.port.postMessage(message);
 // What the kernel needs to know about the bowl as a whole.
 const bowlTuning=()=>({viscosity:world.viscosity*(session?.palette.flow??1),
- ...Object.fromEntries(['scale','floorRelief','current','girth','room','water','waterTone','woodVolume','woodPitch','woodSpread'].map(key=>[key,world[key]]))});
+ ...Object.fromEntries(['scale','floorRelief','current','girth','room','water','waterTone','woodVolume','woodPitch','woodSpread','slimeVoices'].map(key=>[key,world[key]]))});
 // What the calendar, or the dial, says of the season. Looked up once a minute.
 let felt,feltAt='';
 function season(){

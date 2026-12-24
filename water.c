@@ -234,7 +234,7 @@ void init(double rate,U key,float tint,double timer){
  // Independent phase initialisation preserves the old sequence of waves.
  U other=seed^0x19c027;
  for(int i=32;i<PIPES;i++)pipes[i].phase=rand1(&other);
- beachInit(key);rimInit(key);ambienceInit(key);
+ beachInit(key);rimInit(key);slimeInit(key);ambienceInit(key);
  cycle();turn();
 }
 void tint(float value){request=value<0?0:value>1?1:value;}

@@ -218,6 +218,7 @@ class NightWater extends AudioWorkletProcessor{
     e.bowlCurrent(m.current/100*(1-.35*far));
     e.bowlGirth(m.girth/100);
     e.bowlMix(m.woodVolume/100,wet);
+    e.slimeVoices((m.slimeVoices??100)/100);
     e.waterBed(wet,2**tone,2**(.8*tone),1+m.waterTone/100);
     const centers=this.ids.map((_,i)=>e.woodCenter(i)),order=centers.slice().sort((a,b)=>a-b),mid=(order.length-1)/2;
     const median=Math.sqrt(order[Math.floor(mid)]*order[Math.ceil(mid)]),spread=m.woodSpread/100-1;

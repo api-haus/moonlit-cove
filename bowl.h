@@ -10,7 +10,7 @@ typedef struct {
 typedef struct {
  float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
  float slip,filmLoss,edgeGain,hardness;
- int release,material,polarity,charge,still,out; // out: 1 on its way over the rim, 2 past it
+ int release,material,polarity,charge,still,out,called; // out: 1 on its way over the rim, 2 past it
  float weight,bounce,lowered,draw[3],homeX,homeY;
  double flipAt;
  U fieldSeed;
@@ -105,6 +105,7 @@ static float open1; // From 0 on the water to 1 in space, where the pool is a pl
 static float climb[PIECES];
 static float rough; // Shaken or stirred hard just now. Left alone, a bowl keeps its pieces.
 static int roams; // Whether the ball in hand has been over the pool since it was taken.
+#include "slime.h"
 // A stroke entrains air. Small pockets detach in groups as the film
 // breaks. Schedule them on the sample clock, between the physics ticks.
 enum { POCKETS=40 };
@@ -313,7 +314,7 @@ void stir(float x,float y,int down){
  if(held){
   dragX+=x-px;dragY+=y-py;
  }else foam+=.12f;
- px=x;py=y;held=1;
+ px=x;py=y;held=1;stirred=t;
 }
 // Preserve where the pointer met the bead instead of snapping its center.
 void grabBead(int i,float x,float y){
@@ -555,7 +556,8 @@ static void roam(int i,float ux,float uy){
    float least=outward?.34f:-.34f,more=outward?(go<least?least-go:0):(go>least?least-go:0);
    *vx+=.12f*more*nx;*vy+=.12f*more*ny;
   }
-  if(d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=0;
+  if(b->material==SLIME&&!b->called&&i!=grabbed&&d>.047f&&outward){b->called=1;cry(i,__builtin_sqrtf(*vx**vx+*vy**vy));}
+  if(d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
   else if(d>.094f+.8f*p->r){b->out=2;if(open1<.5f)plop(i,1);}
   return;
  }
@@ -726,7 +728,7 @@ static void poolStep(void){
    }
   }
  }
- uncrowd();
+ uncrowd();chat();
  for(int i=0;i<beadCount;i++){
   directPan[i]=screenPan(poses[i].x,poses[i].y);
   directDepth[i]=poses[i].y/halfY;
@@ -775,6 +777,14 @@ static void bowlFrame(float *sea){
  ping*=.52f*woodGain;
  if(spatialMix)placeHit(ping,lipPan,lipDepth,&mono,&side,&far,&wide);
   else{mono+=ping;side+=lipPan*ping;}
+ slimeGain=approach(slimeGain,slimeGoal,mixStep);
+ for(int k=0;k<MOUTHS;k++){
+  Mouth *m=mouths+k;
+  if(m->loud<=0)continue;
+  float call=.02f*slimeGain*utter(m,grit);
+  if(spatialMix)placeHit(call,m->pan,m->depth,&mono,&side,&far,&wide);
+  else{mono+=call;side+=m->pan*call;}
+ }
  for(int i=0;i<POCKETS;i++){
   Pocket *p=bubbles+i;
   if(p->level+p->jet<.000001f)continue;
