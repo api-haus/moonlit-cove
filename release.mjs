@@ -16,7 +16,6 @@ const processor = await transform(standalone.match(worklet)[2], buildOptions);
 let page = standalone.replace(worklet, (_, start, source, end) => start + processor.code.trim() + end);
 page = page.replace('</title>', `</title>
 <meta name="description" content="A tropical night by the sea. Listen to an endless soundscape of soft surf and slowly shifting harmonics.">
-<meta name="robots" content="noindex">
 <meta name="copyright" content="${license}">
 <link rel="canonical" href="https://api.haus/">
 <meta property="og:type" content="website">
