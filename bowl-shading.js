@@ -158,10 +158,10 @@ function bowlShaders(g){
  const vec2 SLANT=vec2(.347,.417);
  vec3 lamp(){return mix(vec3(1.25,1.08,.86),vec3(.92,.34,1.5),night);}
  vec3 absorb(){return mix(vec3(1.9,.62,.3),vec3(2.3,1.25,.42),night);}
- // A basin: relief on the bed, and a fillet where the bed meets the wall.
+ // Relief on the bed, shallower towards the fence.
  float basin(vec2 p){
   float lift=clamp(1.+wall(p)/.42,0.,1.);
-  return (.3+.62*depthAt(p))*sqrt(max(.03,1.-lift*lift));
+  return (.3+.62*depthAt(p))*sqrt(1.-.8*lift*lift);
  }
  // The same, drawn once: slope of the bed, then its depth.
  vec3 bed(vec2 p){return textureLod(ground,.5+.48*p/bounds,0.).xyz;}
@@ -197,6 +197,8 @@ function bowlShaders(g){
  }
  // Discs of uneven size at uneven places, from a tile drawn once.
  float bubble(vec2 q){return texture(cells,q/32.).r;}
+ // How high the lagoon stands over its mean, a wave of that height on it.
+ float tide(vec2 p,float wave){return .011*sin(clock*.6+dot(p,vec2(2.3,-1.7)))+.005*sin(clock*1.07+5.*p.x-3.*p.y)+.012*(wave-.5);}
  vec2 eddy(vec2 p){
   return texture(grain,p*.46+vec2(.016,-.011)*clock).rg-.5;
  }
@@ -350,7 +352,7 @@ function bowlShaders(g){
    bounce+=painted(i)*night*(direct.b+incoming.b)*.3*(dye(chance(float(i)*7.))+dye(chance(float(i)*7.+1.)));
    if(kind==9.){
     float turn=atan(radial.y,radial.x)-finish(i).y;
-    bounce+=spectrum(fract(turn*.9549))*(direct.b+.5*incoming.b+.08)*.34;
+    bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
@@ -499,8 +501,7 @@ function bowlShaders(g){
  uniform sampler2D contacts;
  void main(){
   vec2 p=plane(uv*2.-1.);
-  if(wall(p)>.03){color=vec4(0);return;}
-  vec4 f=fluid(p);
+  vec4 f=fluid(p)*exp(-7.*max(0.,wall(p)));
   const float e=.016;
   vec2 rise=vec2(fluid(p+vec2(e,0.)).b-fluid(p-vec2(e,0.)).b,fluid(p+vec2(0.,e)).b-fluid(p-vec2(0.,e)).b)*(.3/(2.*e));
   rise/=sqrt(1.+3.*dot(rise,rise));
@@ -512,7 +513,7 @@ function bowlShaders(g){
 
  // All that lies below, at two fifths of the resolution: the refraction softens it anyway.
  const under=g.pass(common+lighting+`
- uniform sampler2D contacts,volume,skin;
+ uniform sampler2D contacts,volume,skin,coast;
  // Fine sand combed by the current, with a few grains of mica in it.
  vec3 sand(vec3 at,vec2 tilt,float open,vec3 prism){
   vec2 q=at.xy;
@@ -535,11 +536,14 @@ function bowlShaders(g){
  void main(){
   vec2 p=plane(uv*2.-1.);
   float d=wall(p);
-  if(d>.03){color=vec4(0);return;}
-  vec4 wet=texture(contacts,tank(p)),f=fluid(p),film=texture(skin,uv);
+  vec4 film=texture(skin,uv);
+  // Past the rim, only the light that the lagoon's own waves focus, and how
+  // deep it stands.
+  if(d>.1){vec3 net=caustic(p*1.35+.1*film.xy,vec2(.005));color=vec4(.5+3.1*net*net,tide(p,film.z)-texture(coast,uv).a);return;}
+  vec4 wet=texture(contacts,tank(p)),f=fluid(p);
   vec2 tilt=film.xy-.55*wet.ba;
   // The water climbs every edge it touches.
-  if(d>-.2)tilt+=.5*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(d*30.);
+  if(d>-.2)tilt+=.18*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(-abs(d)*30.);
   vec2 slope=viewSlope(p,tilt);
   vec3 hit=descend(p,slope);
   vec2 top=hit.xy-SLANT*hit.z;
@@ -583,31 +587,15 @@ function bowlShaders(g){
   float edge=1.1-.8*amount;
   return smoothstep(edge,edge+.32,body)*smoothstep(.08,.22,amount);
  }
- vec3 lip(vec2 p,float d){
-  float t=d*24.;
-  vec2 v=p/bounds;
-  float grainy=texture(grain,p*3.).r;
-  float glint=.55+.45*sin(5.*v.x+2.*v.y+grainy*.46);
-  vec3 gold=mix(vec3(.33,.14,.09),vec3(1.,.82,.48),glint);
-  float grainLine=sin(35.*t+grainy*2.+1.5*sin(9.*v.x+12.*v.y));
-  float bevel=exp(-sq((t-.81)*1.32));
-  vec3 wood=vec3(.32,.125,.063)*(.51+grainy*.73+.18*grainLine);
-  wood=mix(wood,vec3(.127,.021,.113)*(.74+.23*grainLine+grainy),night);
-  vec3 sheen=mix(gold,vec3(.38,.14,.57),night);
-  vec3 finishLight=sheen*(.26*exp(-sq((t-.73)*3.))+.46*exp(-sq((t-.95)*16.))
-                    +.17*exp(-sq((t-.37)*21.)));
-  vec3 gleam=mix(vec3(.04,.23,.33),vec3(.18,.024,.63),night);
-  return wood*bevel+finishLight+gleam*exp(-sq(t*4.))+vec3(.009,.004,.026);
- }
  void main(){
   vec2 p=plane(uv*2.-1.);
   float d=wall(p);
-  if(d>0.){color=vec4(linear(lip(p,d)),1.);return;}
+  if(d>.1){color=vec4(0);return;}
   vec4 wet=texture(contacts,tank(p));
   vec4 film=texture(skin,uv);
   vec2 tilt=film.xy-.55*wet.ba;
   // The water climbs every edge it touches.
-  if(d>-.2)tilt+=.5*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(d*30.);
+  if(d>-.2)tilt+=.18*vec2(wall(p+vec2(.01,0.))-d,wall(p+vec2(0.,.01))-d)*100.*exp(-abs(d)*30.);
   vec4 deep=texture(under,uv);
   float foam1=film.w>.08?lace(p,cubic(swirl,tank(p)).rg,film.w):0.;
   float shaft=.3+.7*exp(-sq((.62*p.x+.43*p.y+.21)*1.3));
@@ -626,7 +614,7 @@ function bowlShaders(g){
   // What comes along the water from where the wave looks.
   vec3 near=diffuse(p+tilt*.12+r.xy*.12),there=diffuse(p);
   c+=near*(.05+1.1*dot(tilt,tilt));
-  float ring=wet.g+.55*exp(d*46.);
+  float ring=wet.g+.3*exp(-abs(d)*46.);
   c+=ring*(near*.8+there*.5)*(.35+1.6*max(0.,dot(tilt,-SUN.xy)));
   // Foam stands proud of the water and scatters whatever lands on it.
   float puff=.55+.45*clamp(.5-2.*dot(tilt,-SUN.xy),0.,1.);
@@ -664,7 +652,7 @@ function bowlShaders(g){
   float weave=.45+1.7*caustic(hit.xy-SLANT*hit.z,vec2(0)).g;
   vec3 light=diffuse(b.xy+SLANT*b.w);
   // The water lays this on after its own absorption.
-  color=vec4(sum*weave*(.2+1.4*dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.3*out1)*mix(.9,.75,night),0.);
+  color=vec4(sum*mix(vec3(1.),2.2*pigment(bead).rgb,step(.5,texelFetch(pieces,ivec2(bead,14),0).a))*weave*(.2+1.4*dot(light,vec3(.3,.3,.6)))*(.5+4.*b.w)*exp(-.3*out1)*mix(.9,.75,night),0.);
  }`,quad.replace('QUAD','finish(bead).x==9.?project(vec3(b.xy+SLANT*.5+uv*(b.w*3.6+.3),-.5)):vec2(2)'));
  // The part of each piece that surely hides what is behind it. Drawn to depth
  // alone, so what lies below is never shaded.
@@ -958,20 +946,20 @@ function bowlShaders(g){
   return sum*(key.rgb*mix(vec3(.45,.65,.8),vec3(.55,.65,.9),night)+around);
  }
  float swell(float d){float t=clamp(d/.17,0.,1.);return sqrt(t*(2.-t));}
- // A cut stone: thirteen pairs of parallel facets, polished flat.
- const vec4 CUT[13]=vec4[13](
-  vec4(1,0,0,.9),vec4(0,1,0,.9),vec4(0,0,1,.84),
-  vec4(.7071,.7071,0,.93),vec4(.7071,-.7071,0,.93),vec4(.7071,0,.7071,.91),
-  vec4(-.7071,0,.7071,.91),vec4(0,.7071,.7071,.91),vec4(0,-.7071,.7071,.91),
-  vec4(.5774,.5774,.5774,.93),vec4(-.5774,.5774,.5774,.93),vec4(.5774,-.5774,.5774,.93),vec4(-.5774,-.5774,.5774,.93));
+ // A cut stone: thirteen pairs of parallel facets, polished flat. Every stone
+ // has the same directions and cuts each pair to a depth of its own.
+ const vec3 CUT[13]=vec3[13](vec3(1,0,0),vec3(0,1,0),vec3(0,0,1),
+  vec3(.70711,.70711,0),vec3(.70711,-.70711,0),vec3(.70711,0,.70711),vec3(-.70711,0,.70711),vec3(0,.70711,.70711),vec3(0,-.70711,.70711),
+  vec3(.57735),vec3(-.57735,.57735,.57735),vec3(.57735,-.57735,.57735),vec3(-.57735,-.57735,.57735));
+ vec4 W[4];
  vec2 facets(vec3 o,vec3 d,out vec3 enter){
   vec2 t=vec2(-1e3,1e3);
   for(int i=0;i<13;i++){
-   float a=dot(CUT[i].xyz,o),b=dot(CUT[i].xyz,d);
+   float a=dot(CUT[i],o),b=dot(CUT[i],d);
    b=abs(b)<1e-4?1e-4:b;
-   float s=b>0.?1.:-1.,x=(-s*CUT[i].w-a)/b,y=(s*CUT[i].w-a)/b;
-   if(x>t.x){t.x=x;enter=-s*CUT[i].xyz;}
-   t.y=min(t.y,y);
+   float s=b>0.?1.:-1.,w=s*W[i>>2][i&3],x=(-w-a)/b;
+   if(x>t.x){t.x=x;enter=-s*CUT[i];}
+   t.y=min(t.y,(w-a)/b);
   }
   return t;
  }
@@ -979,10 +967,19 @@ function bowlShaders(g){
  float through(vec3 o,vec3 d,out vec3 leave){
   float t=1e3;
   for(int i=0;i<13;i++){
-   float b=dot(CUT[i].xyz,d),x=(CUT[i].w-sign(b)*dot(CUT[i].xyz,o))/max(abs(b),1e-4);
-   if(x<t){t=x;leave=sign(b)*CUT[i].xyz;}
+   float b=dot(CUT[i],d),x=(W[i>>2][i&3]-sign(b)*dot(CUT[i],o))/max(abs(b),1e-4);
+   if(x<t){t=x;leave=sign(b)*CUT[i];}
   }
   return t;
+ }
+ // From a spot on facet n to the nearest edge.
+ float seam(vec3 o,vec3 n){
+  float near=1e3;
+  for(int i=0;i<13;i++){
+   float g=dot(CUT[i],n);
+   if(g*g<.995)near=min(near,(W[i>>2][i&3]-sign(g)*dot(CUT[i],o))*inversesqrt(max(1e-4,1.-g*g)));
+  }
+  return near;
  }
  // The nearest pieces, as patches of their own colour.
  vec4 beside(vec3 from,vec3 d){
@@ -1031,6 +1028,78 @@ function bowlShaders(g){
   c=mix(c,c*vec3(1.15,1.5,.95)+bright*vec3(.03,.05,.05),night);
   return c*(1.-fresnel)*mix(vec3(.92,.98,1.),vec3(.86,.95,1.),night)*1.25+beyond(home,room*reflect(d,n))*fresnel;
  }
+ vec4 stoneRow(int k){return texelFetch(pieces,ivec2(bead,18+k),0);}
+ float own(vec3 facet){return fract(sin(dot(facet,vec3(127.1,311.7,74.7))+wish.x)*43758.5453);}
+ // The length of a ray inside a ball about the centre, stretched on its axis.
+ float inside(vec3 o,vec3 d,float axis,float size){
+  o-=(1.-axis)*dot(o,CUT[9])*CUT[9];d-=(1.-axis)*dot(d,CUT[9])*CUT[9];
+  float a=dot(d,d),h=dot(o,d),q=h*h-a*(dot(o,o)-size*size);
+  return q>0.?2.*sqrt(q)/a:0.;
+ }
+ // Coloured glass in zones, after the crystals of the Raycat quarry. A ray
+ // runs through the rind, a clear band and a heart with rough facets of its
+ // own. The rind fades with the length of glass crossed, so thin edges stay
+ // pale and the middle deepens. Light that has wandered about between the two
+ // surfaces comes back as milk.
+ vec3 gem(float bend,float axis,vec3 o,vec3 n,vec3 home,mat3 room){
+  vec4 heart=stoneRow(4),band=stoneRow(5),rind=stoneRow(6),milk=stoneRow(7);
+  vec3 d=-cross(Lu,Lv),back,inner;
+  float mine=own(n),near=seam(o,n),pixel=fwidth(at.x);
+  // Each face swells a little, so that lamps slide over it.
+  vec3 m=normalize(n+rind.w*sin(o*vec3(9.,8.,7.)+6.28*vec3(mine,fract(mine*7.),fract(mine*31.))));
+  vec3 way=refract(d,m,bend);
+  float run=through(o,way,back);
+  // The heart is the same crystal, smaller and set another way.
+  const mat3 SET=mat3(0.7861,0.5582,-0.2654,-0.4874,0.8239,0.2893,0.3801,-0.0980,0.9197);
+  vec2 core=facets(SET*o/heart.w,SET*way/heart.w,inner);
+  core=core.y>max(core.x,0.)?min(max(core,0.),run):vec2(run*.5);
+  inner=inner*SET;
+  float deep=core.y-core.x,wide=clamp(inside(o,way,axis,band.w),deep,run);
+  vec3 tint=exp(-(rind.rgb*(run-wide)+band.rgb*(wide-deep)+heart.rgb*deep));
+  vec3 lampward=sun,lit=key.rgb,glow1=diffuse(home.xy);
+  // How far the lamp's light comes through the glass to where the heart
+  // begins, and what is left of it.
+  vec3 q=o+way*core.x;
+  float h=dot(q,lampward),path=-h+sqrt(max(0.,h*h+1.-dot(q,q)));
+  vec3 fed=exp(-(rind.rgb*.35+band.rgb*.3)*path-.25*path);
+  float held=smoothstep(0.,.1,deep),face=.5+.5*dot(inner,lampward),its=own(inner);
+  vec3 blush=exp(-heart.rgb*1.4)*held*(.15+.85*face*face)*(.35+1.3*its);
+  // The far facet and what lies past it.
+  float gather=.5-.5*dot(back,lampward),far=own(back);
+  vec3 leave=refract(way,-back,1./bend);
+  leave=dot(leave,leave)>.5?leave:reflect(way,back);
+  float across=.15*far-dot(back,lampward),crescent=smoothstep(.15,.75,across)*(1.-smoothstep(.85,1.05,across));
+  vec3 clear=tint*(beyond(home,room*leave)*(.14+.9*far*far+1.3*smoothstep(.45,.95,gather))+.3*crescent*lit)*mix(1.,.45+1.1*its,held)*1.15;
+  vec3 wandered=pow(tint,vec3(.55))*milk.rgb*(lit*(.05+.24*sq(max(0.,.45+.55*dot(m,lampward))))+glow1*.35);
+  vec3 c=mix(clear,wandered,1.-exp(-milk.w*run));
+  c+=blush*(lit*.38+glow1*.3)*fed*pow(tint,vec3(.45))*(.28+1.6*pow(max(0.,dot(reflect(way,inner),lampward)),12.));
+  // The violet lamp wakes a glow of the stone's own colour.
+  c+=night*ultra*wish.w*(.1*key.b+.3*dot(glow1,vec3(.1,.2,.7)))*pow(tint,vec3(.7))*milk.rgb*(.05+.8*far*far+.9*held*face*its);
+  float facing=max(0.,-dot(d,m)),fresnel=.06+.94*pow(1.-facing,5.);
+  vec3 mirror=reflect(d,m);
+  // Faces turned from the lamp stand darker, and give the stone its form.
+  c=c*(1.-fresnel)*(.5+.75*max(0.,dot(m,lampward)))*(1.+.25*exp(-10.*near))+beyond(home,room*mirror)*fresnel*1.6;
+  c+=lit*step(mine,.25)*.5*smoothstep(.9,.985,dot(mirror,lampward));
+  // A hair of light along each edge.
+  float hair=(1.-smoothstep(0.,.006+1.2*pixel,near))*min(1.,.016/(.016+pixel));
+  return c+hair*.24*sq(.6+.5*dot(m,lampward))*mix(c/max(.001,max(c.r,max(c.g,c.b))),vec3(1.),.6)*dot(lit+glow1,vec3(.33));
+ }
+ // Bismuth: square terraces sunk into each face, under oxide in the colours
+ // of thin films.
+ vec3 metal(vec3 o,vec3 n,vec3 home,mat3 room){
+  vec3 d=-cross(Lu,Lv);
+  float mine=own(n),near=seam(o,n),pixel=fwidth(near);
+  float stair=near*(9.+4.*mine),level=floor(stair),part=stair-level;
+  float rim=smoothstep(.72,.8,part)*smoothstep(.35,.12,pixel*11.);
+  // The riser of each step faces its middle.
+  vec3 away=normalize(o-n*dot(o,n)+1e-4),m=normalize(n-rim*away*.9+stoneRow(6).w*sin(o*17.+6.*mine));
+  float facing=max(0.,-dot(d,m)),phase=.33*mine+.13*level+.55*(1.-facing)+.1*sin(5.*dot(o,vec3(1.,.7,.4))+wish.x);
+  vec3 film=.5+.5*cos(6.2832*(phase+vec3(0.,.34,.62)));
+  film=mix(vec3(.62,.56,.55),film*film*1.35,.8);
+  float shut=.45+.55*smoothstep(0.,.5,near*3.+.3*part);
+  vec3 light=beyond(home,room*reflect(d,m))*1.25+key.rgb*(.1+.5*pow(max(0.,dot(reflect(d,m),sun)),10.)+.28*max(0.,dot(m,sun)))+diffuse(home.xy)*.35;
+  return film*light*shut;
+ }
  void main(){
   int kind=int(style.x);
   float seat=key.a;
@@ -1038,11 +1107,18 @@ function bowlShaders(g){
   float dist=dot(at,at),cover;
   if(kind==9){
    vec3 enter,o=at.x*Lu+at.y*Lv;
+   int skin=int(shade.a);
+   for(int k=0;k<4;k++)W[k]=stoneRow(k);
+   // Set a little off the middle.
+   o-=W[3].yzw;
    vec2 t=facets(o,-Le,enter);
    cover=smoothstep(0.,max(fwidth(t.y-t.x),.001),t.y-t.x);
    if(t.y<=t.x){color=vec4(0);return;}
    ball=at.x*U+at.y*V-t.x*E;
-   c=stone(o-Le*t.x,enter,b.xyz+b.w*ball,mat3(U,V,E)*transpose(mat3(Lu,Lv,Le)));
+   mat3 room=mat3(U,V,E)*transpose(mat3(Lu,Lv,Le));
+   vec3 home=b.xyz+b.w*ball;
+   o-=Le*t.x;
+   c=skin==0?stone(o,enter,home,room):skin==7?metal(o,enter,home,room):gem(1./(skin==4?1.7:1.55),skin==2?.2:1.,o,enter,home,room);
    c*=mix(vec3(1.),.12+1.7*coat.rgb,coat.a);
   }else{
    cover=smoothstep(0.,max(fwidth(dist),.001),1.-dist);
@@ -1204,5 +1280,5 @@ function bowlShaders(g){
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
  }`);
- return {carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
+ return {...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
 }

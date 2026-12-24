@@ -13,6 +13,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 FILL = int(os.environ.get('FILL', 4))
+KIND = os.environ.get('KIND', 'i%11')  # KIND=9 fills the bowl with every gem in turn
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
 const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,sparkle:1};
@@ -36,7 +37,7 @@ bowlGL=(make=>context=>{
 const N=COUNT,poses=new Float32Array(N*5),wet=new Float32Array(N*4);
 const session={seed:82487,palette:makeBowlPalette(82487)};
 const bowl={ids:Array.from({length:N},(_,i)=>i),poses,surface:wet,
- pieces:Array.from({length:N},(_,i)=>({look:i,kind:i%11,tint:null,mark:-1,dye:-1,glow:1}))};
+ pieces:Array.from({length:N},(_,i)=>({look:i,kind:KIND,stone:KIND===9?i%8:-1,tint:null,mark:-1,dye:-1,glow:1}))};
 function place(t){
  const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
  for(let i=0;i<N;i++){
@@ -119,9 +120,9 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','bowl-shading','bowl-frame','bowl-view')
+    parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','shore-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
-    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL))]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND)]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
 def show(passes):

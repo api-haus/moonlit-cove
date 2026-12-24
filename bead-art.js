@@ -13,6 +13,47 @@ const beadKinds=[
  {name:'Diamond',colour:'#345579'},
  {name:'Steel',colour:'#414655'},
 ];
+// What a diamond may turn out to be: each gem of the Raycat quarry, worn as a
+// skin. What the glass takes of each colour over one radius, by zone: a heart
+// of some size with facets of its own, a clear band, and a rind that begins
+// at some depth. Then the light that wanders in its milk and how much there
+// is, how the zones stretch along its axis, how far it bends light and how
+// rough its faces are.
+const gemstones=[
+ {name:'Clear diamond',colour:'#345579',ior:2.42},
+ {name:'Cactus',colour:'#3f9a3a',ior:1.55,heart:[.02,3.2,2.7,.56],band:[.06,.04,.08,.76],rind:[4.6,.35,2.9],milk:[.9,1.05,.6,.22],axis:1,rough:.1,cut:'rough',loose:.12},
+ {name:'Watermelon tourmaline',colour:'#d2487a',ior:1.55,heart:[.03,2.7,1.05,.62],band:[.04,.03,.05,.7],rind:[5.2,.5,2.8],milk:[1.12,.84,.72,.2],axis:.2,rough:.05,cut:'prism',loose:.04},
+ {name:'Amethyst',colour:'#8446c8',ior:1.5,heart:[.2,.9,.05,.5],band:[.5,1.8,.1,.62],rind:[1.3,4.2,.25],milk:[1.35,.9,1.45,.2],axis:.8,rough:.04,cut:'point',loose:.07},
+ {name:'Wulfenite',colour:'#d9801c',ior:1.7,heart:[.05,1.15,4.6,.55],band:[.03,.5,3.4,.7],rind:[.12,1.5,6.],milk:[1.25,1.05,.62,.2],axis:1,rough:.03,cut:'plate',loose:.03},
+ {name:'Rhodochrosite',colour:'#c52a22',ior:1.6,heart:[.05,.9,3.4,.5],band:[.05,2.1,3.4,.66],rind:[.1,3.4,3.2],milk:[1.,.42,.24,.2],axis:1,rough:.08,cut:'rough',loose:.12},
+ {name:'Blue tear',colour:'#1c74bd',ior:1.6,heart:[1.1,.12,.03,.54],band:[2.4,.45,.07,.7],rind:[4.8,1.25,.18],milk:[.4,.95,1.5,.2],axis:1,rough:.09,cut:'rough',loose:.1},
+ {name:'Bismuth',colour:'#a98a8f',ior:0,heart:[0,0,0,.5],band:[0,0,0,.7],rind:[0,0,0],milk:[1,1,1,0],axis:1,rough:.02,cut:'cube',loose:.02}
+];
+// Which of them a piece is, when nobody has chosen: its own number tells.
+const stoneOf=p=>p.kind!==9?0:p.stone>=0?p.stone:Math.floor((p.look*.618034+.09)%1*gemstones.length);
+const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:beadKinds[p.kind].colour;
+// How deep each of thirteen pairs of facets is cut, then how far the cut sits
+// off the middle: axes, edges, corners. No two stones get the same.
+const cuts={
+ plain:[.9,.9,.84,.93,.93,.91,.91,.91,.91,.93,.93,.93,.93],
+ rough:[.86,.86,.86,.9,.9,.9,.9,.9,.9,.92,.92,.92,.92],
+ prism:[1.,1.,1.,1.,.86,1.,.86,1.,.86,.9,1.01,1.01,1.01],
+ point:[.88,.88,.88,.9,.87,.9,.87,.9,.87,1.05,.99,.99,.99],
+ plate:[.88,.88,.85,1.,1.,.95,.95,.95,.95,1.02,1.02,1.02,1.02],
+ cube:[.845,.845,.845,1.01,1.01,1.01,1.01,1.01,1.01,1.05,1.05,1.05,1.05]
+};
+function cutStone(p){
+ const {cut='plain',loose=0}=gemstones[stoneOf(p)];
+ let seed=p.look*7919+17;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ rand();rand();
+ return [...cuts[cut].map(w=>w+loose*rand()),...[0,1,2].map(()=>.3*loose*(rand()-.5))]
+}
+// The same, with its colours: what the bowl's table holds for one stone.
+function stoneRows(p){
+ const s=gemstones[stoneOf(p)],none=[0,0,0,0];
+ return [...cutStone(p),...s.heart||none,...s.band||none,...s.rind||[0,0,0],s.rough||0,...s.milk||none]
+}
 const waterMoods=[
  {hue:221,shift:9,flow:1,saturation:82},
  {hue:173,shift:12,flow:.82,saturation:75},

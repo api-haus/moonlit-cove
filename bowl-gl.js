@@ -79,12 +79,13 @@ function bowlGL(gl){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete light buffer');
   return t
  }
- // Three pictures of one size, drawn together.
- function trio(w,h){
-  const all=[target(w,h),texture(w,h,null,false,'RGBA16F'),texture(w,h,null,false,'RGBA16F')];
+ // Pictures of one size, drawn together.
+ function layers(count,w,h){
+  const all=[target(w,h)];
+  while(all.length<count)all.push(texture(w,h,null,false,'RGBA16F'));
   const spots=all.map((_,i)=>gl.COLOR_ATTACHMENT0+i);
   gl.bindFramebuffer(gl.FRAMEBUFFER,all[0].fb);
-  for(let i=1;i<3;i++)gl.framebufferTexture2D(gl.FRAMEBUFFER,spots[i],gl.TEXTURE_2D,all[i].tex,0);
+  for(let i=1;i<count;i++)gl.framebufferTexture2D(gl.FRAMEBUFFER,spots[i],gl.TEXTURE_2D,all[i].tex,0);
   gl.drawBuffers(spots);
   return all
  }
@@ -119,5 +120,5 @@ function bowlGL(gl){
   else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,behind,trio,target,texture,draw,release,ready}
+ return {pass,behind,layers,target,texture,draw,release,ready}
 }

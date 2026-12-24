@@ -8,7 +8,7 @@ function createBowlFlow(bounds,longSide,old){
  const grid=()=>new Float32Array(size);
  const u=grid(),v=grid(),du=grid(),dv=grid(),massU=grid(),massV=grid();
  const height=grid(),rate=grid(),pressure=grid(),density=grid();
- let foam=grid(),drift=grid();
+ let foam=grid(),drift=grid(),time=old?.time()??0;
  const pixels=new Float32Array(size*4);
  const count=2*nx*ny, particles=()=>new Float32Array(count);
  const x=particles(),y=particles(),vx=particles(),vy=particles();
@@ -92,8 +92,12 @@ function createBowlFlow(bounds,longSide,old){
   if(stroke){
    push(stroke[0],stroke[1],.29,stroke[2]/dt,stroke[3]/dt,1,dt);stroke=null
   }
-  for(let j=1;j<=ny;j++)u[j*w+1]=u[j*w+nx+1]=0;
-  for(let i=1;i<=nx;i++)v[w+i]=v[(ny+1)*w+i]=0;
+  // The fence is open. A slow tide comes in on one side and leaves on the
+  // other, and turns.
+  time+=dt;
+  const tideX=.05*Math.sin(time*.21),tideY=.04*Math.sin(time*.29+1);
+  for(let j=1;j<=ny;j++)u[j*w+1]=u[j*w+nx+1]=tideX;
+  for(let i=1;i<=nx;i++)v[w+i]=v[(ny+1)*w+i]=tideY;
   // Project face velocities to a divergence-free field. A small density
   // correction counteracts particle clustering along the walls.
   pressure.fill(0);
@@ -107,16 +111,20 @@ function createBowlFlow(bounds,longSide,old){
    }
   }
   for(let k=0;k<size;k++){du[k]=u[k]-du[k];dv[k]=v[k]-dv[k]}
-  const damping=Math.exp(-dt*viscosity*1.3),travel=dt*scale,right=nx+.499,bottom=ny+.499;
+  const damping=Math.exp(-dt*viscosity*1.3),travel=dt*scale,across=nx-.002,down=ny-.002;
   gather(u,du,vx,damping,.5,0);
   gather(v,dv,vy,damping,0,.5);
   for(let i=0;i<count;i++){
    const X=x[i]+travel*vx[i],Y=y[i]+travel*vy[i];
-   x[i]=X<.501?.501:X>right?right:X;
-   y[i]=Y<.501?.501:Y>bottom?bottom:Y
+   // What leaves with the tide comes back in with it.
+   x[i]=X<.501?X+across:X>nx+.499?X-across:X;
+   y[i]=Y<.501?Y+down:Y>ny+.499?Y-down:Y
   }
-  // Damped surface waves. Limit propagation to half a cell per step.
+  // Damped surface waves. Limit propagation to half a cell per step. They
+  // run out through the fence instead of coming back from it.
   const speed=Math.min(.5,scale*dt*.52);
+  for(let j=1,k=w;j<=ny;j++,k+=w){height[k]+=speed*(height[k+1]-height[k]);height[k+nx+1]+=speed*(height[k+nx]-height[k+nx+1])}
+  for(let i=0,k=(ny+1)*w;i<w;i++,k++){height[i]+=speed*(height[i+w]-height[i]);height[k]+=speed*(height[k-w]-height[k])}
   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
    const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
    rate[k]=limit((rate[k]+lap*speed*speed+pressure[k]*.003-height[k]*.026)*damping,.23)
@@ -134,7 +142,7 @@ function createBowlFlow(bounds,longSide,old){
   }
   show()
  }
- return {w,h,cells:longSide,pixels,step,touch,
+ return {w,h,cells:longSide,time:()=>time,pixels,step,touch,
   // One of its fields, by the share of the way across and down.
   read(field,across,down){
    const a={u,v,height,rate,foam}[field];

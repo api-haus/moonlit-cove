@@ -1,6 +1,6 @@
 function bowlCamera(bounds){
  const s=Math.sin(.29),c=Math.cos(.29),inv=1/(6.8*Math.max(...bounds));
- return [.948*(1-s*inv*bounds[1]),s,c,inv]
+ return [.835*(1-s*inv*bounds[1]),s,c,inv]
 }
 function bowlPointer(x,y,bounds){
  const [scale,s,c,inv]=bowlCamera(bounds);
@@ -164,7 +164,7 @@ async function createBowlView(canvas){
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, and the place of its card.
- const rows=18,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ const rows=26,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
@@ -180,7 +180,7 @@ async function createBowlView(canvas){
  params.rims=g.target(128,crowd);
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  params.atlas=[1024,512];
- [params.glaze,params.shine,params.image]=g.trio(...params.atlas);
+ [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
  const worn=[],dealt={key:''};let laid='',turn=0,phase=2,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
@@ -188,9 +188,9 @@ async function createBowlView(canvas){
   [420000,64,30,48,15],[700000,128,30,64,24],
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
- let tier=2,previous,hrc,fluid,config='',seeded,lastLight,lastWater,lastDraw;
+ let tier=2,previous,hrc,fluid,config='',seeded,coast,sunlit,lastLight,lastWater,lastDraw;
  let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
- const memory=bowlMemory();
+ const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5);
@@ -236,9 +236,22 @@ async function createBowlView(canvas){
     g.release(params.flow);params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F')
    }
   }
+  coast=false;
   follow(shown,old,bounds);follow(swept,old,bounds);
   params.bounds=bounds;params.camera=bowlCamera(bounds);params.extent=extent;params.lightSize=n;
   canvas.dataset.quality=String(tier)
+ }
+ // Lay out the shore round the pool, once for a window.
+ function survey(){
+  const {w,h}=scene,plan=g.target(w,h);
+  if(params.coast?.w!==w||params.coast.h!==h){
+   g.release(params.coast);g.release(params.lay);
+   g.release(params.wood);g.release(params.warm);
+   [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h)
+  }
+  g.draw(shader.land,plan,params);
+  g.draw(shader.strand,params.coast,{...params,plan});
+  g.release(plan)
  }
  // Move pieces to the same places in a bowl of another shape.
  function follow(poses,from,to){
@@ -267,7 +280,7 @@ async function createBowlView(canvas){
   const profile=profiles[tier],bounds=waterSize();
   const key=[innerWidth,innerHeight,devicePixelRatio,tier].join('/'),resized=key!==config;
   if(resized){allocate(bounds,devicePixelRatio,profile);config=key;late=stable=0}
-  if(session.seed!==seeded){worn.length=0;laid='';seeded=session.seed}
+  if(session.seed!==seeded){worn.length=0;laid='';coast=false;seeded=session.seed}
   const goal=taken.slice(),moving=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
   follow(goal,within||bounds,bounds);
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
@@ -304,7 +317,7 @@ async function createBowlView(canvas){
   const rolled=tumble(poses,moving,fluid,pieces);
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
-   const piece=pieces[i],{kind,tint}=piece,base=parseInt(beadKinds[kind].colour.slice(1),16);
+   const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
    sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];sphere[k+3]=r;
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
@@ -315,7 +328,12 @@ async function createBowlView(canvas){
    paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
    const night=params.night;
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
-   shade[k+3]=pigment[k+3]
+   shade[k+3]=stoneOf(piece);
+   if(kind===9){
+    const which=gemstones.length*piece.look+shade[k+3];
+    if(!worked.has(which))worked.set(which,stoneRows(piece));
+    worked.get(which).forEach((v,j)=>stones[crowd*4*(j>>2)+k+(j&3)]=v)
+   }
   }
   memory.fresh.fill(0,0,params.count);
   nearestPieces(sphere,row(4,2),params.count);
@@ -328,6 +346,8 @@ async function createBowlView(canvas){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
+  if(!coast){survey();coast=true;sunlit=-1}
+  if(sunlit!==params.night){g.draw(shader.timbered,params.wood,params);sunlit=params.night}
   for(let i=0;i<params.count;i++){
    const key=look.subarray(4*i,4*i+3).join();
    if(worn[i]===key)continue;
@@ -379,6 +399,7 @@ async function createBowlView(canvas){
   solid(scene,2);
   g.draw(shader.water,scene,params);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
   g.draw(shader.beads,scene,params,params.count,102);
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
@@ -396,7 +417,7 @@ async function createBowlView(canvas){
  function portraits(count,light){
   const [bx,by]=waterSize(),cols=Math.ceil(Math.sqrt(count*bx/by)),rows=Math.ceil(count/cols);
   const r=.4*Math.min(2*bx/cols,2*by/rows)*.9,ids=[...Array(count).keys()].map(i=>-1-i);
-  const pieces=ids.map((id,kind)=>({look:3*kind+7,kind,tint:null,mark:kind===1?1:-1,dye:-1,glow:1}));
+  const pieces=ids.map((id,kind)=>({look:3*kind+7,kind,stone:0,tint:null,mark:kind===1?1:-1,dye:-1,glow:1}));
   const poses=new Float32Array(ids.flatMap((id,i)=>[bx*.92*((2*(i%cols)+1)/cols-1),by*.92*((2*(i/cols|0)+1)/rows-1),r,0,0]));
   const bowl={ids,pieces,poses,surface:new Float32Array(4*count).fill(0)};
   for(let k=0;k<6;k++){nextDraw=0;render(1000+17*k,bowl,{seed:37,palette:makeBowlPalette(37)},light)}

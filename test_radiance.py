@@ -36,6 +36,7 @@ with sync_playwright() as p:
 
  # Probe the actual bowl shaders with a stationary blue reflector. Disable
  # temporal blending in the solver to isolate re-injected diffuse light.
+ page.add_script_tag(path="shore-shading.js")
  page.add_script_tag(path="bowl-shading.js")
  error,profiles=page.evaluate('''()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
