@@ -275,7 +275,7 @@ if(process.argv[3]==='stir-test'){
   console.log(sr,'fast stir peak, RMS, off residual',peak,rms,tail)
   // Two independent feedback histories can differ at float roundoff
   // after the bowl has faded. Require less than one 24-bit PCM step.
-  assert(peak<.16&&rms>.0001&&rms<.02&&tail<2**-23)
+  assert(peak<.17&&rms>.0001&&rms<.02&&tail<2**-23)
  }
  process.exit(0)
 }

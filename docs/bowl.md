@@ -69,3 +69,14 @@ Magnetic pairs attract or repel according to their current polarity. Each magnet
 ## Reproduce the checks
 
 Run [the simulations](../simulations/) with fixed seeds and pointer paths. The sparse-model comparison counts accepted pocket excitations. The repeated-circle test compares timing and energy envelopes within a continuing run. The fast-stir test isolates the interactive layer by subtracting a synchronized dry render and checks that it falls silent after switch-off. These are functional and listening checks of the instrument.
+
+## Hand
+
+| Part | Rule |
+| --- | --- |
+| Mass | Fourth root of the natural mass, times the piece's weight. Weight is 0.86 to 1.16 for two in three, 0.32 to 0.57 for one in six and 1.9 to 3.2 for one in six. |
+| Spring | From the pointer to the grip. Frequency 42 / mass, between 17 and 62 rad/s, damping ratio 0.65. A held ball pushes with three times its mass. |
+| Water | With a ball in hand the pointer stirs at 12%. |
+| Aim | 1 for a held ball. Fades over a second once thrown. A hit hands 30% on. |
+| Hit | Counts when the two were apart for 0.1 s. Pressing is silent. |
+| Emphasis | Up to 2.1 times the contact force and 1.8 times the edge. Falls with slip and with the number of recent aimed hits. Other knocks drop by up to 55% meanwhile. |

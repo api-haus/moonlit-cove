@@ -72,6 +72,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             context.set_offline(True)
             page.reload()
             assert revision.get_attribute("content") == "first"
+            assert page.evaluate('''async()=>{
+              const names=new Set(document.documentElement.innerHTML.match(/textures\\/[\\w.-]+avif/g));
+              for(const name of names)if(!(await caches.match(new URL(name,location.href))))return false;
+              return names.size>0
+            }'''), "Textures are not kept for offline use"
             page.get_by_role("button", name="Play Moonlit Cove").click()
             page.wait_for_function("document.body.classList.contains('playing') || document.querySelector('#error').textContent")
             assert not page.locator('#error').text_content(), page.locator('#error').text_content()

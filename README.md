@@ -21,13 +21,15 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 
 | Do this | To |
 | --- | --- |
-| Drag a ball, or drag the water | Throw it, or stir |
+| Drag a ball, or drag the water | Swing it on a spring, knock it against another to hear that one, throw it; or stir. Most balls weigh about the same, one in three is much lighter or heavier |
 | Pull a ball out of the tray at the bottom | Drop it wherever you let go |
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |
 | Tap a ball | Change its size, material, gem, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
 | Scroll over a ball, or pull its ring | Resize it |
 | **Shake**, **New**, **Undo** | Rattle the bowl, deal another, take back the last thing |
+
+The two small buttons under **Pause** clear the controls off the water, and put the lights out until the next press.
 
 The five buttons at the side open **Bowl**, **Water**, **Light**, **Sound** and **Rest**. Drag anywhere on a bar to set it and double-click to put it back. **Bowl** has six ready-made bowls. The bowl and the settings stay on your device for the next visit. `Ctrl`/`⌘` + `Z` undoes, `Delete` takes out the chosen ball and `Escape` puts the tool down.
 

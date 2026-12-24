@@ -43,7 +43,7 @@ int beadAdd(float x,float y,int material,float r,float weight,float bounce,int c
  static const Timber fresh;
  static const Patch calm;
  int i=beadCount++;
- wood[i]=fresh;patches[i]=calm;lift[i]=wake[i]=shear[i]=0;
+ wood[i]=fresh;patches[i]=calm;rang[i]=-1;aimed[i]=lift[i]=wake[i]=shear[i]=0;
  Timber *b=wood+i;
  for(int k=0;k<3;k++)b->draw[k]=poolRand();
  b->lowered=b->pitchTarget=1;b->last=-1;
@@ -60,9 +60,9 @@ void beadDrop(int i){
  plop(i,.55f);
  int last=--beadCount;
  poses[i]=poses[last];wood[i]=wood[last];patches[i]=patches[last];
- given[i]=given[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
+ given[i]=given[last];aimed[i]=aimed[last];rang[i]=rang[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
  for(int k=0;k<PIECES;k++)magneticLatch[k][0]=magneticLatch[k][1]=0;
- grabbed=grabbed==i?-1:grabbed==last?i:grabbed;
+ hand=grabbed=grabbed==i?-1:grabbed==last?i:grabbed;
  settle();
 }
 // Tip everything out and fill the bowl again. Radii swell from nothing.
@@ -70,7 +70,7 @@ void restock(U key){
  for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
   b->polarity=b->charge=b->still=0;b->dx=b->dy=b->spin=0;
-  lift[i]=wake[i]=shear[i]=0;
+  lift[i]=wake[i]=shear[i]=aimed[i]=0;
  }
  grabbed=-1;
  populate(key);

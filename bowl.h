@@ -29,6 +29,15 @@ static double poolTick;
 static float wet,targetWet,px,py,dragX,dragY,swirl,foam,flow,lip,lipPan;
 static int held,grabbed=-1;
 static float grabX,grabY;
+// What a hand does on purpose. A held or thrown ball is aimed, and hands a
+// little of that on to what it hits. Clean, single, aimed hits ring out and
+// the rest of the bowl steps back. A flurry of them wears that off.
+static float aimed[PIECES],flurry,hush;
+static double rang[PIECES];
+// The ball last in hand, and when each other one last touched it. Pressing on
+// a neighbour is not a hit. Both have to have been apart.
+static int hand=-1;
+static double met[PIECES];
 static float halfX=1,halfY=1;
 #include "spatial.h"
 static float given[PIECES],lift[PIECES];
@@ -195,6 +204,8 @@ static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
 static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0,currentGain=1,currentGainTarget=1;
 
 
+// The hand stands behind what it holds.
+static float heavy(int i){return wood[i].mass*(i==grabbed?3:1);}
 static float bounded(float value,float low,float high){
  return value<low?low:value>high?high:value;
 }
@@ -268,12 +279,19 @@ void stir(float x,float y,int down){
 void grabBead(int i,float x,float y){
  if(!held||!targetWet||i<0||i>=beadCount)return;
  FloatPose *p=poses+i;
- grabbed=i;
+ grabbed=hand=i;for(int j=0;j<PIECES;j++)met[j]=-1;
  grabX=bounded(p->x-x,-p->r,p->r);
  grabY=bounded(p->y-y,-p->r,p->r);
 }
-static float followGrab(float position,float speed,float target,float bound){
- const float omega=58,damping=.86f;
+// One in three stands out, half of those light and half heavy.
+static float heft(U *rng){
+ float kind=rand1(rng),much=rand1(rng);
+ return kind<.16f?.32f+.25f*much:kind>.84f?1.9f+1.3f*much:.86f+.3f*much;
+}
+// A spring from the pointer to where the ball was taken. A light ball snaps
+// after it, a heavy one trails, swings past and keeps its way when let go.
+static float followGrab(float position,float speed,float target,float bound,float mass){
+ const float omega=bounded(42/mass,17,62),damping=.65f;
  float error=bounded(bounded(target,-bound,bound)-position,-.24f,.24f);
  return speed+(omega*omega*error-2*damping*omega*speed)/120;
 }
@@ -296,7 +314,9 @@ static void carve(int i){
  Timber *b=wood+i;
  const BeadMaterial *m=materials+b->material;
  float r=given[i],depth=s((r-.16f)/.06f),large=s((r-.22f)/.08f);
- b->mass=r*r*(1+.85f*depth)*m->mass*b->weight;
+ // Sizes and finishes count for a quarter of their real weight, so that most
+ // pieces are a fair match. `weight` makes the few that are not.
+ b->mass=__builtin_sqrtf(__builtin_sqrtf(r*r*(1+.85f*depth)*m->mass/.0213f))*b->weight;
  b->drag=(1-.50f*depth-.14f*large)*m->mobility;
  b->drift=(1-.61f*depth-.15f*large)*m->mobility;
  b->softness=depth+.14f*large;
@@ -345,7 +365,7 @@ static void magnetise(Timber *b){
  b->reach=.19f+.16f*rand1(&b->fieldSeed);
 }
 static void populate(U key){
- U materialSeed=(key^0x795261bdu)|1;
+ U materialSeed=(key^0x795261bdu)|1,heftSeed=(key^0x3c6ef372u)|1;
  for(int i=0;i<beadCount;i++){
   float a=i*.381966f,d=.226f*__builtin_sqrtf(i+.35f);
   FloatPose *p=poses+i;Timber *b=wood+i;
@@ -375,7 +395,7 @@ static void populate(U key){
   }
   given[i]=p->r;
   for(int k=0;k<3;k++)b->draw[k]=poolRand();
-  b->weight=b->lowered=b->pitchTarget=1;b->bounce=materials[b->material].bounce;
+  b->weight=populated?heft(&heftSeed):1;b->lowered=b->pitchTarget=1;b->bounce=materials[b->material].bounce;
   b->last=-1;
   carve(i);
  }
@@ -400,12 +420,16 @@ static float articulation(float speed,float glance,float depth,float grain,float
  float face=.73f+.46f*grain;
  return strength*face*(1-.45f*glance)*(1-.27f*depth)*(.71f+.58f*strike);
 }
-static void knock(int i,float v,float tangent,int wall){
+static void knock(int i,float v,float tangent,int wall,float aim){
  Timber *b=wood+i;FloatPose *p=poses+i;
  // Resting pressure and repeated constraint corrections are one contact.
  float gap=t-b->last;
  b->last=t;
- if(v<.046f||gap<.082f)return;
+ // A ball that leans on others is still free to be struck.
+ float single=1-curve(flurry);
+ aim*=s((v-.25f)/.75f)*s(1.6f*single);
+ if(v<.046f||(gap<.082f&&(aim<.1f||t-rang[i]<.12)))return;
+ rang[i]=t;
  float power=curve(3.6f*v)*(.73f+.27f*poolRand());
  p->wake=power;
  // Water cushions the contact. Simultaneous hits share a small crest budget.
@@ -419,12 +443,16 @@ static void knock(int i,float v,float tangent,int wall){
  float grain=lfo(p->angle*.31831f+.17f*i);
  float strike=waterRand();
  soft*=articulation(v,glance,depth,grain,strike);
+ float clear=aim*(1-.6f*glance)*single;
+ soft*=(1+1.1f*clear)*(1-.55f*hush*(1-aim));
+ soft*=1-.8f*(1-single)*(1-single);
+ flurry+=.75f*aimed[i];if(clear>hush)hush=clear;
  b->slip=glance;
  b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
  b->filmLoss=(83-49*glance)/(1+.64f*b->softness);
  // Grain orientation and immersion vary at every contact.
  b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
- b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge*(1-.6f*packed);
+ b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge*(1-.6f*packed)*(1+.8f*clear);
  b->force+=soft*(1-.18f*glance);
  // Rolling contact only re-excites the edge when it has slipped.
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
@@ -434,7 +462,7 @@ static void knock(int i,float v,float tangent,int wall){
 }
 #ifdef CHECK
 float probeKnock(float speed,float tangent){
- knock(0,speed,tangent,0);
+ knock(0,speed,tangent,0,0);
  return wood[0].force;
 }
 #endif
@@ -455,7 +483,7 @@ static void uncrowd(void){
     FloatPose *q=poses+j;
     float x=q->x-p->x,y=q->y-p->y,z=lift[j]-lift[i],r=p->r+q->r,d2=x*x+y*y+z*z;
     if(d2>=r*r||d2==0)continue;
-    float d=__builtin_sqrtf(d2),w=wood[j].mass/(wood[i].mass+wood[j].mass),push=.8f*(r-d)/d;
+    float d=__builtin_sqrtf(d2),w=heavy(j)/(heavy(i)+heavy(j)),push=.8f*(r-d)/d;
     p->x-=w*push*x;p->y-=w*push*y;lift[i]-=w*push*z;
     q->x+=(1-w)*push*x;q->y+=(1-w)*push*y;lift[j]+=(1-w)*push*z;
    }
@@ -478,7 +506,9 @@ static void poolStep(void){
  packed=approach(packed,packedTarget,.004f);
  relief=approach(relief,reliefTarget,.025f);
  float fluidRate=1/(.35f+.65f*viscosity);
- float ux=curve(37*dragX)*fluidRate,uy=curve(37*dragY)*fluidRate;
+ // With a ball in hand the pointer is above the water, not in it.
+ float dip=grabbed<0?fluidRate:.12f*fluidRate;
+ float ux=curve(37*dragX)*dip,uy=curve(37*dragY)*dip;
  dragX=dragY=0;
  float speed=__builtin_sqrtf(ux*ux+uy*uy);
  swirl=.992f*swirl+.087f*(px*uy-py*ux);
@@ -497,14 +527,14 @@ static void poolStep(void){
  shed(patches+PIECES,(travel*.33f+turn*.9f+spill*15)*(1-.93f*packed),
       (.52f+carried+.75f*draining)*(1+.8f*packed),curve(1.4f*travel+draining+spill*15)*(1-.6f*packed),
       spray*(1-.6f*packed),trail);
- pressure*=.86f;
+ pressure*=.86f;flurry*=.985f;hush*=.985f;
  float current=(.27f*sine(.075*t+.13*sine(.19*t))+1.25f*curve(swirl))*(1-.4f*packed)*currentGain;
  float energy=0,spread=0,where=0;
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
   float x=p->x-px,y=p->y-py,d2=x*x+y*y;
   float catchment=1/(1+10*d2);
-  float push=held?5*s(1-d2/.065f):0;
+  float push=held&&grabbed<0?5*s(1-d2/.065f):0;
   float vx=currentGain*.18f*sine(.152*t+.32*p->y+i*.16)-current*p->y/halfY;
   float vy=currentGain*.17f*sine(.113*t-.4*p->x+i*.31)+current*p->x/halfX;
   float oldX=b->dx,oldY=b->dy,full=radius(i);
@@ -517,16 +547,18 @@ static void poolStep(void){
    b->flipAt=t+1.4+8*dwell*dwell;
   }
   if(i==grabbed){
-   b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r);
-   b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r);
+   b->dx=followGrab(p->x,b->dx,px+grabX,halfX-p->r,b->mass);
+   b->dy=followGrab(p->y,b->dy,py+grabY,halfY-p->r,b->mass);
+   aimed[i]=1;
    b->homeX=p->x;b->homeY=p->y;
   }else if(b->still){
-   b->dx=followGrab(p->x,b->dx,b->homeX,halfX-p->r);
-   b->dy=followGrab(p->y,b->dy,b->homeY,halfY-p->r);
+   b->dx=followGrab(p->x,b->dx,b->homeX,halfX-p->r,.5f);
+   b->dy=followGrab(p->y,b->dy,b->homeY,halfY-p->r,.5f);
   }else{
    b->dx+=b->drag*(.018f*(b->drift*vx-b->dx*floorDrag+push*x)+.185f*b->drift*catchment*ux);
    b->dy+=b->drag*(.018f*(b->drift*vy-b->dy*floorDrag+push*y)+.185f*b->drift*catchment*uy);
   }
+  aimed[i]*=.992f;
   b->spin+=b->drag*(.018f*(b->drift*current-b->spin)+b->drift*catchment*(y*ux-x*uy));
   p->angle+=b->spin/120;p->wake*=.974f;
   p->x+=b->dx/120;p->y+=b->dy/120;
@@ -555,20 +587,27 @@ static void poolStep(void){
    float reach=.5f*(b->reach+c->reach);
    if(d>=r&&(!polarity||d>r+reach))continue;
    x/=d;y/=d;
-   float w=c->mass/(c->mass+b->mass);
+   float w=heavy(j)/(heavy(j)+heavy(i));
    if(polarity){
     float pull=-polarity*.13f*b->fieldStrength*c->fieldStrength*s(1-(d-r)/reach);
     b->dx+=w*pull*x;b->dy+=w*pull*y;
     c->dx-=(1-w)*pull*x;c->dy-=(1-w)*pull*y;
    }
    if(d>=r)continue;
+   float aim=aimed[i]>aimed[j]?aimed[i]:aimed[j];
+   if(i==hand||j==hand){
+    double *touch=met+(i==hand?j:i);
+    if(t-*touch<.1)aim=0;
+    *touch=t;
+   }
    p->x-=w*(r-d)*x;p->y-=w*(r-d)*y;
    q->x+=(1-w)*(r-d)*x;q->y+=(1-w)*(r-d)*y;
    float v=(b->dx-c->dx)*x+(b->dy-c->dy)*y;
    if(v<=0)continue;
    float tangent=absf((b->dy-c->dy)*x-(b->dx-c->dx)*y+b->spin*p->r+c->spin*q->r);
    displace(i,j,v,tangent,screenPan(p->x+p->r*x,p->y+p->r*y));
-   knock(i,v,tangent,0);knock(j,v,tangent,0);
+   knock(i,v,tangent,0,aim);knock(j,v,tangent,0,aim);
+   if(v>.4f){aimed[i]=aimed[i]>.3f*aim?aimed[i]:.3f*aim;aimed[j]=aimed[j]>.3f*aim?aimed[j]:.3f*aim;}
    float bounce=1+.5f*(b->bounce+c->bounce);
    if(polarity<0){
     bounce=1.12f;
@@ -596,7 +635,7 @@ static void poolStep(void){
    if(v>0){
     float tangent=absf(axis?b->dx-sign*b->spin*p->r:b->dy+sign*b->spin*p->r);
     displace(i,i,.64f*v,tangent,screenPan(p->x,p->y));
-    knock(i,v,tangent,1);*velocity*=-.52f;
+    knock(i,v,tangent,1,aimed[i]);*velocity*=-.52f;
    }
   }
  }

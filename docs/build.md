@@ -8,7 +8,7 @@ npm run build
 npm run preview
 ```
 
-Open the localhost URL printed by Wrangler. `npm run build:standalone` builds `Moonlit Cove.html` for offline playback. `build.sh` cross-compiles the freestanding C kernel and embeds it in the HTML alongside the worklet source. `release.mjs` then bundles and minifies the scripts, styles and HTML, verifies the embedded Wasm byte for byte, and writes the page, offline service worker, preview image and headers to `dist/`. It prints the bundle sizes and the SHA-256 of the embedded kernel. Toolchain changes can change the compiled bytes.
+Open the localhost URL printed by Wrangler. `npm run build:standalone` builds `Moonlit Cove.html` for offline playback. `build.sh` cross-compiles the freestanding C kernel and embeds it in the HTML alongside the worklet source. `release.mjs` then bundles and minifies the scripts, styles and HTML, compacts the shaders and shortens the names in them, names each texture after its content so that browsers keep it for good, verifies the embedded Wasm byte for byte, and writes the page, offline service worker, preview image and headers to `dist/`. It prints the bundle sizes and the SHA-256 of the embedded kernel. Toolchain changes can change the compiled bytes.
 
 ## Manual Cloudflare deployment
 

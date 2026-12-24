@@ -1,5 +1,5 @@
 // Package the approved standalone mix. The readable sources stay in the repo.
-import {readFile, mkdir, writeFile, copyFile} from 'node:fs/promises';
+import {readFile, readdir, mkdir, writeFile, copyFile, rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {brotliCompressSync, constants, gzipSync} from 'node:zlib';
 import {transform} from 'esbuild';
@@ -29,25 +29,64 @@ page = page.replace('</title>', `</title>
 <link rel="icon" href="data:,">`);
 
 const [player, surface] = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-// Keep the GLSL version directive on its own line.
-const shaderBlocks = /\/\* glsl \*\/\s*`([\s\S]*?)`/g;
-const compactSurface = surface.replace(shaderBlocks, (_, shader) => {
-    const [version, ...lines] = shader.split('\n');
-    const body = lines.join('\n').replace(/\/\/[^\n]*/g, '').trim().replace(/\s+/g, ' ')
-        .replace(/\s*([{}(),;=])\s*/g, '$1');
-    return '`' + version + '\n' + body + '`';
-});
+// Split a script into its code and the text of its templates, however deeply
+// they nest. Every shader lives in a template, and nothing else long does.
+function parts(source) {
+    const found = [], open = [];
+    let from = 0, inText = false;
+    const cut = to => {
+        if (to > from) found.push({text: inText, value: source.slice(from, to)});
+        from = to;
+    };
+    for (let i = 0; i < source.length; i++) {
+        const c = source[i];
+        if (inText) {
+            if (c === '\\') i++;
+            else if (c === '`') { cut(i); inText = false; open.pop(); }
+            else if (c === '$' && source[i + 1] === '{') { cut(i); inText = false; open.push(0); i++; }
+        } else if (c === '/' && source[i + 1] === '/') i = source.indexOf('\n', i);
+        else if (c === '/' && source[i + 1] === '*') i = source.indexOf('*/', i) + 1;
+        else if (c === '"' || c === "'") { while (source[++i] !== c) if (source[i] === '\\') i++; }
+        else if (c === '`') { cut(i + 1); inText = true; open.push('`'); }
+        else if (c === '{' && open.length) open[open.length - 1]++;
+        else if (c === '}' && open.length && --open[open.length - 1] < 0) { open.pop(); cut(i + 1); inText = true; }
+    }
+    cut(source.length);
+    return found;
+}
+// Drop what a shader does not need, and give its own names short ones. A name
+// that JavaScript also uses, a uniform and a varying keep theirs.
+function compactShaders(source) {
+    const pieces = parts(source).map(p => p.text ? {...p, value: p.value.replace(/\/\/[^\n]*/g, '')
+        .replace(/[ \t]*\n\s*/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?([{}(),;=+*\/<>?:&|-]) ?/g, '$1')} : p);
+    const text = pieces.filter(p => p.text).map(p => p.value).join('\n');
+    const code = new Set(pieces.filter(p => !p.text).flatMap(p => p.value.match(/[A-Za-z_]\w*/g) ?? []));
+    const fixed = new Set([...text.matchAll(/\b(?:uniform|in|out|varying|attribute|struct|#define)\b([^;(){\n]*)/g)]
+        .flatMap(m => m[1].match(/[A-Za-z_]\w*/g) ?? []));
+    const type = '(?:void|float|int|uint|bool|[iub]?vec[234]|mat[234])', names = new Set();
+    for (const [, name] of text.matchAll(new RegExp(`\\b${type} ([A-Za-z_]\\w{2,})\\b`, 'g'))) names.add(name);
+    const used = new Set(text.match(/[A-Za-z_]\w*/g)), short = new Map();
+    let n = 0;
+    for (const name of names) {
+        if (code.has(name) || fixed.has(name) || name === 'main' || /^[xyzwrgba]+$/.test(name)
+            || new RegExp(`\\.${name}\\b`).test(text)) continue;
+        let next;
+        do next = 'q' + (n++).toString(36); while (used.has(next) || code.has(next));
+        short.set(name, next);
+    }
+    return pieces.map(p => p.text ? p.value.replace(/[A-Za-z_]\w*/g, w => short.get(w) ?? w) : p.value).join('');
+}
 const offline = `
 if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
     }, {once: true});
 }`;
-const bundle = await transform([player, compactSurface, offline].join('\n'), {...buildOptions, format: 'iife'});
+const bundle = await transform([compactShaders(player), compactShaders(surface), offline].join('\n'), {...buildOptions, format: 'iife'});
 page = page.replace(/<script>[\s\S]*?<\/script>\s*<script>[\s\S]*?<\/script>/,
     () => '<script>' + bundle.code.trim() + '</script>');
 
-const html = await minify(page, {
+let html = await minify(page, {
     collapseWhitespace: true,
     conservativeCollapse: true,
     removeComments: true,
@@ -61,10 +100,21 @@ if (!kernel.equals(Buffer.from(standalone.match(wasm)[1], 'base64'))) {
     throw new Error('Release build changed the approved audio kernel');
 }
 const dist = new URL('dist/', root);
-await mkdir(dist, {recursive: true});
+await rm(new URL('textures/', dist), {recursive: true, force: true});
+await mkdir(new URL('textures/', dist), {recursive: true});
+// A texture is named after its content, so a browser may keep it for good.
+for (const name of await readdir(new URL('textures/', root))) {
+    const bytes = await readFile(new URL('textures/' + name, root));
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+    const named = name.replace(/\.(\w+)$/, `.${hash}.$1`);
+    if (!html.includes('textures/' + name)) throw new Error('Nothing asks for ' + name);
+    html = html.replaceAll('textures/' + name, 'textures/' + named);
+    await writeFile(new URL('textures/' + named, dist), bytes);
+}
 await writeFile(new URL('index.html', dist), html);
 await copyFile(new URL('cover.jpg', root), new URL('cover.jpg', dist));
-await copyFile(new URL('sw.js', root), new URL('sw.js', dist));
+const worker = await transform(await readFile(new URL('sw.js', root), 'utf8'), buildOptions);
+await writeFile(new URL('sw.js', dist), worker.code);
 await writeFile(new URL('_headers', dist), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -76,6 +126,8 @@ https://moonlit.zori.is/*
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
+/textures/*
+  Cache-Control: public, max-age=31536000, immutable
 /cover.jpg
   Cache-Control: public, max-age=86400
 `);

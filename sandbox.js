@@ -33,7 +33,9 @@ function createSandbox({host,water,toys,controls,playing}){
   say.textContent=text;say.classList.add('on');
   clearTimeout(quiet);quiet=setTimeout(()=>say.classList.remove('on'),3200)
  }
- const newcomer=(kind,x,y)=>({kind,x,y,r:.095+.075*Math.random(),charge:+(kind===magnetKind)});
+ // One in three stands out, half of those light and half heavy.
+ const heft=(kind=Math.random(),much=Math.random())=>kind<.16?.32+.25*much:kind>.84?1.9+1.3*much:.86+.3*much;
+ const newcomer=(kind,x,y)=>({kind,x,y,r:.095+.075*Math.random(),weight:heft(),charge:+(kind===magnetKind)});
  function anywhere(){
   const [w,h]=water.size();
   return newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85))
