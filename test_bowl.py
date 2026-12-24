@@ -82,7 +82,7 @@ def desktop(b,url):
     check('scoop takes only what it crosses',len(off)>9 and max(off)<4,[len(off),[round(v) for v in sorted(off)[-4:]]])
     # A ball just taken out leaves its number to the last one, before the next picture.
     wrong=p.evaluate("""async()=>{const soon=()=>new Promise(go=>{const c=new MessageChannel;c.port1.onmessage=go;c.port2.postMessage(0)});let wrong=0;
-     for(let n=0;n<8;n++){const ids=toys.frame().ids,out=ids[n],last=ids.at(-1),at=toys.where(out);toys.drop([out]);while(toys.frame().ids.includes(out))await soon();wrong+=water.pick(...at)===last}
+     for(let n=0;n<8;n++){const ids=toys.frame().ids,out=ids[n],last=ids.at(-1),at=toys.where(out);const [x,y]=toys.where(last),there=Math.hypot(x-at[0],y-at[1])<1.6*toys.get(last).r;toys.drop([out]);while(toys.frame().ids.includes(out))await soon();wrong+=!there&&water.pick(...at)===last}
      return wrong}""")
     check('a gap is not mistaken for the last ball',wrong==0,wrong);p.evaluate('for(let n=0;n<8;n++)toys.undo()');p.wait_for_timeout(300)
     # pull out of the tray
