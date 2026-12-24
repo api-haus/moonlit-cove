@@ -147,7 +147,7 @@ for (const name of await readdir(new URL('textures/', root))) {
 await writeFile(new URL('index.html', dist), html);
 await copyFile(new URL('cover.jpg', root), new URL('cover.jpg', dist));
 const worker = await transform(await readFile(new URL('sw.js', root), 'utf8'), buildOptions);
-await writeFile(new URL('sw.js', dist), worker.code);
+await writeFile(new URL('sw.js', dist), obscure(worker.code));
 await writeFile(new URL('_headers', dist), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
