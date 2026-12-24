@@ -50,6 +50,8 @@ with sync_playwright() as pw:
     run=page.evaluate
     page.touchscreen.tap(110,240)
     page.wait_for_function("counts.poses>10 && signal()>.001",timeout=10000)
+    # Setting the bowl up polls the shader compiler every frame, hidden or not.
+    page.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000)
     assert run("initialType==='playback' && navigator.mediaSession.metadata.title==='Moonlit Cove'")
     run("document.querySelector('#screen').value='1'; setHidden(true)")
     page.wait_for_timeout(250)
