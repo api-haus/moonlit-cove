@@ -1592,7 +1592,8 @@ function bowlShaders(g){
  // the lamp and its colours, thin and deep.
  flat IO mat3 B;
  flat IO vec3 across,down,foot,ahead,lampward,hot,rind;
- // How far its top trails behind, how tall it stands, and its eyelids.
+ // How far its top trails behind, its frost, how tall it stands, and its
+ // eyelids: 1 open. Below zero it sleeps, with a bubble that big at its nose.
  flat IO vec4 jelly;
  flat IO float own;
 `;
@@ -1729,6 +1730,12 @@ function bowlShaders(g){
   vec2 eye=vec2(wide-.47*half1,(high-.04)/max(.06,jelly.w));
   float lid=length(eye/vec2(.15,.185));
   float dark=smoothstep(1.+px*6.,1.-px*6.,lid);
+  if(jelly.w<0.){
+   // Shut in two soft arcs.
+   vec2 e=vec2((wide-.47*half1)/.15,high+.015);
+   float line1=abs(e.y-.065*e.x*e.x+.035)-.02*(1.-.55*e.x*e.x);
+   dark=smoothstep(px,-px,line1)*step(abs(e.x),1.1);
+  }
   vec3 ink=col*.03+vec3(.01,.004,.004)+col*.4*smoothstep(-.02,-.17,eye.y)*smoothstep(1.,.75,lid);
   float shine=smoothstep(.052+px,.052-px,length(eye-vec2(.05,.075)))+smoothstep(.028+px,.028-px,length(eye+vec2(.055,.075)));
   c=mix(c,mix(ink,vec3(1.5,1.4,1.15),min(1.,shine)*step(.5,jelly.w)),dark);
@@ -1758,6 +1765,25 @@ function bowlShaders(g){
    cold=max(cold,min(1.,3.*ice1));
    vec3 icy=(key.rgb*.5+near*.6+mix(vec3(.4),vec3(.1,.13,.3),night))*vec3(.8,.93,1.)*(.55+.9*fine.r);
    c=mix(c,icy,rime*.62*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
+  }
+  if(jelly.w<-.02){
+   // The bubble at its nose is a film: clear in the middle, milky and coloured
+   // towards the edge, with a window and its image in it. It shades the skin
+   // behind it.
+   float R=-jelly.w,side=fract(own*.37)<.5?-1.:1.,a=.2*sin(clock*.31+own)-.5*jelly.x+.05*side;
+   vec3 nose=vec3(.99*sin(a),.93+.05*sin(clock*.23+own),.99*cos(a)),v=o-nose-R*vec3(.72*side+jelly.x,-.3,.62);
+   float h=dot(v,d);
+   vec3 near1=v-d*h;
+   vec2 across1=near1.xy;
+   float q1=R*R-dot(near1,near1);
+   c*=1.-.3*smoothstep(1.5*R,.8*R,length(across1-vec2(0.,-.18*R)));
+   if(q1>0.){
+    vec3 m=normalize(near1-d*sqrt(q1)),M=B*m,back1=reflect(-E,M);
+    float graze=1.-sqrt(q1)/R,film=smoothstep(0.,.1*R*R,q1),rim1=graze*graze;
+    vec3 sheen=spectrum(fract(.9*graze+.3*m.y+.05*clock+own)),pale=mix(hot,vec3(.8,.95,1.1),.65)*(.45*key.rgb*wish.w+near*.8+.22);
+    float glint=smoothstep(.09,.05,length(across1/R-vec2(-.38,.42)))+.5*smoothstep(.07,.03,length(across1/R-vec2(.42,-.45)));
+    c=mix(c,c*(1.-.6*rim1)+pale*(.13+1.1*rim1)+sheen*pale*1.3*smoothstep(.15,.6,graze)*smoothstep(1.,.7,graze)+around(home,back1)*rim1*.6+vec3(1.9,1.9,2.)*glint,film);
+   }
   }
   color=vec4(stored(c),cover);
  }`,upright);

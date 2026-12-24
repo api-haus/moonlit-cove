@@ -338,7 +338,7 @@ async function createBowlView(canvas){
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
- const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1);params.floes=ice.at;
+ const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1),roused=memory.hold(1),doze=memory.hold(1);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
@@ -590,15 +590,19 @@ async function createBowlView(canvas){
      hang[at]*=out;hang[at+2]*=out;hang[at+1]=Math.max(.25,Math.min(1.45,hang[at+1]));
      stones.set([hang[at],hang[at+1],hang[at+2],.06+.075*((seed*7.3)%1)],crowd*4*(1+n)+k)
     }
+    // Some sleep. A hand or a hard knock wakes them for a while.
+    roused[i]=ids[i]===grabbed||poses[j+4]>.6?9:Math.max(0,roused[i]-dt1);
+    const drowsy=+(sleeper(piece.look)&&!roused[i]),breath=.5-.5*Math.cos(1.35*params.clock+piece.look*2.4);
+    doze[i]=memory.fresh[i]?drowsy:doze[i]+(drowsy-doze[i])*(1-Math.exp(-dt1/(drowsy?1.6:.12)));
     for(let step=0,dt=moving/4;step<4&&moving;step++){
      hang[2]+=(190*(x-hang[0])-9*hang[2])*dt;hang[3]+=(190*(y-hang[1])-9*hang[3])*dt;
-     hang[5]+=(260*(1+.03*Math.sin(2.1*params.clock+piece.look)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
+     hang[5]+=(260*(1+.03*(1-doze[i])*Math.sin(2.1*params.clock+piece.look)+.07*doze[i]*(.5-breath)-.22*Math.min(1,poses[j+4])-hang[4])-8*hang[5])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
     // Out in space it freezes over in some two minutes. Nearer, it thaws in ten seconds.
     chill[i]=memory.fresh[i]?0:Math.max(0,Math.min(1,chill[i]+dt1*(params.zoom>17?1/130:-1/10)));
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
-    stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
+    stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),doze[i]>.5?-.001-(.09+.29*breath)*(2*doze[i]-1):blink>.965?.08:1],k);
    }
    if(kind===glowKind||kind===lampKind){
     // Plastic fills up in the light and runs down in the dark, and a knock
