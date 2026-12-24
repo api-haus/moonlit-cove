@@ -50,17 +50,22 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   across=U*B;down=V*B;start=E*B*1.3;ahead=-E*B;lampward=SUN*B;`);
  // Steps along the ray to body(p), which gives a distance and what is there.
  // Leaves the spot p, its normal, and how open to the air it is.
- const traced=(steps,reach=1.18)=>`
+ // box holds the whole body, if one fits it better than a ball does.
+ const traced=(steps,reach=1.18,box='')=>`
   vec3 o=at.x*across+at.y*down+start;
   float px=max(.002,fwidth(at.x)*1.2),m1=dot(o,ahead),room1=m1*m1-dot(o,o)+${(reach*reach).toFixed(3)};
   if(room1<0.){color=vec4(0);return;}
   room1=sqrt(room1);
-  float s=-m1-room1,low=9.,near1=s;
+  float s=-m1-room1,last1=room1-m1,low=9.;${box&&`
+  vec3 to=-o/ahead,by1=${box}/abs(ahead);
+  s=max(max(to.x-by1.x,to.y-by1.y),max(to.z-by1.z,s));last1=min(min(to.x+by1.x,to.y+by1.y),min(to.z+by1.z,last1));
+  if(s>last1){color=vec4(0);return;}`}
+  float near1=s;
   for(int i=0;i<${steps};i++){
    float d=body(o+ahead*s).x;
    if(d<low){low=d;near1=s;}
    s+=max(d*.92,.35*px);
-   if(d<.2*px||s>room1-m1)break;
+   if(d<.2*px||s>last1)break;
   }
   float cover=smoothstep(px,0.,low-.2*px);
   if(cover<=0.){color=vec4(0);return;}
@@ -284,7 +289,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   z.x=abs(z.x);
   return min(d,min(abs(length(z-vec2(0.,.02))-.1),length(z-vec2(.04,.02))-.012));
  }
- void main(){`+traced(12,1.12)+`
+ void main(){`+traced(8,1.12,'vec3(.7,1.03,.4)')+`
   vec4 a1=texture(grain,p.xy*.55+p.z*.4+own*.2),b1=texture(grain,p.xy*1.9+p.zy*.7);
   float cut=p.z>.05&&p.y>-.7?letters(p.xy):9.,deep=smoothstep(.026,.012,cut);
   if(cut<.05){vec2 g1=vec2(letters(p.xy+vec2(.008,0.))-cut,letters(p.xy+vec2(0.,.008))-cut)/.008;n=normalize(n-vec3(g1,0.)*.8*smoothstep(.034,.02,cut)*smoothstep(.004,.014,cut));}
@@ -334,7 +339,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   return found;
  }
  vec2 body(vec3 p){return style.x==20.?stone1(p):wood1(p);}
- void main(){`+traced(16,1.12)+`
+ void main(){`+traced(12,1.12,'vec3(.64,1.04,.64)')+`
   vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.3,.21)+own*.23),b1=texture(grain,p.xy*1.7+p.zy*.9+own*.1);
   if(style.x==20.){
    // Tuff: full of holes, streaked by rain, grown with lichen.
@@ -650,7 +655,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   float laid1=H*.17*swell*(2.-swell)*smoothstep(.1,.6,frozen);
   return vec2((d-laid1)*.74,laid1>.0?2.:1.);
  }
- void main(){`+traced(16,1.75)+`
+ void main(){`+traced(9,1.75,'vec3(iceHalf(bead)+(some(22.)>.14?.03:.17))')+`
   float H=iceHalf(bead),turned=max(0.,dot(E,N)),a;
   vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.37,.21)+own*.29),b1=texture(grain,p.xy*1.7+p.zy*.8+own*.1);
   vec3 near=diffuse(home.xy+N.xy*b.w*.6);
