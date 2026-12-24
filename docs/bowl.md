@@ -37,7 +37,7 @@ Pieces past 22 also grow towards the size at which 64 would cover 87% of the wat
 
 Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change. Foam that fills the pool washes over the rim and dissolves in the lagoon.
 
-One piece in eleven is dealt as glow plastic and one in twenty as a nightlight. One in seventeen is a gift, dull and low, dealt from 0.7 to 1.6 times its size. One in eight is a glass ornament, light and high.
+One piece in eleven is dealt as glow plastic and one in twenty as a nightlight. What a feast brings is not dealt. The page turns dealt pieces into it and tells the kernel, so a gift sounds dull and low, an ornament or an egg light and high, a tombstone short and heavy.
 
 Slimes are dealt at least twice the middle size of the other pieces, by `fatten` in [`bowl.h`](../bowl.h). After that they take any size, like the rest.
 

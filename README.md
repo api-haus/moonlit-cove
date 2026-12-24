@@ -38,7 +38,20 @@ The scene needs WebGL2. Without it the sound still plays over the cove.
 
 A new bowl holds 41 to 51 pieces with open water between them. One in five is fuller, with up to 58. Squeezed pieces ride up over their neighbours and slide back. Lower **Balls** for open water, or fill the bowl up to 96.
 
-It is Christmas in the cove. Some slimes wear a top hat or a Santa hat, chosen under **Hat** when you tap one. Wrapped gifts of all sizes and glass tree ornaments float among the balls. Snow falls, settles on calm pieces, the rim and the beach, and is shaken off by a knock. Ice reaches in from the edges, shards of it drift about, and lamps burn along the rim. **Light** has **Snow and ice** and **Fairy lights**, each down to nothing.
+The cove follows the calendar. Each feast gathers for weeks, stands at its height and lets go, and neighbours fade into each other:
+
+| Time | What it brings |
+| --- | --- |
+| Christmas, 1 December to 20 January | Gifts, glass ornaments, top hats and Santa hats, snow, ice and coloured lamps |
+| New Year, 28 December to 6 January | Fireworks and cocktails |
+| Valentine, 1 to 21 February | Drifting hearts, gifts, red lamps |
+| St Patrick, 1 to 26 March | Clover, drinks, leprechaun hats |
+| Easter, 24 days before to 10 after | Easter Island heads, tikis, painted, speckled, malachite and golden eggs |
+| Tiki summer, 10 June to 5 September | Cocktails, tikis, straw hats |
+| Halloween, 1 October to 9 November | Carved pumpkins lit by candles, tombstones, an iron fence, bats, thicker mist, witch hats |
+| Winter, spring, autumn | A little snow, petals, falling leaves |
+
+**Light → Time of year** holds one of them, or none. All year a few starfish, beetles, flowers and other small living things float by in blocks of ice that melt in minutes, and in winter in the better part of an hour. Tap a piece to freeze it or free it under **Ice**, or to change a slime's **Hat**. **Snow and ice** and **Fairy lights** turn down to nothing.
 
 The pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow at night and look like plain paint by day. On some the marks are carved in, with light in the cut. A few pieces are slimes, big and full of glitter, which light the water and the mist over it. **Light → Mist** clears the air.
 

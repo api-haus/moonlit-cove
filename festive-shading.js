@@ -624,7 +624,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  // A block of clear ice round whatever stands there, turquoise at its rim. It
  // shows its far edges bent, sheets of cracks, small bubbles and frost. Its
  // corners are scooped out where they broke and worn round, and it loses more
- // of them as it melts. One in seven wears a small cap of white ice with drips. Its
+ // of them as it melts. One in seven has a clump of white ice on a corner. Its
  // number also picks a colour, how broken it is, and whether it is clear,
  // bubbly, crackled or cloudy.
  const ice=g.pass(surface+seen+`flat in float frozen;`+rough1+`
@@ -640,11 +640,14 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    d=smax(d,wide1-length(p-m*(in1+wide1)),.09);
   }
   if(some(22.)>.14)return vec2(d*.9,1.);
-  // The cap: over one corner of the top, and down in drips.
+  // White ice: a clump over one corner that ends in plump points, and stays
+  // by the edges.
   vec3 q=p/H;q.x*=some(16.)<.5?-1.:1.;
-  float u=q.z-q.x,point1=max(smoothstep(.25,1.,tri(u*.83+some(17.))),.6*smoothstep(.35,1.,tri(u*1.9+some(18.))));
-  float swell=clamp(2.2*min(q.y-.88+.45*point1,.8*(q.x+.45*q.z+.2*sin(q.z*4.+wish.x)-.78)),0.,1.);
-  float laid1=H*.09*swell*(2.-swell)*smoothstep(.1,.6,frozen);
+  vec3 w=abs(q);
+  float edge1=w.x+w.y+w.z-max(w.x,max(w.y,w.z))-min(w.x,min(w.y,w.z)),u=q.z-q.x;
+  float point1=max(smoothstep(.2,1.,tri(u*.83+some(17.))),.6*smoothstep(.3,1.,tri(u*1.9+some(18.))));
+  float swell=clamp(2.6*smin(q.y-.8+.6*point1,smin(.8*(q.x+.45*q.z-.62),edge1-.7+.12*point1,.12),.08),0.,1.);
+  float laid1=H*.17*swell*(2.-swell)*smoothstep(.1,.6,frozen);
   return vec2((d-laid1)*.74,laid1>.0?2.:1.);
  }
  void main(){`+traced(16,1.75)+`

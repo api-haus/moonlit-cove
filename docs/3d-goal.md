@@ -72,6 +72,10 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - **Ornaments** are spheres silvered inside: crazed, ribbed, grape, pressed star and banded. They mirror the sky above and the water's mirror map below.
 - **Snow** on rim, beach and hills is laid with the ground, level places first, so it costs nothing per frame. It deepens with each sweep of the shadows. Row 26 of the piece table holds how much lies on each piece: it gathers while the piece is calm. Up to 600 flakes are placed from their number and the clock alone.
 - **Ice** at the edges is part of the ground plan: plates split by the nearest of scattered points. Frost is painted on the lagoon's kept picture, a third at a time. Up to 18 shards drift, a third of them in the bowl, where pieces push them.
+- **Seasons** live in [`seasons.js`](../seasons.js). `almanac` gives each feast a weight from 0 to 1 for a date, `scenery` turns the weights into snow, leaves, mist, fence, sparks and lamp colours, and `guise` says what a dealt piece becomes. Its own number decides, so pieces turn one by one. A piece changed by hand keeps its shape.
+- **Upright pieces** in [`festive-shading.js`](../festive-shading.js) are pumpkins, eggs, tombstones, moai, tikis, drinks and specimens. Each is a distance field stepped inside its ball, stands up from the water, swings back from a push, and takes light from the side it faces. A pumpkin's candle shines through its flesh by the thickness left, leans in a draught and recovers.
+- **Blocks of ice** are drawn over the piece they hold, right after its run. Row 26 of the piece table holds how much ice is left, below zero. The piece's number picks one of six colours, how broken the block is, and whether it is clear, bubbly, crackled or cloudy. One in seven has a clump of white ice on a corner.
+- **Fence** is one strip of 132 panels round the rim. **Fireworks** are five shells of 64 sparks placed from the clock, and light the water as the drifting lights do.
 - **Fairy lights** need no list. `along` in [`shore-shading.js`](../shore-shading.js) gives the nearest lamp, to draw it and to feed the light cascades.
 - **Moon and sun** go round in seven minutes, and `heavens` in [`bowl-view.js`](../bowl-view.js) sets their place, colour and the share of the open sky's light. Shadows on shore and rim are cast again a strip at a time, a round of the window every seven seconds. The less sky there is, the further the lamps reach.
 - **Mist** is five sheets at five heights, drawn at a sixth of the canvas, every other frame. Each sheet reads the solved light, softer the higher it lies. The star pass folds it in, so **Finish** reads one texture for both.
@@ -96,6 +100,7 @@ Use the [build setup](build.md) and the Python environment for the browser tests
 npm run build
 CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh
 node test_spatial.mjs
+node test_seasons.mjs
 python test_radiance.py
 python test_switch.py
 python test_lagoon.py 'Moonlit Cove.html'
