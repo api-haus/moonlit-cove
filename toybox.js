@@ -68,7 +68,7 @@ function createToybox({send,changed}){
   lose(id){
    const piece=known.get(id);
    if(!piece)return;
-   known.delete(id);
+   leaving.set(id,piece);known.delete(id);
    record('away',()=>put([{...piece,x:bounds[0]*(Math.random()-.5),y:bounds[1]*(Math.random()-.5)}]));
    changed()
   },

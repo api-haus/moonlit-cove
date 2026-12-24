@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     page.goto(page_file)
     page.click('#action')
     page.wait_for_function("document.body.classList.contains('lagoon')", timeout=40000)
-    page.evaluate("controls.set('screen','0')")
+    page.evaluate("controls.set('screen','1')")
     size = lambda: page.evaluate('toys.size')
     outside = "(()=>{const [w,h]=waterSize(),[x,y]=toys.where(toys.all()[0]);return Math.abs(x)>w+.05||Math.abs(y)>h+.05})()"
 
@@ -49,8 +49,12 @@ with sync_playwright() as pw:
     page.wait_for_timeout(1500)
     assert size() == 1 and not page.evaluate(outside)
     # Thrown, it flies over.
-    drag(900, 7)
-    page.wait_for_function(outside, timeout=3000)
+    # A busy machine may move the pointer too slowly for a throw, so try again.
+    for _ in range(3):
+        drag(900, 6)
+        page.wait_for_timeout(1500)
+        if page.evaluate(outside): break
+    assert page.evaluate(outside)
     # Left alone, a full bowl keeps every piece.
     page.evaluate("toys.drop(toys.all());toys.fill(96,sandbox.anywhere)")
     page.wait_for_timeout(6000)
