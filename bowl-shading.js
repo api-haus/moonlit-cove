@@ -1229,18 +1229,20 @@ function bowlShaders(g){
    if(WOOD&&int(wish.x)%3!=1){
     vec3 axis=normalize(vec3(.29+.18*sin(wish.x*4.),.2*cos(wish.x),1.));
     float bore=length(cross(local,axis)),hole=1.-smoothstep(.15,.17,bore);
-    if(hole>0.){
-     vec3 o=local-axis*dot(local,axis),v=axis*dot(Le,axis)-Le;
-     float a=max(1e-4,dot(v,v)),h=dot(o,v),t=(-h+sqrt(max(0.,h*h-a*(dot(o,o)-.028))))/a;
-     float sunk=abs(t*dot(Le,axis));
-     vec3 wall1=-normalize(o+v*t+1e-5);
-     vec3 inner=base*(key*max(0.,dot(wall1,sun))*exp(-5.*sunk)+K.rgb*.35*exp(-2.4*sunk));
-     base=mix(base,vec3(0),hole);deep+=inner*hole;gloss*=1.-hole;whole=1.-hole;
+    if(bore<.3){
+     if(hole>0.){
+      vec3 o=local-axis*dot(local,axis),v=axis*dot(Le,axis)-Le;
+      float a=max(1e-4,dot(v,v)),h=dot(o,v),t=(-h+sqrt(max(0.,h*h-a*(dot(o,o)-.028))))/a;
+      float sunk=abs(t*dot(Le,axis));
+      vec3 wall1=-normalize(o+v*t+1e-5);
+      vec3 inner=base*(key*max(0.,dot(wall1,sun))*exp(-5.*sunk)+K.rgb*.35*exp(-2.4*sunk));
+      base=mix(base,vec3(0),hole);deep+=inner*hole;gloss*=1.-hole;whole=1.-hole;
+     }
+     // The chamfer round it catches the lamp on its far lip.
+     float lip1=exp(-sq((bore-.19)*30.));
+     vec3 outward=normalize(local-axis*dot(local,axis)+1e-5);
+     lit=mix(lit,max(0.,dot(normalize(local-.8*outward),sun))*open,lip1*.8);
     }
-    // The chamfer round it catches the lamp on its far lip.
-    float lip1=exp(-sq((bore-.19)*30.));
-    vec3 outward=normalize(local-axis*dot(local,axis)+1e-5);
-    lit=mix(lit,max(0.,dot(normalize(local-.8*outward),sun))*open,lip1*.8);
    }
    if(kind<7||soaked>0.){
    // Pores and droplets, on a map of the piece folded at its equator.
@@ -1268,27 +1270,29 @@ function bowlShaders(g){
      // Cut in with a chisel: an upright wall in flat facets down to a floor
      // that keeps the skin. Follow the eye to that floor. Where it lands
      // outside the mark, the wall stood in between.
-     const float DEEP=.2;
-     float up=dot(local,Le),way=up-sqrt(max(0.,up*up-DEEP*(2.-DEEP)));
-     vec3 floor1=normalize(local-way*Le);
-     vec4 low=textureLod(gels,tile(bead,unroll(floor1),GELSIDE.),0.);
-     float down=clamp(d/max(1e-3,d-low.x),0.,1.),inside=smoothstep(0.,max(.02,wide),d)*whole;
-     float wall=smoothstep(.012,-.012,low.x);
-     vec3 lean1=mix(near.yzw,low.yzw,down);
-     vec3 facet=normalize(floor(normalize(lean1+1e-4)*1.9+.5)+.3*local);
-     float glint=fract(sin(dot(facet,vec3(41.3,17.7,29.1)))*917.3);
-     float charge=(mix(.16,1.9,night)*(sq(max(0.,(plain+.5)/1.5))*seat+.35*K.a)+.1)*ultra*wish.w;
-     // The wall glows from its foot. The floor takes some of that light, and
-     // the shadow of the rim.
-     vec3 fire=hue*charge*(.35+.95*down)*(.55+.9*glint)+.1*sq(charge*down);
-     fire+=hue*key*max(0.,dot(facet,sun))*.3+key*pow(max(0.,dot(reflect(-Le,facet),sun)),14.)*.5;
-     float shaded=smoothstep(-.06,.05,low.x+dot(low.yzw,sun)*DEEP/max(.3,dot(floor1,sun)));
-     float spill=exp(-7.*max(0.,low.x));
-     vec3 bed=base*.8;
-     base=mix(base,mix(bed,vec3(0),wall),inside);
-     lit=mix(lit,max(0.,dot(floor1,sun))*open*shaded,inside);
-     deep=mix(deep,mix(deep*.6+hue*charge*spill*.55,fire,wall),inside);
-     S.rgb*=1.-inside*mix(.55,.9,wall);
+     float charge=(mix(.16,1.9,night)*(sq(max(0.,(plain+.5)/1.5))*seat+.35*K.a)+.1)*ultra*wish.w,inside=smoothstep(0.,max(.02,wide),d)*whole;
+     if(inside>0.){
+      const float DEEP=.2;
+      float up=dot(local,Le),way=up-sqrt(max(0.,up*up-DEEP*(2.-DEEP)));
+      vec3 floor1=normalize(local-way*Le);
+      vec4 low=textureLod(gels,tile(bead,unroll(floor1),GELSIDE.),0.);
+      float down=clamp(d/max(1e-3,d-low.x),0.,1.);
+      float wall=smoothstep(.012,-.012,low.x);
+      vec3 lean1=mix(near.yzw,low.yzw,down);
+      vec3 facet=normalize(floor(normalize(lean1+1e-4)*1.9+.5)+.3*local);
+      float glint=fract(sin(dot(facet,vec3(41.3,17.7,29.1)))*917.3);
+      // The wall glows from its foot. The floor takes some of that light, and
+      // the shadow of the rim.
+      vec3 fire=hue*charge*(.35+.95*down)*(.55+.9*glint)+.1*sq(charge*down);
+      fire+=hue*key*max(0.,dot(facet,sun))*.3+key*pow(max(0.,dot(reflect(-Le,facet),sun)),14.)*.5;
+      float shaded=smoothstep(-.06,.05,low.x+dot(low.yzw,sun)*DEEP/max(.3,dot(floor1,sun)));
+      float spill=exp(-7.*max(0.,low.x));
+      vec3 bed=base*.8;
+      base=mix(base,mix(bed,vec3(0),wall),inside);
+      lit=mix(lit,max(0.,dot(floor1,sun))*open*shaded,inside);
+      deep=mix(deep,mix(deep*.6+hue*charge*spill*.55,fire,wall),inside);
+      S.rgb*=1.-inside*mix(.55,.9,wall);
+     }
      // The worn arris round it catches the lamp, and lets a little glow out.
      float arris=smoothstep(max(.035,wide),0.,abs(d-.01))*whole;
      lit+=arris*.5*max(0.,dot(normalize(local-.7*near.yzw/max(1.,length(near.yzw))),sun))*open;
