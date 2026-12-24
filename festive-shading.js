@@ -623,18 +623,20 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   c+=mix(vec3(1.),paint1*2.,shine)*polished(out1,.12)*shine*.9+sky(out1,.15)*.5*pow(1.-turned,4.);`+ends,stands(.42));
  // A block of ice round whatever stands there: deep turquoise, chipped at the
  // corners, cleft down its sides, a crisp white line along every edge, and a
- // crust of white ice that ends in points. All of it is flat facets, and it
- // melts by losing more of its corners.
+ // crust of white ice that ends in points. Faces are smooth and a little
+ // hollow, rims are crisp. It melts by losing more of its corners.
  const ice=g.pass(surface+seen+`flat in float frozen;`+rough1+`
  float some(float k){return fract(sin(wish.x*12.9898+k*78.233)*43758.5453);}
  float tri(float x){return abs(fract(x)-.5)*2.;}
  vec2 body(vec3 p){
-  float melt=1.-frozen,H=iceHalf(bead),d=block(p,H*vec3(1.,.93+.1*some(1.),1.),.004);
-  // Chips off five corners, each at a slant of its own.
+  float melt=1.-frozen,H=iceHalf(bead),d=block(p,H*vec3(1.,.93+.1*some(1.),1.),.05)+.014*sin(p.x*3.1+wish.x)*sin(p.y*2.7+2.*wish.x)*sin(p.z*2.9+.5);
+  // Chips off five corners, each at a slant of its own and scooped out, the
+  // way ice breaks.
   for(int i=0;i<5;i++){
    float k=float(i);
    vec3 m=normalize(vec3(i==1||i==3?-1.:1.,i>1&&i<4?-1.:1.,i==4?-1.:1.)*(.45+vec3(some(k+2.),some(k+5.),some(k+8.))));
-   d=max(d,dot(p,m)-H*(dot(abs(m),vec3(1.))-.25-.35*some(k+11.)-.5*melt));
+   float in1=H*(dot(abs(m),vec3(1.))-.2-.4*some(k+11.)-.5*melt),wide1=H*(1.3+some(k+80.));
+   d=max(d,wide1-length(p-m*(in1+wide1)));
   }
   // A jagged cleft part of the way down, narrowing as it goes in.
   float jag=abs(fract(p.y*1.3+some(3.))-.5)*.3+abs(fract(p.y*3.1+some(4.))-.5)*.1,ends1=smoothstep(-.9,-.1,p.y/H*(some(6.)<.5?-1.:1.));
@@ -642,40 +644,38 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   // The crust: over one corner of the top, down in points, and at the foot
   // across from it.
   vec3 q=p/H;q.x*=some(16.)<.5?-1.:1.;
-  float u=q.z-q.x,point1=max(max(0.,2.6*tri(u*.83+some(17.))-1.6),.7*max(0.,3.*tri(u*1.9+some(18.))-2.));
-  float top1=min(q.y-.84+1.35*point1,.8*(q.x+.45*q.z+.35*tri(q.z*1.4+some(19.))-.62)),foot=.8*min(-.72-q.y+.3*tri(u*1.7+some(20.)),q.z-q.x-1.05);
-  // Creases where random planes cross it make its facets.
-  float crust=max(top1,foot),crease=1.;
-  for(int i=0;i<4;i++){
-   float k=float(i);
-   crease=min(crease,abs(dot(normalize(vec3(some(k+60.),some(k+64.),some(k+68.))-.5),q)-.9*(some(k+72.)-.5)));
-  }
-  float laid1=H*clamp(.45*crust,0.,.04+.3*crease)*smoothstep(.1,.6,frozen);
+  float u=q.z-q.x,t1=tri(u*.83+some(17.)),t2=tri(u*1.9+some(18.)),point1=max(t1*t1*t1*t1,.62*t2*t2*t2*t2);
+  float top1=min(q.y-.84+1.35*point1,.8*(q.x+.45*q.z+.2*sin(q.z*4.+wish.x)-.42)),foot=.8*min(-.74-q.y+.12*sin(u*4.+wish.x),q.z-q.x-1.05);
+  // Swells from a crisp edge to a round back.
+  float crust=max(top1,foot),swell=clamp(2.6*crust,0.,1.);
+  float laid1=H*.15*swell*(2.-swell)*(.72+.28*sin(q.x*4.3+wish.x)*sin(q.z*3.7+q.y*2.))*smoothstep(.1,.6,frozen);
   return vec2((d-laid1)*.7,crust>0.&&laid1>.0?2.:1.);
  }
  void main(){`+traced(24,1.75)+`
   float H=iceHalf(bead),turned=max(0.,dot(E,N)),a;
   vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.37,.21)+own*.29),b1=texture(grain,p.xy*1.7+p.zy*.8+own*.1);
   if(is>1.5){
-   // White ice: each facet a flat tone of its own, with hard lines between.
-   float lip=smoothstep(-px,px,body(p-n*.07).x/.7+.07-.035);
-   c=mix(mix(vec3(.42,.6,.86),vec3(.97,1.,1.),clamp(.45-.5*dot(N,V)-.3*dot(N,U),0.,1.)),vec3(1.),lip)*(fall1(n,N,home,room,open)+key.rgb*.12)*mix(.78,1.05,night);
-   c+=key.rgb*.5*pow(max(0.,dot(reflect(-E,N),SUN)),40.);
+   // White ice, blue where it thins out and in its shade.
+   vec3 near1=diffuse(home.xy+N.xy*b.w*.5)+room*.5;
+   float thin1=smoothstep(.0,.09,body(p-n*.12).x/.7+.12),side1=clamp(.5-.5*dot(N,V)-.3*dot(N,U)+.25*(a1.g-.5),0.,1.);
+   c=mix(vec3(.3,.6,.92),vec3(.96,1.,1.),smoothstep(.05,.75,side1))*(1.-.35*thin1*(1.-side1));
+   c=c*(fall1(n,N,home,room,open)+key.rgb*.12)*mix(.8,1.05,night)+vec3(.1,.45,.8)*near1*thin1*.35;
+   c+=key.rgb*.5*pow(max(0.,dot(reflect(-E,N),SUN)),40.)+sky(reflect(-E,N),.08)*.4*pow(1.-turned,3.);
    a=1.;
   }else{
    // How far this stands out from what is round it: edges, chips and the lips
    // of the clefts, which all go white.
-   float lip=smoothstep(-px,px,body(p-n*.09).x/.7+.09-.058),cleft=smoothstep(.6,.25,open);
-   // Where it has cracked through: each plane shifts the tone on one side of
-   // it and leaves a hair of white.
-   float hair=0.,shift1=0.;
-   for(int i=0;i<4;i++){
+   float bent=body(p-n*.16).x/.7+.16,lip=smoothstep(.095,.095+3.*px,bent)+.3*smoothstep(.02,.1,bent),cleft=smoothstep(.6,.25,open);
+   // Where it has cracked through: a hair of white, and light that fades away
+   // from it on one side.
+   float hair=0.,shift1=.12*(a1.b-.5);
+   for(int i=0;i<3;i++){
     float k=float(i);
     vec3 m=normalize(vec3(some(k+30.),some(k+34.),some(k+38.))-.5);
-    float w=dot(m,p)-H*.9*(some(k+42.)-.5)+.09*tri(dot(p,m.yzx)*1.6+k)+.04*tri(dot(p,m.zxy)*3.7);
-    hair=max(hair,smoothstep(px*1.6,px*.4,abs(w))*step(.3,tri(dot(p,m.zxy)*.8+k*.37)));shift1+=(step(0.,w)-.5)*.13;
+    float w=dot(m,p)-H*.9*(some(k+42.)-.5)+.05*sin(dot(p,m.yzx)*5.+k)+.05*tri(dot(p,m.zxy)*2.3),run=smoothstep(.25,.6,tri(dot(p,m.zxy)*.8+k*.37));
+    hair=max(hair,smoothstep(px*2.,px*.4,abs(w))*run);shift1+=step(0.,w)*exp(-w*9.)*.3*run;
    }
-   n=normalize(n+shift1*.5*vec3(some(50.)-.5,some(51.)-.5,some(52.)-.5));N=B*n;
+   n=normalize(n+.14*(a1.rgb-.5));N=B*n;
    vec3 out1=reflect(-E,N),d=refract(ahead,n,.763),near=diffuse(home.xy+N.xy*b.w*.6),through=diffuse(b.xy+(B*d).xy*b.w);
    vec3 far1=(sign(d)*H-p)/d;
    float t=max(0.,min(far1.x,min(far1.y,far1.z)));
@@ -694,7 +694,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    // Fine bubbles low down.
    float bubbles1=smoothstep(.9,.98,texture(grain,p.xy*1.1+p.zx*.7+own*.31).a)*smoothstep(.2,-.8,p.y/H);
    c+=pale*bubbles1*.5;a+=bubbles1*.3;
-   c=mix(c,vec3(.93,1.,1.)*(fall1(n,N,home,room,1.)*.85+near*.3+key.rgb*.12),lip*.9);a=mix(a,.97,lip*.9);
+   c=mix(c,vec3(.93,1.,1.)*(fall1(n,N,home,room,1.)*.85+near*.3+key.rgb*.12),min(1.,lip)*.9);a=mix(a,.97,min(1.,lip)*.9);
    float f=.04+.6*pow(1.-turned,4.);
    c+=sky(out1,.05)*f+window(out1,.04)*.12+key.rgb*(1.1*pow(max(0.,dot(out1,SUN)),90.)+.14*pow(max(0.,dot(out1,SUN)),9.));
    a=clamp(a+f*.6,0.,.96);
