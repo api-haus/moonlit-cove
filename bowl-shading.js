@@ -2434,8 +2434,9 @@ function bowlShaders(g){
    float d=sqrt(sqrt(v.x+v.y));
    high=.32-30.*max(0.,d-.95);
   }else{
-   // Boxes and carvings are slighter than the ball they are held in.
-   float d=length(v)*(form.x==15.||form.x>18.5&&form.x<22.5?1.4:1.);
+   // Boxes and carvings are slighter than the ball they are held in, and a
+   // slime sits higher in its own.
+   float d=length(v+vec2(0.,form.x==11.?.11:0.))*(form.x==15.||form.x>18.5&&form.x<22.5?1.4:1.);
    high=d<1.?sqrt(1.-d*d):30.*(1.-d);
    vec3 e=cross(U,V);
    high=v.x*U.z+v.y*V.z+high*e.z;
