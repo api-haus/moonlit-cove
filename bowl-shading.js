@@ -1816,10 +1816,14 @@ function bowlShaders(g){
  flat IO vec2 swing;
 `;
  const gifts=g.pass(surface+parcel.replaceAll('IO','in')+`
+ const float SEAM=.2;
  float sheer(vec2 p){return min(abs(p.x),abs(p.y));}
  float box(vec3 p){
-  vec3 q=abs(p)-vec3(.43,.43,.3);
-  float d=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.24;
+  // A lid stands out past the box it closes.
+  bool lid=p.z>SEAM;
+  vec3 q=abs(p-vec3(0.,0.,lid?.37:-.2))-(lid?vec3(.56,.56,.03):vec3(.46,.46,.2));
+  float d=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.14;
+  if(!lid)d=min(d,max(max(abs(p.x),abs(p.y))-.6,abs(p.z-.1)-.1));
   // The ribbon pulls the paper in beside it, and lies on top.
   float t=sheer(p.xy);
   return d+.03*exp(-sq((t-.16)*13.))-.022*smoothstep(.125,.1,t);
@@ -1868,7 +1872,9 @@ function bowlShaders(g){
    float arm=max(abs(v.y)-.024,v.x-.36),barb=max(abs(v.y-abs(v.x-.2)*.0-(v.x-.16)*.9)-.022,max(.16-v.x,v.x-.27));
    print=smoothstep(pixel*3.,-pixel*3.,min(arm,barb));
   }
-  paper=mix(paper,pale,print);
+  // The box is wrapped in the lid's colours the other way about.
+  bool below=p.z<SEAM;
+  paper=mix(paper,pale,below?1.-print:print);
   vec4 fold=texture(grain,q*.21+own*.37);
   vec3 band=own-floor(own*.3333)*3.<1.?vec3(.8,.62,.2):own-floor(own*.3333)*3.<2.?vec3(.86,.84,.8):vec3(.62,.03,.06);
   if(distance(band,shade.rgb)<.35)band=vec3(.85,.66,.22);
@@ -1878,6 +1884,7 @@ function bowlShaders(g){
   // The bow and the ribbon shade the paper by them.
   float shut=satin?1.:.62+.38*smoothstep(.1,.24,sheer(p.xy));
   if(!tied&&p.z>.4)shut*=.5+.5*smoothstep(.02,.4,bow(p+lampward*.12));
+  if(below)shut*=.22+.78*smoothstep(SEAM,-.16,p.z);
   float wrap=max(0.,.2+.8*dot(n,lampward));
   vec3 light=diffuse(home.xy+N.xy*b.w*.4),room=mix(vec3(.3,.36,.4),vec3(.05,.045,.16),night)*skylight;
   vec3 c=col*(key.rgb*wrap*.8*shut+light*.95*(.6+.4*shut)+room*(.55+.45*N.z)*shut);
@@ -1898,7 +1905,8 @@ function bowlShaders(g){
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
   vec3 E=cross(U,V);
   float turn1=finish(bead).y;
-  Z=normalize(vec3(-rock.xy,1.));X=normalize(cross(vec3(-sin(turn1),cos(turn1),0.),Z));Y=cross(Z,X);
+  // It leans back to show the box under its lid.
+  Z=normalize(vec3(-rock.xy,1.)-.5*V);X=normalize(cross(vec3(-sin(turn1),cos(turn1),0.),Z));Y=cross(Z,X);
   mat3 B=mat3(X,Y,Z);
   swing=(vec3(rock.zw,0.)*B).xy;
   across=U*B;down=V*B;start=E*B*1.35;ahead=-E*B;lampward=SUN*B;`));
@@ -2000,8 +2008,11 @@ function bowlShaders(g){
   color=vec4(stored(c),cover);
  }`,outline());
  // Hats, in the space of the slime below: it is two high, and y is up.
+ // Hats against the size they would be to fit.
+ const mini=.48;
  const hats=g.pass(surface+gelled.replaceAll('IO','in')+`
  flat in float which;
+ const float MINI=${mini},SEAT=1.72;
  float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){
   vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);
   return length(v-w*h)-mix(ra,rc,h);
@@ -2009,8 +2020,8 @@ function bowlShaders(g){
  float fuse(float a,float c,float k){float h=max(0.,k-abs(a-c))/k;return min(a,c)-h*h*k*.25;}
  vec3 seat(vec3 p){
   float tilt=(which<1.5?.16:.07)*(fract(own*.37)<.5?-1.:1.)+.25*jelly.x;
-  p.y-=1.6;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
-  return p;
+  p.y-=SEAT;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
+  return p/MINI;
  }
  // Distance, and what is there: 1 cloth, 2 its band or fur, 3 a berry, 4 a leaf.
  vec2 felt(vec3 p){
@@ -2038,7 +2049,7 @@ function bowlShaders(g){
   float cone=rod(p,vec3(0.,.02,0.),vec3(.06+.2*lag,.5,0.),.52,.34);
   cone=fuse(cone,rod(p,vec3(.06+.2*lag,.5,0.),vec3(.4+.6*lag,.78,.04),.33,.19),.2);
   cone=fuse(cone,rod(p,vec3(.4+.6*lag,.78,.04),vec3(.78+lag,.46,.12),.18,.09),.16);
-  vec2 found=vec2(cone*.9,1.);
+  vec2 found=vec2(max(cone*.9,.05-p.y),1.);
   float tuft=.035*(texture(grain,p.xy*.9+p.z*.7).r+texture(grain,p.zy*1.9).g-1.);
   float fur=length(vec2(r-.54,p.y*.9-.05))-.15-tuft;
   fur=min(fur,length(p-vec3(.82+1.05*lag,.36,.13))-.17-tuft);
@@ -2050,9 +2061,9 @@ function bowlShaders(g){
   float s=0.,low=9.,near1=0.,px=fwidth(at.x)*1.3;
   for(int i=0;i<34;i++){
    p=seat(o+ahead*s);
-   float d=felt(p).x;
+   float d=felt(p).x*MINI;
    if(d<low){low=d;near1=s;}
-   s+=max(d*.92,.006);
+   s+=max(d*.92,.004);
    if(d<.003||s>3.1)break;
   }
   float cover=smoothstep(px,0.,low-.003);
@@ -2100,8 +2111,8 @@ function bowlShaders(g){
   // A square about the hat, over the top of its head.
   int k=gl_VertexID%6;
   vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
-  vec3 top=B*((vec3(0.,2.12,0.)-foot)/fit);
-  vec3 p=b.xyz+b.w*(top+q.x*1.16*U+q.y*.92*V);
+  vec3 top=B*((vec3(0.,1.72+.52*${mini},0.)-foot)/fit);
+  vec3 p=b.xyz+b.w*(top+${mini}*(q.x*1.2*U+q.y*V));
   gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
