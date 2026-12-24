@@ -79,13 +79,14 @@ function bowlGL(gl){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete light buffer');
   return t
  }
- // Two pictures of one size, drawn together.
- function pair(w,h){
-  const a=target(w,h),b=texture(w,h,null,false,'RGBA16F');
-  gl.bindFramebuffer(gl.FRAMEBUFFER,a.fb);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,b.tex,0);
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
-  return [a,b]
+ // Three pictures of one size, drawn together.
+ function trio(w,h){
+  const all=[target(w,h),texture(w,h,null,false,'RGBA16F'),texture(w,h,null,false,'RGBA16F')];
+  const spots=all.map((_,i)=>gl.COLOR_ATTACHMENT0+i);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,all[0].fb);
+  for(let i=1;i<3;i++)gl.framebufferTexture2D(gl.FRAMEBUFFER,spots[i],gl.TEXTURE_2D,all[i].tex,0);
+  gl.drawBuffers(spots);
+  return all
  }
  function release(t){
   if(!t)return;
@@ -118,5 +119,5 @@ function bowlGL(gl){
   else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,behind,pair,target,texture,draw,release,ready}
+ return {pass,behind,trio,target,texture,draw,release,ready}
 }

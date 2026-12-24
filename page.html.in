@@ -231,7 +231,7 @@ class NightWater extends AudioWorkletProcessor{
    if(saved){e.setCrowd(saved.crowd);saved.pieces.forEach(add)}else first=roster(0);
    retune();
    this.out=new Float32Array(e.memory.buffer,e.buffer(),4096);
-   e.bowlView(...p.projection);
+   e.bowlView(...p.projection);this.bounds=p.bounds;
    this.visuals=p.visuals;this.until=0;
    this.port.onmessage=({data:m})=>{
     if('visuals' in m){this.visuals=m.visuals;this.until=0}
@@ -248,7 +248,7 @@ class NightWater extends AudioWorkletProcessor{
     m.shape?.forEach(b=>{e.beadShape(this.ids.indexOf(b.id),...wire(b));pitch.set(b.id,b.pitch)});
     if(m.bowl||m.restock||m.add||m.drop||m.shape){retune();this.until=0}
     if(m.shake)e.shakeBowl(m.shake);
-    if(m.bounds)e.bounds(...m.bounds);
+    if(m.bounds)e.bounds(...this.bounds=m.bounds);
     if(m.projection)e.bowlView(...m.projection);
     if(m.stir)e.stir(...m.stir);
     if(m.grab)e.grabBead(this.ids.indexOf(m.grab[0]),m.grab[1],m.grab[2]);
@@ -272,7 +272,7 @@ class NightWater extends AudioWorkletProcessor{
   }
   if(this.visuals&&(this.until-=n)<=0){
    const count=this.ids.length,copy=(at,size)=>new Float32Array(e.memory.buffer,at,size).slice();
-   this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),ids:this.ids,crowd:e.bowlCrowd(),
+   this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),ids:this.ids,bounds:this.bounds,crowd:e.bowlCrowd(),
     poses:copy(e.floats(),5*count),surface:copy(e.surfaceState(),4*count)});
    this.until=sampleRate/30
   }

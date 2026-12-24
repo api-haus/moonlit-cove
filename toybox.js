@@ -15,7 +15,7 @@ function createToybox({send,changed}){
  // Pieces sent and not yet heard back about, and pieces the kernel may still
  // report once after they were taken out.
  const known=new Map(),waiting=new Set(),leaving=new Map(),past=[];
- let ids=[],poses=new Float32Array(0),surface,crowd=0,next=0;
+ let ids=[],poses=new Float32Array(0),surface,bounds,crowd=0,next=0;
  const clip=(v,low,high)=>Math.max(low,Math.min(high,v));
  function where(id){
   const i=ids.indexOf(id);
@@ -50,10 +50,10 @@ function createToybox({send,changed}){
   get:id=>known.get(id),where,
   all:()=>[...known.keys()],
   // Everything the view needs for a frame, in the kernel's order.
-  frame:()=>({ids,pieces:ids.map(id=>known.get(id)??leaving.get(id)),poses,surface}),
+  frame:()=>({ids,pieces:ids.map(id=>known.get(id)??leaving.get(id)),poses,surface,bounds}),
   // Snapshots from the kernel. A piece it no longer has is gone.
   follow(data){
-   ({ids,poses,surface,crowd}=data);
+   ({ids,poses,surface,bounds,crowd}=data);
    for(const id of ids)waiting.delete(id);
    if(leaving.size)for(const id of leaving.keys())if(!ids.includes(id))leaving.delete(id);
    if(ids.length!==known.size-waiting.size){

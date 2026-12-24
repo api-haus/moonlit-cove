@@ -1,6 +1,7 @@
 // A shallow, one-way PIC/FLIP surface. Velocities are in bowl radii/s.
-// The worklet never waits for the solver or receives forces from it.
-function createBowlFlow(bounds, longSide){
+// The worklet never waits for the solver or receives forces from it. A new
+// size or grid can take over the water of the old one, stretched to fit.
+function createBowlFlow(bounds,longSide,old){
  const [bx,by]=bounds, scale=longSide/(2*Math.max(bx,by));
  const nx=Math.max(8,Math.round(2*bx*scale)),ny=Math.max(8,Math.round(2*by*scale));
  const w=nx+2,h=ny+2,size=w*h;
@@ -13,7 +14,16 @@ function createBowlFlow(bounds, longSide){
  const x=particles(),y=particles(),vx=particles(),vy=particles();
  for(let i=0;i<count;i++){
   x[i]=.75+(i>>1)%nx+.5*(i&1);
-  y[i]=.75+Math.floor(i/(nx*2))+.5*(i&1)
+  y[i]=.75+Math.floor(i/(nx*2))+.5*(i&1);
+  if(old){vx[i]=old.read('u',(x[i]-.5)/nx,(y[i]-.5)/ny);vy[i]=old.read('v',(x[i]-.5)/nx,(y[i]-.5)/ny)}
+ }
+ const show=()=>{for(let k=0;k<size;k++){pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k];pixels[4*k+3]=foam[k]}};
+ if(old){
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   const X=(i-.5)/nx,Y=(j-.5)/ny;
+   u[k]=old.read('u',X,Y);v[k]=old.read('v',X,Y);height[k]=old.read('height',X,Y);rate[k]=old.read('rate',X,Y);foam[k]=old.read('foam',X,Y)
+  }
+  show()
  }
  const limit=(value,max)=>Math.max(-max,Math.min(max,value));
  // One component of every particle onto its faces, then back. The faces sit
@@ -120,10 +130,15 @@ function createBowlFlow(bounds, longSide){
   }
   [foam,drift]=[drift,foam];
   for(let k=w;k<size-w;k++){
-   height[k]=limit(height[k]+rate[k],1);
-   pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k];pixels[4*k+3]=foam[k]
+   height[k]=limit(height[k]+rate[k],1)
   }
+  show()
  }
- return {w,h,pixels,step,touch,
+ return {w,h,cells:longSide,pixels,step,touch,
+  // One of its fields, by the share of the way across and down.
+  read(field,across,down){
+   const a={u,v,height,rate,foam}[field];
+   return sample(a,Math.max(.5,Math.min(nx+.5,across*nx+.5+.5*(field==='u'))),Math.max(.5,Math.min(ny+.5,down*ny+.5+.5*(field==='v'))))
+  },
   elevation:(X,Y)=>sample(height,Math.max(.5,Math.min(nx+.5,(X+bx)*nx/(2*bx)+.5)),Math.max(.5,Math.min(ny+.5,(Y+by)*ny/(2*by)+.5)))}
 }

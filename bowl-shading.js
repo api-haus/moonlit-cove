@@ -130,6 +130,13 @@ function bowlShaders(g){
   return mix(mix(texture(map,q.zw),texture(map,q.xw),s.x),
              mix(texture(map,q.zy),texture(map,q.xy),s.x),s.y);
  }
+ // The mean of four taps at the corners of this box is a quadratic B-spline,
+ // and small pictures grow through it without showing their texels. Two
+ // opposite corners are close enough for the cards.
+ vec4 tent(vec2 at,vec2 n){
+  vec2 f=fract(at*n),c=(f*(f-1.)+.5)/n;
+  return vec4(at-c,at+c);
+ }
  // The solved water, already smoothed to three times its grid.
  vec4 fluid(vec2 p){return textureLod(swirl,tank(p),0.);}
  // Wavelength from violet at zero to deep red at one.
@@ -330,7 +337,7 @@ function bowlShaders(g){
    vec2 radial=delta/max(.001,sqrt(dist));
    float facing=max(0.,dot(radial,vec2(-.55,-.74)));
    // Read last solve just outside the surface. The gain stays below
-   // unity and stale irradiance is disabled after a pause or resize.
+   // unity and stale irradiance is disabled after a pause.
    vec2 sampleAt=sphere(i).xy+radial*(r+1.9*cell);
    vec4 prior=texture(irradiance,.5+(sampleAt-f.rg*feedbackAge)/extent);
    vec3 incoming=prior.rgb*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
@@ -401,6 +408,11 @@ function bowlShaders(g){
  const glow=g.pass(common+lighting+`
  uniform sampler2D irradiance;
  void main(){color=vec4(linear(cubic(irradiance,uv).rgb*tint()),1.);}`);
+ // An old picture of the water plane, stretched to a bowl of another shape.
+ const carry=g.pass(`
+ uniform sampler2D source;
+ uniform vec2 stretch;
+ void main(){color=texture(source,.5+(uv-.5)*stretch);}`);
  const quad=common+`
  out vec2 uv;
  flat out int bead;
@@ -784,6 +796,7 @@ function bowlShaders(g){
 `;
  const cards=g.pass(surface+`
  layout(location=1) out vec4 extra;
+ layout(location=2) out vec4 image;
  // Share of the lamp that reaches a point past the pieces that lean over it.
  float unshaded(vec3 at){
   float open=1.;
@@ -799,40 +812,40 @@ function bowlShaders(g){
  }
  // Along a mirror ray past the other pieces: the water, else the room.
  vec3 beyond(vec3 at,vec3 d,float blur){
-  if(d.z<-.02){
-   vec2 q=at.xy+d.xy*min(1.2,max(0.,at.z)/-d.z);
-   return diffuse(q)*1.15+mix(vec3(.01,.1,.14),vec3(.002,.006,.05),night);
-  }
   if(d.z>.3)return indoors(d,blur);
-  return mix(diffuse(at.xy+d.xy*b.w)*.7,indoors(d,blur),smoothstep(-.02,.3,d.z));
+  // Level rays reach the water no further off than the next piece stands.
+  vec2 q=at.xy+d.xy*min(b.w,max(0.,at.z)/max(.02,-d.z));
+  vec3 water=diffuse(q)*1.15+mix(vec3(.01,.1,.14),vec3(.002,.006,.05),night);
+  return d.z<-.1?water:mix(water,indoors(d,blur),smoothstep(-.1,.3,d.z));
  }
- // The other pieces along the same ray. Alpha falls to zero at their rim.
+ // The other pieces along the same ray. Alpha is above zero where it meets
+ // one, and runs smoothly through their outline, so that a small picture of
+ // it still tells exactly where the edge is.
  vec4 others(vec3 at,vec3 d){
   // Looking up this steeply clears everything that floats.
-  if(d.z>.8)return vec4(0);
-  float best=1e3;int which=-1;vec4 ball;
+  if(d.z>.85)return vec4(0,0,0,-1);
+  float best=-1e3,inside=-1.;int which=-1;vec4 ball;
   for(int row=4;row<6;row++){
    vec4 list=texelFetch(pieces,ivec2(bead,row),0);
    for(int k=0;k<4;k++){
     if(list[k]<0.)break;
     vec4 n=sphere(int(list[k]));
     vec3 o=at-n.xyz;
-    float h=dot(o,d),q=h*h-dot(o,o)+n.w*n.w;
-    if(q<0.||h>0.)continue;
-    float t=-h-sqrt(q);
-    if(t>0.&&t<best){best=t;which=int(list[k]);ball=n;}
+    float h=dot(o,d),q=1.+(h*h-dot(o,o))/(n.w*n.w);
+    if(h>0.)continue;
+    inside=max(inside,q);
+    // The first one it meets, else the one it passes closest.
+    float rank=q>0.?99.+h+sqrt(q)*n.w:q;
+    if(rank>best){best=rank;which=int(list[k]);ball=n;}
    }
   }
-  if(which<0)return vec4(0);
-  vec3 q=at+d*best,m=(q-ball.xyz)/ball.w;
-  if(q.z<=-.01)return vec4(0);
-  float graze=dot(d,m);
-  return vec4(texelFetch(pieces,ivec2(which,14),0).rgb*(lamp()*max(0.,dot(m,SUN))*1.3+diffuse(q.xy)*.8)+
-              sky(reflect(d,m),.2)*(.04+.5*pow(1.+graze,5.)),smoothstep(0.,.45,-graze));
- }
- vec3 surroundings(vec3 at,vec3 d,float blur){
-  vec4 near=others(at,d);
-  return near.a<1.?mix(beyond(at,d,blur),near.rgb,near.a):near.rgb;
+  if(which<0)return vec4(0,0,0,-1);
+  vec3 o=at-ball.xyz;
+  float h=dot(o,d);
+  vec3 q=at+d*(-h-sqrt(max(0.,h*h-dot(o,o)+ball.w*ball.w))),m=normalize(q-ball.xyz);
+  float graze=min(0.,dot(d,m));
+  return vec4(texelFetch(pieces,ivec2(which,14),0).rgb*(lamp()*max(0.,dot(m,SUN))*1.3+diffuse(ball.xy+m.xy*ball.w*1.25)*.8)+
+              sky(reflect(d,m),.6)*(.04+.5*pow(1.+graze,5.)),min(inside,8.*(q.z+.01)));
  }
  void main(){
   // Past the rim, repeat it, so that a soft reading at the edge stays true.
@@ -858,8 +871,7 @@ function bowlShaders(g){
     k=mix(k,-log(max(coat.rgb,.015))*.75+.1,coat.a);
     vec3 colour0=mix(vec3(.85),(.1+.95*coat.rgb)*mix(vec3(1.),vec3(.8,2.1,.65),night),coat.a);
     float milk=kind==5?1.5:kind==6?3.4:.35;
-    // The ribbon in glass is thin and needs the finer steps.
-    int steps=kind==7?6:4;
+    const int steps=4;
     float part=reach/float(steps);
     for(int i=0;i<steps;i++){
      float t=(float(i)+.5)*part;
@@ -867,17 +879,10 @@ function bowlShaders(g){
      float h=dot(q,lampLocal),path=-h+sqrt(max(0.,h*h+1.-dot(q,q)));
      vec4 cloud=texture(grain,q.xy*.31+q.z*vec2(.27,.19)+wish.x*.21);
      float body=milk*(.35+1.3*cloud.r*cloud.r);
-     vec3 colour=colour0;
-     if(kind==7){
-      // A twisted ribbon of colour cast into the glass.
-      float a=2.6*q.y,s=dot(q.xz,vec2(cos(a),sin(a))),w=dot(q.xz,vec2(-sin(a),cos(a)));
-      float ribbon=exp(-sq(s*15.))*smoothstep(.62,.5,abs(w))*smoothstep(.85,.6,abs(q.y));
-      body+=ribbon*9.;
-      colour=mix(colour,spectrum(.5+.75*w),min(1.,ribbon*2.));
-     }else if(kind==5)body+=2.6*smoothstep(.6,.8,cloud.g);
+     if(kind==5)body+=2.6*smoothstep(.6,.8,cloud.g);
      vec3 light=key*open*exp(-k*path)*1.05+bounced*(.12+.3*exp(-2.*(1.+dot(q,inward(vec3(0.,0.,1.))))))+.01;
      vec3 step1=exp(-(k*.5+body)*part);
-     deep+=clear*(1.-step1)*light*colour*body/(k*.5+body);
+     deep+=clear*(1.-step1)*light*colour0*body/(k*.5+body);
      clear*=step1;
     }
     // Whatever is left is the water behind, seen upside down.
@@ -890,7 +895,10 @@ function bowlShaders(g){
   }
   float fresnel=skin.x+(1.-skin.x)*pow(1.-facing,5.),gloss=skin.z;
   // Never sharper than the card can hold.
-  vec3 mirror=surroundings(pos,reflect(dir,n),max(skin.y,2.6/card.z));
+  vec3 out1=reflect(dir,n),mirror=beyond(pos,out1,max(skin.y,2.6/card.z));
+  image=others(pos,out1);
+  // What meeting it changes. Nothing where there is none to meet.
+  if(image.a>-1.)image.rgb=(image.rgb-mirror)*fresnel*gloss;
   vec3 ambient=mix(vec3(.2,.3,.36),vec3(.016,.012,.07),night)*(.4+.6*n.z);
   color.rgb=(key*lit+ambient*occlusion+bounced*(.55+.5*(1.-facing))*occlusion)*(1.-fresnel);
   vec3 c=deep*(1.-fresnel)+mirror*fresnel*gloss;
@@ -918,7 +926,37 @@ function bowlShaders(g){
  }`);
  const beads=g.pass(surface+`
  uniform vec2 atlas;
- uniform sampler2D gels,dyes,glaze,shine;
+ uniform sampler2D gels,dyes,glaze,shine,image;
+ // Wisps of a twisted ribbon of colour cast into a marble, and how much of
+ // what is behind them shows. Along each stretch of the ray the distance to
+ // the ribbon changes evenly, so the thickness crossed has an exact answer,
+ // without steps to see. Red, green and blue drift apart on their way in.
+ float edge(float s){return s*inversesqrt(.004+s*s);}
+ vec3 ribbon(vec3 from,vec3 ray,vec3 around,out vec3 clear){
+  float part=-.3333*dot(ray,from),turn=2.6*part*ray.y;
+  vec2 way=vec2(cos(2.6*from.y),sin(2.6*from.y)),bend=vec2(cos(turn),sin(turn));
+  vec3 q=from,sum=vec3(0),step1=ray*part;
+  float s=dot(q.xz,way),t=edge(s),w=q.z*way.x-q.x*way.y;
+  clear=vec3(1);
+  for(int i=0;i<6;i++){
+   vec3 next=q+step1;
+   way=vec2(way.x*bend.x-way.y*bend.y,way.x*bend.y+way.y*bend.x);
+   float far=dot(next.xz,way),run=far-s,t1=edge(far),w1=next.z*way.x-next.x*way.y;
+   run=abs(run)<.004?.004:run;
+   float depth=part*(t1-t)/run;
+   if(depth>.04){
+    float hit=clamp(-s/run,0.,1.),wide=mix(w,w1,hit),y=mix(q.y,next.y,hit);
+    // Dense in places, gone in others, and thinning out to its borders.
+    float wisp=smoothstep(-.25,.8,sin(4.3*y+7.*wide+1.)*cos(3.9*wide-3.7*y));
+    vec3 fan=vec3(-.1,0.,.1)*part*(float(i)+hit);
+    vec3 held=clear*(1.-exp(-.47*wisp*depth))*smoothstep(.64,.47,abs(wide+fan))*smoothstep(.85,.5,abs(y));
+    sum+=held*spectrum(.5+.75*wide);clear-=held;
+   }
+   q=next;s=far;t=t1;w=w1;
+  }
+  // Lit as deep as the middle of the strands lies.
+  return sum*(key.rgb*mix(vec3(.45,.65,.8),vec3(.55,.65,.9),night)+around);
+ }
  float swell(float d){float t=clamp(d/.17,0.,1.);return sqrt(t*(2.-t));}
  // A cut stone: thirteen pairs of parallel facets, polished flat.
  const vec4 CUT[13]=vec4[13](
@@ -1018,7 +1056,9 @@ function bowlShaders(g){
   if(kind!=9){
    vec3 n=ball,local=at.x*Lu+at.y*Lv+sqrt(1.-dist)*Le,base=shade.rgb,deep=vec3(0);
    vec2 spot=(card.xy+card.z*.5+at*(card.z*.5-2.))/atlas;
-   vec4 K=textureLod(glaze,spot,0.),S=textureLod(shine,spot,0.);
+   vec4 K=textureLod(glaze,spot,0.),S,I=textureLod(image,spot,0.);
+   vec4 around=tent(spot,atlas);
+   S=.5*(textureLod(shine,around.xy,0.)+textureLod(shine,around.zw,0.));
    vec3 key=key.rgb;
    vec4 fleck=flecks(local);
    float soaked=smoothstep(-.03,.09,high-ball.z),plain=max(0.,dot(local,sun))*S.a,lit=plain,open=S.a,whole=1.,gloss=1.,shone=0.;
@@ -1100,6 +1140,14 @@ function bowlShaders(g){
     S.rgb*=kind<5?1.+edge*(1.-soaked):1.-.6*edge*float(kind<8);
     }
    }
+   // Neighbours in the mirror. Dull skins blur their outline, wet ones do not.
+   float blurred=max(.75*fwidth(I.a),(kind<7?.5:.04)*(1.-.9*soaked));
+   S.rgb+=I.rgb*smoothstep(-blurred,blurred,I.a);
+   if(kind==7){
+    float grazing=pow(1.-dot(n,E),3.);
+    vec3 clear,R=ribbon(local,refract(-Le,local,.68),diffuse(b.xy+ball.xy*b.w)*.25+.01,clear);
+    S.rgb=S.rgb*mix(clear,vec3(1.),grazing)+R*(1.-grazing);
+   }
    // The lamp's own reflection is drawn here, where its corners stay sharp.
    if(dot(n,shiny)>.95){
     vec3 skin=coating(kind,soaked);
@@ -1156,5 +1204,5 @@ function bowlShaders(g){
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
  }`);
- return {under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
+ return {carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads,contact,medium,integrate}
 }

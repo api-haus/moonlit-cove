@@ -10,6 +10,29 @@ def check(name,ok,info=''):
     print('ok  ' if ok else 'FAIL',name,info)
     if not ok:bad.append(name)
 
+def resizing(b,url):
+    """The picture carries over to a window of another size."""
+    p=b.new_page(viewport=dict(width=1200,height=800))
+    p.goto(url);p.click('#action');p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(2500)
+    p.evaluate("""()=>{
+      const small=document.createElement('canvas');small.width=48;small.height=32;
+      const c=small.getContext('2d',{willReadFrequently:true}),next=requestAnimationFrame;
+      window.film=[];
+      window.requestAnimationFrame=draw=>next(t=>{
+       draw(t);c.drawImage(lagoon,0,0,48,32);
+       const seen=c.getImageData(0,0,48,32).data.filter((_,i)=>i%4<3);
+       if(seen.some(v=>v))film.push([innerWidth,...seen])
+      })}""")
+    jumps=[]
+    for width in (1180,1200,1180,1200):
+        p.wait_for_timeout(400);p.evaluate('()=>{film.splice(0,film.length-12)}')
+        p.set_viewport_size(dict(width=width,height=800));p.wait_for_timeout(250)
+        film=p.evaluate('film');new=next(i for i,seen in enumerate(film) if seen[0]==width)
+        steps=[sum(abs(a-b) for a,b in zip(x[1:],y[1:]))/(len(x)-1) for x,y in zip(film,film[1:new+1])]
+        jumps.append(steps[-1]/(sum(steps[:-1])/len(steps[:-1])))
+    check('resizing keeps the picture',sorted(jumps)[1]<2.6,[round(j,1) for j in jumps])
+    p.close()
+
 def desktop(b,url):
     c=b.new_context(viewport=dict(width=1280,height=800));p=c.new_page();e=[]
     p.set_default_timeout(8000)
@@ -98,6 +121,7 @@ def phone(b,url):
 with sync_playwright() as pw:
     exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'),None)
     b=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--mute-audio']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
+    resizing(b,url)
     desktop(b,url)
     phone(b,url)
     b.close()

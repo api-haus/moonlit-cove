@@ -177,48 +177,79 @@ async function createBowlView(canvas){
  gl.bindTexture(gl.TEXTURE_2D,params.foam.tex);gl.generateMipmap(gl.TEXTURE_2D);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
- params.rims=g.target(64,crowd);
+ params.rims=g.target(128,crowd);
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  params.atlas=[1024,512];
- [params.glaze,params.shine]=g.pair(...params.atlas);
- const worn=[],dealt={key:''};let laid='',turn=0,part1=1,lastSolve=0;
+ [params.glaze,params.shine,params.image]=g.trio(...params.atlas);
+ const worn=[],dealt={key:''};let laid='',turn=0,phase=2,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
   // canvas pixels, light side, light Hz, fluid side, fluid Hz
   [420000,64,30,48,15],[700000,128,30,64,24],
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
- let tier=2,previous,hrc,fluid,config='',lastLight,lastWater,lastDraw;
+ let tier=2,previous,hrc,fluid,config='',seeded,lastLight,lastWater,lastDraw;
  let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
  const memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5);
- function allocate(bounds,ratio,profile){
-  const [budget,n,,cells]=profile;
+ // Targets are kept while their size stays the same.
+ function room(name,...size){
+  const old=params[name];
+  if(old&&old.w===size[0]&&old.h===size[1])return;
+  g.release(old);params[name]=g.target(...size)
+ }
+ // Light and water of the old window carry over to the new one, stretched to
+ // the same places in the bowl. The solvers go on from there.
+ function carry(name,size,stretch){
+  const old=params[name];
+  params[name]=g.target(size,size);
+  if(!old)return;
+  g.draw(shader.carry,params[name],{source:old,stretch});
+  g.release(old)
+ }
+ function allocate(bounds,ratio,[budget,n,,cells]){
   const scale=Math.min(ratio,2,Math.sqrt(budget/(innerWidth*innerHeight)),2048/Math.max(innerWidth,innerHeight));
-  canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale);
-  scene=frame.resize(canvas.width,canvas.height);
-  params.resolution=[scene.w,scene.h];
-  params.bounds=bounds;params.camera=bowlCamera(bounds);
-  params.extent=2.12*Math.max(...bounds);params.lightSize=n;
-  g.release(params.flow);g.release(params.contacts);g.release(params.volume);g.release(params.skin);g.release(params.under);g.release(params.irradiance);g.release(params.glow);g.release(params.swirl);hrc?.dispose();
-  hrc=createRadiance(g,n,programs);fluid=createBowlFlow(bounds,cells);
-  before=fluid.pixels.slice();between=fluid.pixels.slice();
-  params.irradiance=g.target(n,n);params.glow=g.target(1.5*n,1.5*n);
-  params.swirl=g.target(3*fluid.w,3*fluid.h);
-  params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F');
-  params.contacts=g.target(Math.ceil(scene.w/3),Math.ceil(scene.h/3));
-  params.volume=g.target(Math.ceil(scene.w*.25),Math.ceil(scene.h*.25));
-  params.skin=g.target(Math.ceil(scene.w/3),Math.ceil(scene.h/3));
-  params.under=g.target(Math.ceil(scene.w*.4),Math.ceil(scene.h*.4),'RGBA16F',true);
-  worn.length=0;laid='';
-  lastLight=lastWater=undefined;
+  const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
+  if(!scene||scene.w!==w||scene.h!==h){
+   canvas.width=w;canvas.height=h;
+   scene=frame.resize(w,h);params.resolution=[w,h];
+   room('contacts',Math.ceil(w/3),Math.ceil(h/3));
+   room('volume',Math.ceil(w/4),Math.ceil(h/4));
+   room('skin',Math.ceil(w/3),Math.ceil(h/3));
+   room('under',Math.ceil(w*.4),Math.ceil(h*.4),'RGBA16F',true)
+  }
+  const old=params.bounds||bounds,extent=2.12*Math.max(...bounds);
+  const reshaped=old.join()!==bounds.join();
+  if(n!==params.lightSize||reshaped){
+   const stretch=old.map((v,i)=>extent*v/(bounds[i]*(params.extent||extent)));
+   carry('irradiance',n,stretch);carry('glow',1.5*n,stretch);
+   if(n!==params.lightSize){hrc?.dispose();hrc=createRadiance(g,n,programs)}
+   phase=2
+  }
+  if(!fluid||cells!==fluid.cells||reshaped){
+   fluid=createBowlFlow(bounds,cells,fluid);
+   before=fluid.pixels.slice();between=fluid.pixels.slice();
+   room('swirl',3*fluid.w,3*fluid.h);
+   if(params.flow?.w!==fluid.w||params.flow.h!==fluid.h){
+    g.release(params.flow);params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F')
+   }
+  }
+  follow(shown,old,bounds);follow(swept,old,bounds);
+  params.bounds=bounds;params.camera=bowlCamera(bounds);params.extent=extent;params.lightSize=n;
   canvas.dataset.quality=String(tier)
  }
- // bowl: {ids, pieces, poses, surface}, one entry each per piece.
+ // Move pieces to the same places in a bowl of another shape.
+ function follow(poses,from,to){
+  const x=to[0]/from[0],y=to[1]/from[1],r=Math.sqrt(x*y);
+  if(x===1&&y===1)return;
+  for(let i=0;i<poses.length;i+=5){poses[i]*=x;poses[i+1]*=y;poses[i+2]*=r}
+ }
+ // bowl: {ids, pieces, poses, surface}, one entry each per piece, and the
+ // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
- function render(now,{ids,pieces,poses:goal,surface},session,light,{still,grabbed}={}){
+ function render(now,{ids,pieces,poses:taken,surface,bounds:within},session,light,{still,grabbed}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -234,8 +265,11 @@ async function createBowlView(canvas){
   }
   if(quality!==previous){tier=maxTier;previous=quality;stable=late=0}
   const profile=profiles[tier],bounds=waterSize();
-  const key=[innerWidth,innerHeight,devicePixelRatio,tier,session.seed].join('/');
-  if(key!==config){allocate(bounds,devicePixelRatio,profile);config=key}
+  const key=[innerWidth,innerHeight,devicePixelRatio,tier].join('/'),resized=key!==config;
+  if(resized){allocate(bounds,devicePixelRatio,profile);config=key;late=stable=0}
+  if(session.seed!==seeded){worn.length=0;laid='';seeded=session.seed}
+  const goal=taken.slice(),moving=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
+  follow(goal,within||bounds,bounds);
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
@@ -266,8 +300,8 @@ async function createBowlView(canvas){
   // Heights arrive with the audio snapshots. Glide between them.
   const settle=still||!(elapsed<250)?1:1-Math.exp(-elapsed/55);
   for(let i=0;i<params.count;i++)rise[i]+=(surface[4*i+3]-rise[i])*(memory.fresh[i]?1:settle);
-  lap(poses,rise,!still&&elapsed>0&&elapsed<250?elapsed*.001:0,params.clock,fluid);
-  const rolled=tumble(poses,elapsed>0&&elapsed<250?elapsed*.001:0,fluid,pieces);
+  lap(poses,rise,still?0:moving,params.clock,fluid);
+  const rolled=tumble(poses,moving,fluid,pieces);
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(beadKinds[kind].colour.slice(1),16);
@@ -289,7 +323,7 @@ async function createBowlView(canvas){
   const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.3*across*sphere[4*i+3]+4)/8)));
   // Half of the cards each frame, or all of them when they have moved.
-  params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||!(elapsed<100)?-1:turn^=1;
+  params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||resized||!(elapsed<100)?-1:turn^=1;
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const land=params.relief+'/'+bounds;
@@ -305,12 +339,12 @@ async function createBowlView(canvas){
   g.draw(shader.rim,params.rims,params);
   const hz=still?4:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
-   const cold=!lastLight||now-lastLight>=350,half=hz<60||cold?undefined:part1^=1;
-   if(half!==1){params.feedbackAge=cold?0:(now-lastSolve)*.001;lastSolve=now}
-   params.radiance=hrc.update(shader.medium,params,half);
-   if(half!==0)g.draw(shader.integrate,params.irradiance,params);
-   // A solve takes two frames. Blend towards each one, so light never steps.
-   if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,half===undefined?1:.6)}
+   const cold=!lastLight||now-lastLight>=350,stage=hz<60||cold?undefined:phase=(phase+1)%3;
+   if(!stage){params.feedbackAge=cold?0:(now-lastSolve)*.001;lastSolve=now}
+   params.radiance=hrc.update(shader.medium,params,stage);
+   if(stage===undefined||stage===2)g.draw(shader.integrate,params.irradiance,params);
+   // A solve takes three frames. Blend towards each one, so light never steps.
+   if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,stage===undefined?1:.45)}
    g.draw(shader.glow,params.glow,params);
    gl.disable(gl.BLEND);
    lastLight=now
