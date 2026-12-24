@@ -31,7 +31,7 @@ function bowlPointer(x,y,bounds){
  const [scale,s,c,inv]=bowlCamera(bounds);
  y+=s*inv*bounds[1]*bounds[1]*.9;
  const Y=y/(scale*c+y*s*inv);
- return [x*(1-Y*s*inv)/scale,Y].map((v,i)=>Math.max(-bounds[i],Math.min(bounds[i],v)))
+ return [x*(1-Y*s*inv)/scale,Y]
 }
 // What the view remembers about each piece. Pieces come, go and trade places,
 // so every array is held here and follows them by id.
@@ -774,6 +774,11 @@ async function createBowlView(canvas){
   gl.disable(gl.SCISSOR_TEST);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   g.draw(shader.shore,scene,params,1,24);
+  if(pieces.some((_,i)=>Math.abs(sphere[4*i])>bounds[0]||Math.abs(sphere[4*i+1])>bounds[1])){
+   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   g.draw(shader.stray,scene,params,params.count);
+   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+  }
   if(params.snow&&params.zoom<1.4){
    ice.drift(sphere,params.count,bounds,params.scope,params.clock,moving);
    g.draw(shader.shards,scene,params,Math.min(18,Math.ceil(12*params.snow)))

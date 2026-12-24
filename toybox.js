@@ -60,7 +60,10 @@ function createToybox({send,changed}){
    if(leaving.size)for(const id of leaving.keys())if(!ids.includes(id))leaving.delete(id);
    if(ids.length!==known.size-waiting.size){
     const here=new Set(ids);
-    for(const id of known.keys())if(!here.has(id)&&!waiting.has(id))known.delete(id);
+    // These floated out of view. Undo puts them back in the pool.
+    const gone=[];
+    for(const [id,piece] of known)if(!here.has(id)&&!waiting.has(id)){known.delete(id);gone.push({...piece,x:bounds[0]*(Math.random()-.5),y:bounds[1]*(Math.random()-.5)})}
+    if(gone.length)record('away',()=>put(gone));
     changed()
    }
   },

@@ -593,6 +593,34 @@ function bowlShaders(g){
   gl_Position=vec4((b.xy+uv*b.w*2.4)/bounds,0.,1.);
  }`);
 
+ // The same for pieces adrift past the rim, laid straight on the open water:
+ // their shade, a ring of foam and what a lamp among them casts. Space has none.
+ const stray=g.pass(common+lighting+`
+ flat in vec4 hue;
+ flat in float own,near;
+ void main(){
+  vec2 v=uv*3.2;
+  float d=length(v),grit=texture(grain,v*.13+own*.37+clock*.004).r;
+  float shade=.55*smoothstep(1.7,.5,length(v+SLANT*.5));
+  float ring=exp(-sq((d-1.04-.05*sin(3.*atan(v.y,v.x)+clock+own))*11.))*smoothstep(.35,.7,grit)+.35*exp(-sq((d-1.5-.12*sin(clock*.9+own))*9.))*smoothstep(.5,.8,grit);
+  vec3 glow1=hue.rgb*hue.a*exp(-1.5*max(0.,d-.8))*smoothstep(3.2,1.6,d);
+  float foam=.6*ring*near;
+  color=vec4(foam*(vec3(.75,.92,1.)*(.12+.88*skylight)+hue.rgb*hue.a)+glow1,max(foam,shade*mix(.5,1.,near)*(1.-hue.a)))*grown(19.,17.);
+ }`,common+`
+ out vec2 uv;
+ flat out vec4 hue;
+ flat out float own,near;
+ void main(){
+  int i=gl_InstanceID;
+  vec4 b=sphere(i);
+  float kind=finish(i).x,wide=b.w*max(girth(kind),iceHalf(i)*1.08);
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  own=look(i).x;near=1.-smoothstep(.3,.8,b.z/b.w-.15);
+  bool lamp1=kind==11.||kind==13.||kind==14.||kind==17.||kind==21.;
+  hue=vec4(texelFetch(pieces,ivec2(i,14),0).rgb,lamp1?min(1.,look(i).w)*mix(.05,.36,night):0.);
+  gl_Position=wall(b.xy)>.05?vec4(project(vec3(b.xy+uv*wide*3.2,0.)),0.,1.):vec4(2.);
+ }`);
+
  // The pieces as the water mirrors them, looked down on, at a sixth of the
  // resolution. A wave picks its image out of this by where it looks.
  const mirror=g.pass(common+lighting+`
@@ -2643,5 +2671,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }

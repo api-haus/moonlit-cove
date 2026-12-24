@@ -50,17 +50,27 @@ int beadAdd(float x,float y,int material,float r,float weight,float bounce,int c
  b->fieldSeed=(U)(poolRand()*4e9f)|1;
  patches[i].remaining=.1f+.9f*waterRand();
  poses[i]=(FloatPose){x,y,.02f,6*poolRand(),1};
+ float nx,ny;
+ if(past(x,y,&nx,&ny)>.047f)b->out=2;
  beadShape(i,material,r,weight,bounce,charge,still);
  poses[i].r=.3f*radius(i);
  plop(i,1);
  return i;
 }
+// A piece that has gone out of view for good, or -1.
+int beadAway(void){
+ for(int i=0;i<beadCount;i++){
+  FloatPose *p=poses+i;
+  if(i!=grabbed&&wood[i].out&&(absf(p->x)>1.5f*halfX+2*p->r||absf(p->y)>1.5f*halfY+2*p->r))return i;
+ }
+ return -1;
+}
 void beadDrop(int i){
  if(i<0||i>=beadCount)return;
- plop(i,.55f);
+ if(!wood[i].out)plop(i,.55f);
  int last=--beadCount;
  poses[i]=poses[last];wood[i]=wood[last];patches[i]=patches[last];
- given[i]=given[last];aimed[i]=aimed[last];rang[i]=rang[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
+ given[i]=given[last];climb[i]=climb[last];aimed[i]=aimed[last];rang[i]=rang[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
  for(int k=0;k<PIECES;k++)magneticLatch[k][0]=magneticLatch[k][1]=0;
  hand=grabbed=grabbed==i?-1:grabbed==last?i:grabbed;
  settle();
@@ -69,7 +79,7 @@ void beadDrop(int i){
 void restock(U key){
  for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
-  b->polarity=b->charge=b->still=0;b->dx=b->dy=b->spin=0;
+  b->polarity=b->charge=b->still=b->out=0;b->dx=b->dy=b->spin=0;
   lift[i]=wake[i]=shear[i]=aimed[i]=0;
  }
  grabbed=-1;
@@ -85,7 +95,7 @@ void shakeBowl(float force){
   wood[i].dx+=force*(2*poolRand()-1);wood[i].dy+=force*(2*poolRand()-1);
   wood[i].spin+=2*force*(2*poolRand()-1);
  }
- foam+=.4f*force;swirl+=.5f*force*(2*poolRand()-1);
+ rough=1;foam+=.4f*force;swirl+=.5f*force*(2*poolRand()-1);
 }
 // What the page needs to know about a piece it did not place itself.
 float *beadSpec(int i){

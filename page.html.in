@@ -229,7 +229,7 @@ class NightWater extends AudioWorkletProcessor{
     if(i<0)return;
     this.ids[i]=b.id;pitch.set(b.id,b.pitch)
    };
-   const drop=id=>{
+   const drop=this.drop=id=>{
     const i=this.ids.indexOf(id);
     if(i<0)return;
     e.beadDrop(i);pitch.delete(id);
@@ -283,6 +283,7 @@ class NightWater extends AudioWorkletProcessor{
    e.render(len);
    for(let i=0;i<len;i++){a[i+pos]=this.out[2*i];b[i+pos]=this.out[2*i+1]}
   }
+  for(let i;(i=e.beadAway())>=0;)this.drop(this.ids[i]);
   if(this.visuals&&(this.until-=n)<=0){
    const count=this.ids.length,copy=(at,size)=>new Float32Array(e.memory.buffer,at,size).slice();
    this.port.postMessage({t:e.timeNow(),wave:e.waveNow(),ids:this.ids,bounds:this.bounds,crowd:e.bowlCrowd(),

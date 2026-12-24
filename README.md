@@ -22,6 +22,7 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 | Do this | To |
 | --- | --- |
 | Drag a ball, or drag the water | Swing it on a spring, knock it against another to hear that one, throw it; or stir. Most balls weigh about the same, one in three is much lighter or heavier |
+| Throw a ball hard at the rim, or carry it across | Send it over. It floats off on the water, or flies away in space, and is gone once out of view. **Undo** brings it back |
 | Pull a ball out of the tray at the bottom | Drop it wherever you let go |
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |

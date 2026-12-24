@@ -1,7 +1,7 @@
 // Hands on the bowl: the tray of balls, the tools, and the card that opens on a
 // ball. Everything goes through the toybox, so everything can be undone.
 //
-// water: {point(event), pick(x,y), stir(x,y,down), grab(id,x,y), locate(id)}
+// water: {point(event), pick(x,y), within([x,y]), stir(x,y,down), grab(id,x,y), locate(id)}
 // in bowl coordinates, except locate, which answers in screen pixels.
 const swatches=['#ff3b3b','#ff8a1f','#ffd21f','#7dff3a','#19e0a0','#22c7ff','#3a62ff','#9a4dff','#ff4fc3','#fff4e0','#15131f'];
 const drawnMarks=[
@@ -54,7 +54,7 @@ function createSandbox({host,water,toys,controls,playing}){
   return {...p,born:{kind:p.kind,r:p.r}}
  }
  function place(kind,x,y,key){
-  const [id]=toys.add([newcomer(kind,x,y)],key);
+  const [id]=toys.add([newcomer(kind,...water.within([x,y]))],key);
   if(id===undefined)tell('The bowl is full. Scoop a few out first.');
   else if(kind===soapKind)tell('Soap foams by itself. Stir it to whip up more.');
   return id
