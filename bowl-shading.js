@@ -207,7 +207,7 @@ function bowlShaders(g){
  }
  // How much cloud hangs over a place.
  float cloudy(vec2 p){
-  float edge=mix(.72,.52,grown(6.,12.));
+  float edge=mix(.7,.485,grown(6.,12.));
   return smoothstep(edge,edge+.17,strata(p+.012*clock*vec2(1.,-.6)).r)*grown(6.,9.);
  }
  vec2 eddy(vec2 p){
@@ -670,6 +670,10 @@ function bowlShaders(g){
    if(third>=0&&abs(uv.y-(float(third)+.5)/3.)>.187){color=vec4(0);return;}
    vec3 net=caustic(p*1.35+.1*film.xy,vec2(.005));color=vec4(.5+3.1*net*net,tide(p,film.z)-texture(coast,uv).a);return;
   }
+  float height=film.z,deep=grown(1.5,5.),shadow=zoom>6.?1.-.55*cloudy(p+.12*SUN.xy):1.;
+  // From far off the bed is out of reach: turquoise by the rim, then the deep.
+  vec3 sea=mix(mix(vec3(.008,.055,.21),vec3(.02,.36,.46),exp(11.*d)*(1.-.6*grown(10.,18.))),vec3(.004,.014,.075),night)*(.55+.9*height)*(.3+.7*skylight);
+  if(deep==1.){color=vec4(sea*(1.-.56*min(1.,texture(contacts,tank(p-.1*SLANT)).r))+diffuse(p)*vec3(.05,.11,.17),shadow);return;}
   vec4 wet=texture(contacts,tank(p)),f=fluid(p);
   vec2 tilt=film.xy-.55*wet.ba;
   // The water climbs every edge it touches.
@@ -690,20 +694,14 @@ function bowlShaders(g){
   // Subsurface light. Rays entering the far face of a crest scatter towards
   // the eye. A thin crest passes turquoise; the longer the way through the
   // water, the further it falls to azure and then ultramarine.
-  float height=film.z;
   float face=clamp(.5+2.6*dot(tilt,normalize(SUN.xy)),0.,1.);
   float way=hit.z*(1.35-.75*clamp(height,0.,1.));
   vec3 scatter=mix(vec3(.16,.92,.74),vec3(.1,.62,1.05),night);
   vec3 milk=scatter*exp(-mix(vec3(3.2,1.35,.32),vec3(3.,3.1,.75),night)*way);
   float glow=(.16+.95*sq(clamp(height,0.,1.))*face)*(.35+shaft)*(.3+.7*open);
   c=c*(1.-.42*smoothstep(.15,.8,way))+milk*glow*(mix(.8,.62,night)*skylight+diffuse(p)*.5*(1.-skylight));
-  // From far off the bed is out of reach: turquoise by the rim, then the deep.
-  float deep=grown(2.,9.);
-  if(deep>0.){
-   vec3 sea=mix(mix(vec3(.008,.055,.21),vec3(.02,.36,.46),exp(11.*d)*(1.-.6*grown(10.,18.))),vec3(.004,.014,.075),night)*(.55+.9*height)*(.4+.6*open);
-   c=mix(c,sea*(.3+.7*skylight)+diffuse(p)*vec3(.05,.11,.17),deep);
-  }
-  color=vec4(c,1.);
+  c=mix(c,sea*(.4+.6*open)+diffuse(p)*vec3(.05,.11,.17),deep);
+  color=vec4(c,shadow);
  }`,g.behind);
  const water=g.pass(common+lighting+`
  uniform sampler2D contacts,under,skin,foam,mirror,suds1;
@@ -772,15 +770,13 @@ function bowlShaders(g){
   c=mix(c,froth,foam1*.85);
   // Ultraviolet: everything wet and alive answers the violet in cyan.
   c+=ultra*night*skylight*ring*(.3+.7*shaft)*vec3(.004,.1,.24);
-  if(zoom>1.){
-   vec2 bent=p+.09*(texture(grain,p*.37-.004*clock).rg-.5),turned=mat2(.8,.6,-.6,.8)*bent;
-   vec2 fine=texture(grain,bent*.97+.007*clock).rg+.8*texture(grain,turned*2.1-.011*clock).gr+.6*texture(grain,bent.yx*4.7+.016*clock).rg-1.2;
-   float far=grown(1.,8.),face1=dot(fine+tilt,normalize(SUN.xy)),satin=exp(-3.*dot(p-.25*SUN.xy,p-.25*SUN.xy));
+  if(zoom>2.5){
+   vec2 fine=1.3*texture(grain,p*1.17+.4*tilt+.007*clock).rg+1.1*texture(grain,mat2(.8,.6,-.6,.8)*p*3.1-.011*clock).gr-1.2;
+   float far=grown(2.5,6.),face1=dot(fine+tilt,normalize(SUN.xy)),satin=exp(-3.*dot(p-.25*SUN.xy,p-.25*SUN.xy));
    c*=1.+far*1.5*face1;
    c+=far*lamp()*satin*(.05+.5*smoothstep(.16,.42,face1));
   }
-  c=tone(c);
-  if(zoom>6.)c*=1.-.55*cloudy(p+.12*SUN.xy);
+  c=tone(c)*deep.a;
   color=vec4(stored(c),1.);
  }`,g.behind);
  // Rainbows on the bed under the cut stones. Each facet throws one beam,
@@ -1078,7 +1074,7 @@ function bowlShaders(g){
  // way it falls. Everything the wear does follows from these three numbers.
  const worn=`
  uniform sampler2D wear;
- vec3 worn(vec2 q){return texture(wear,q).rgb-vec3(0.,.50196,.50196);}`;
+ vec3 worn(vec2 q){return texture(wear,q*(1.+2.4*grown(2.,12.))).rgb-vec3(0.,.50196,.50196);}`;
  // The loop over the facets, written out: a direction, how far A and B reach
  // along it, and the depth of its cut.
  const ways=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1],[-1,1,1],[1,-1,1],[-1,-1,1]];
@@ -1879,7 +1875,6 @@ function bowlShaders(g){
    float d=sqrt(sqrt(v.x+v.y));
    high=.32-30.*max(0.,d-.95);
   }else{
-   if(form.x==11.)v=(v+vec2(0.,.48))/vec2(1.,.95);
    float d=length(v);
    high=d<1.?sqrt(1.-d*d):30.*(1.-d);
    vec3 e=cross(U,V);
@@ -2043,7 +2038,8 @@ function bowlShaders(g){
   float clear=1.;
   vec3 room=mix(vec3(.17,.24,.28),vec3(.03,.028,.12),night)*skylight;
   vec2 wind=vec2(.0061,-.0037)*clock;
-  float thin=1.-.85*grown(3.,9.);
+  float thin=1.-grown(1.5,5.);
+  if(thin==0.){color=vec4(0);return;}
   for(int i=0;i<5;i++){
    float z=.74-.15*float(i);
    vec2 p=ground1.xy+(eye.xy-ground1.xy)*z/eye.z;
@@ -2071,17 +2067,17 @@ function bowlShaders(g){
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.);
-  float low=mix(.42,.05,grown(8.,15.)),thick=mix(.09,.035,grown(8.,15.)),top=texture(stand,uv).r;
-  float edge=mix(.72,.52,grown(6.,12.)),clear=1.;
+  float low=mix(.44,.055,grown(8.,15.)),thick=mix(.13,.05,grown(8.,15.)),top=texture(stand,uv).r;
+  float edge=mix(.7,.485,grown(6.,12.)),clear=1.;
   vec3 sum=vec3(0),key=lamp()*mix(1.15,.5,night),sky1=mix(vec3(.5,.62,.75),vec3(.05,.07,.2),night)*skylight;
-  for(int i=2;i>=0;i--){
+  for(int i=1;i>=0;i--){
    float z=low+thick*float(i),shown=smoothstep(.05,-.05,top-z);
    if(shown<=0.)continue;
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=p+.012*clock*vec2(1.,-.6);
-   vec4 here=strata(at),toward=strata(at+.05*normalize(SUN.xy));
-   float body=here.r+.16*(here.g-.5),a=smoothstep(edge+.05*float(i),edge+.05*float(i)+.13,body)*shown*grown(6.,9.);
+   vec4 here=strata(at);
+   float body=here.r+.16*(here.g-.5),a=smoothstep(edge+.06*float(i),edge+.06*float(i)+.13,body)*shown*grown(6.,9.);
    if(a<=0.)continue;
-   float lit=clamp(.62+4.5*(here.r-toward.r)+.16*float(i),0.,1.25);
+   float lit=clamp(.62+4.5*(here.r-strata(at+.05*normalize(SUN.xy)).r)+.26*float(i),0.,1.25);
    vec3 c=key*lit*lit+sky1*.8+diffuse(p)*.5/(1.+3.*z);
    a*=.85;sum+=clear*a*c;clear*=1.-a;
   }
@@ -2090,8 +2086,46 @@ function bowlShaders(g){
   sum+=clear*air*mix(vec3(.3,.55,.85),vec3(.03,.06,.24),night)*skylight;clear*=1.-air;
   color=vec4(sum,1.-clear)*(1.-grown(18.5,20.5)*smoothstep(.1,.125,wall(ground1)));
  }`);
- const overlay=()=>g.pass(common+`
- uniform sampler2D deck;
- void main(){color=texture(deck,uv);}`);
- return {clouds,overlay,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ // Boats, seen from above, each with its wake. x runs from the stern to the
+ // bow, in halves of its length.
+ const boats=()=>g.pass(common+lighting+`
+ flat in vec4 craft;
+ flat in vec2 at;
+ void main(){
+  float x=uv.x,y=abs(uv.y),kind=craft.x,own=craft.y;
+  float wide=(kind<.5?.36:kind<1.5?.27:.15)*sqrt(max(0.,1.-pow(max(0.,x*.5+.5),kind<2.?3.:14.)))*step(-1.,x);
+  float soft1=fwidth(uv.x),hull=smoothstep(soft1,-soft1,y-wide)*step(abs(x),1.);
+  float back=max(0.,.6-x),spread=.1+.2*back,far=exp(-.42*back);
+  float churn=texture(grain,at*.7+uv*vec2(.11,.17)).r;
+  float wake=far*(smoothstep(.13+.05*back,0.,abs(y-spread))+.7*smoothstep(spread,0.,y)*step(x,-.9))*smoothstep(.35,.62,churn);
+  vec3 key=lamp()*mix(1.6,.7,night),air=mix(vec3(.5,.6,.7),vec3(.03,.045,.13),night)*skylight+diffuse(at);
+  vec3 c=vec3(.75,.85,.9);
+  if(hull>0.){
+   c=kind<.5?vec3(.36,.17,.07)*(y<wide-.09?.45:1.):kind<1.5?vec3(.8,.76,.68):own<.5?vec3(.32,.05,.035):vec3(.06,.09,.16);
+   // A sail to one side; stacks of boxes, with the bridge at the stern.
+   float sail=.5*smoothstep(.75,-.55,x)*step(-.6,x)*step(x,.75);
+   if(kind>.5&&kind<1.5&&uv.y>-.05&&uv.y<sail)c=vec3(.95,.93,.86)*(.75+.5*uv.y);
+   if(kind>1.5&&y<wide-.03&&x<.8&&x>-.7){
+    vec2 box=floor(vec2(x*13.,uv.y*16.));float h=fract(sin(dot(box,vec2(12.99,78.2))+own*40.)*4375.5);
+    c=(h<.3?vec3(.5,.09,.05):h<.55?vec3(.05,.2,.42):h<.75?vec3(.55,.32,.05):vec3(.42,.44,.42))*(.7+.4*h);
+   }
+   if(kind>1.5&&x<-.74&&x>-.9&&y<wide*.9)c=vec3(.85);
+  }
+  c*=key*.8+air;
+  float lit=night*exp(-dot(uv-vec2(-.5,0.),uv-vec2(-.5,0.))*9.);
+  float a=max(hull,min(.9,wake*1.3))*craft.z;
+  color=vec4(c*a+vec3(1.,.62,.25)*lit*1.4*craft.z,a);
+ }`,common+`
+ uniform vec4 fleet[20],crews[20];
+ out vec2 uv;
+ flat out vec4 craft;
+ flat out vec2 at;
+ void main(){
+  vec4 b=fleet[gl_InstanceID];
+  craft=crews[gl_InstanceID];at=b.xy;
+  uv=mix(vec2(-7.,-1.6),vec2(1.6,1.6),vec2(gl_VertexID&1,gl_VertexID>>1));
+  vec2 way=vec2(cos(b.z),sin(b.z));
+  gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
+ }`);
+ return {boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

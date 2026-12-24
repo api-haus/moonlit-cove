@@ -204,8 +204,8 @@ function shoreShaders(g,common,lighting){
   vec2 p=plane(uv*2.-1.);
   float h=country(p,9),kind=0.,lit=0.,own=.5;
   // Boulders, palms and trees, huts, each at its own true size in metres.
-  for(int layer=0;layer<5;layer++){
-   float size=layer==0?2.:layer==1?7.:layer==2?9.:layer==3?26.:60.,cell=size/(1.5*exp2(zoom));
+  for(int layer=0;layer<6;layer++){
+   float size=layer==0?2.:layer==1?7.:layer==2?9.:layer==3?26.:layer==4?60.:3.4,cell=size/(1.5*exp2(zoom));
    if(cell<.012||cell>.2)continue;
    float shown=smoothstep(.012,.02,cell)*smoothstep(.2,.12,cell);
    vec2 q=p/cell,c=floor(q);
@@ -213,8 +213,9 @@ function shoreShaders(g,common,lighting){
     vec2 at=c+vec2(x,y),a=roll(at,300u+uint(layer)),b=roll(at,310u+uint(layer)),m=(at+.2+.6*a)*cell;
     float foot=country(m,3);
     bool hut=layer==2||layer==4;
-    if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||b.x>(hut?.3:.62)+.5*noise(m*3.,320u))continue;
-    float r=cell*(.26+.2*b.y)*shown;
+    bool shade=layer==5;
+    if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||shade&&foot>.05||b.x>(hut||shade?.3:layer==0?.35:.62)+.5*noise(m*3.,320u))continue;
+    float r=cell*(layer==0?.1+.36*b.y*b.y:.26+.2*b.y)*shown;
     float turn=6.2832*a.x,top=-1.;
     vec2 v=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(p-m)/r;
     float as=0.;
@@ -222,15 +223,21 @@ function shoreShaders(g,common,lighting){
      vec2 e=abs(v)-vec2(.95,.6);
      if(max(e.x,e.y)<0.){top=.55-.55*abs(v.y);as=.45;}
     }else if(layer==0){
-     float f=1.-dot(v,v)*(1.+.3*sin(5.*atan(v.y,v.x)+9.*a.y));
-     if(f>0.){top=.8*sqrt(f)-.1;as=1.;}
+     v+=.3*vec2(noise(v*1.6+at,330u),noise(v*1.6+at,331u));
+     float f=1.-dot(v,v)*(1.+.25*sin(3.*atan(v.y,v.x)+9.*a.y));
+     if(f>0.){top=.5*sqrt(f)-.08;as=1.;}
+    }else if(shade){
+     // A parasol and a towel by it.
+     float R=length(v);
+     if(R<.62){top=.75-.4*R;as=.2+.04*step(.5,fract(atan(v.y,v.x)/6.2832*4.));}
+     else if(abs(v.x-.95)<.24&&abs(v.y)<.5){top=.03;as=.24;}
     }else{
      // Fronds from close by, a round crown from further off.
      float R=length(v),t=atan(v.y,v.x),frond=abs(fract(t/6.2832*9.)-.5)*2.;
      float leaf=mix(1.-.5*frond-.25*sq(R),sqrt(max(0.,1.-R*R)),smoothstep(6.,7.5,zoom));
      if(R<1.&&leaf>.25+.45*R*smoothstep(7.5,6.,zoom)){top=.55+.7*leaf;as=.7;}
     }
-    if(as>0.&&foot+r*top>h){h=foot+r*top;kind=as;own=b.y;lit=as==.45?.3*step(.35,a.y):0.;}
+    if(as>0.&&foot+r*top>h){h=foot+r*top;kind=as;own=shade?a.y:b.y;lit=as==.45?.3*step(.35,a.y):0.;}
    }
   }
   // Towns too small for their houses to show: lights that gather by the sea.
@@ -271,7 +278,8 @@ function shoreShaders(g,common,lighting){
   if(it.g>.8)c=stone*(.8+.5*it.a);
   else if(it.g>.6)c=mix(vec3(.03,.13,.02),vec3(.24,.42,.05),clamp(it.a+fine,0.,1.));
   else if(it.g>.3)c=mix(vec3(.62,.2,.1),vec3(.7,.6,.46),step(.5,it.a));
-  if(it.g>.3)gloss=.05;
+  else if(it.g>.15)c=it.g>.22?vec3(.9,.86,.8):.5+.5*cos(6.2832*(it.a+vec3(0.,.33,.67)));
+  if(it.g>.15)gloss=.05;
   gloss-=it.b;
   color=vec4(c,h);
   lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z))),gloss);

@@ -217,10 +217,47 @@ function bowlTumble(memory,spin){
   return phase
  }
 }
+// Boats that find their way between the pieces: rowing boats, sails and two
+// sizes of ship. Each keeps its true length, so it comes and goes with the
+// width of the picture.
+const lengths=[7,22,100,420];
+function createFleet(count){
+ const boats=Array.from({length:count},(_,i)=>({kind:i%4,x:0,y:0,way:2.4*i,own:(i*.618)%1}));
+ const at=new Float32Array(4*count),crews=new Float32Array(4*count);
+ let placed;
+ return {at,crews,
+  sail(zoom,sphere,pieces,[bx,by],dt){
+   if(!placed)boats.forEach((b,i)=>{b.x=bx*.9*(((i*.7549)%1)*2-1);b.y=by*.9*(((i*.5698)%1)*2-1)});
+   placed=true;
+   boats.forEach((b,i)=>{
+    const size=lengths[b.kind]/(3*2**zoom),shown=Math.min(1,Math.max(0,Math.min((size-.004)/.003,(.05-size)/.015)));
+    crews.set([b.kind===3?2:b.kind,b.own,shown,0],4*i);
+    if(!shown){at[4*i+3]=0;return}
+    // Away from what is near, and on ahead.
+    let x=Math.cos(b.way),y=Math.sin(b.way);
+    const inside=[bx-Math.abs(b.x),by-Math.abs(b.y)],room=.06+size;
+    if(inside[0]<room)x-=Math.sign(b.x)*3*(room-inside[0])/room;
+    if(inside[1]<room)y-=Math.sign(b.y)*3*(room-inside[1])/room;
+    for(let k=0;k<4*pieces;k+=4){
+     const dx=b.x-sphere[k],dy=b.y-sphere[k+1],d=Math.hypot(dx,dy)||1,gap=d-sphere[k+3]-size;
+     if(gap>.07)continue;
+     const push=(.07-gap)/.07*1.6;
+     x+=dx/d*push;y+=dy/d*push;
+     // One it is under has moved over it: out again at once.
+     if(gap<0){b.x-=dx/d*gap*Math.min(1,4*dt);b.y-=dy/d*gap*Math.min(1,4*dt)}
+    }
+    const turn=Math.atan2(y,x)-b.way,pace=[.012,.02,.012,.009][b.kind];
+    b.way+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,1.1*dt);
+    b.x+=Math.cos(b.way)*pace*dt;b.y+=Math.sin(b.way)*pace*dt;
+    at.set([b.x,b.y,b.way,size],4*i)
+   })
+  }
+ }
+}
 async function createBowlView(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
- const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),frame=createFrame(g,framePrograms(g));
+ const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after);
  const [{n,grain}]=await Promise.all([prepareBowlMaps(),g.ready()]);
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
@@ -264,6 +301,7 @@ async function createBowlView(canvas){
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
+ const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -574,11 +612,14 @@ async function createBowlView(canvas){
    gl.disable(gl.BLEND)
   }
   if(params.half1!==1){
-   g.draw(shader.volume,params.volume,params);
    g.draw(shader.mist,params.veil,params);
-   gl.enable(gl.BLEND);
-   g.draw(shader.rainbow,params.volume,{...params,resolution:[params.volume.w,params.volume.h]},params.count);
-   gl.disable(gl.BLEND)
+   // From further off nothing in the water can be made out.
+   if(params.zoom<5){
+    g.draw(shader.volume,params.volume,params);
+    gl.enable(gl.BLEND);
+    g.draw(shader.rainbow,params.volume,{...params,resolution:[params.volume.w,params.volume.h]},params.count);
+    gl.disable(gl.BLEND)
+   }
   }
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
@@ -619,6 +660,12 @@ async function createBowlView(canvas){
   gl.disable(gl.SCISSOR_TEST);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   g.draw(shader.shore,scene,params,1,24);
+  if(far&&params.zoom>1.5&&params.zoom<16){
+   fleet.sail(params.zoom,sphere,params.count,bounds,moving);
+   gl.disable(gl.DEPTH_TEST);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   g.draw(far.boats,scene,params,20);
+   gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+  }
   params.soft=2*dot;
   params.first=0;
   const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows];
@@ -630,11 +677,10 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
-  if(high&&params.deck){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.overlay,scene,params)}
   if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,params,wisps)}
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
-  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil)
+  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck]:[])
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
@@ -666,7 +712,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function dress(){
-  const made=Object.fromEntries(['terrain','nation','clouds','overlay'].map(name=>[name,shader[name]()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0;
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;
