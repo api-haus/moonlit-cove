@@ -409,8 +409,11 @@ static void populate(U key){
    float distance=.88f*__builtin_sqrtf((i+.28f)/beadCount);
    p->x=distance*sine(az);p->y=distance*sine(az+.25);
    b->material=pickMaterial(&materialSeed);
-   if(b->material!=MAGNET&&rand1(&heftSeed)<.065f){
-    b->material=SLIME;p->r=bounded(2.3f*p->r,.2f,.42f);
+   if(b->material!=MAGNET){
+    float rare=rand1(&heftSeed);
+    if(rare<.065f){b->material=SLIME;p->r=bounded(2.3f*p->r,.2f,.42f);}
+    else if(rare<.155f)b->material=GLOW;
+    else if(rare<.205f)b->material=NIGHTLIGHT;
    }
    if(b->material==MAGNET){
     b->polarity=rand1(&materialSeed)<.5f?-1:1;b->charge=1;

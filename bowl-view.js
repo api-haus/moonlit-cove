@@ -93,8 +93,8 @@ function bowlRims(memory,level,wet,froth){
 }
 // The pieces that can lean into the lamp of each one, four at the most and the
 // closest to its rays first. Then everyone in order, the furthest first.
-function sortPieces(sphere,near,over,order,count,[,s,c]){
- const [X,Y,Z]=[-.407,-.488,.772],line=[...Array(count).keys()];
+function sortPieces(sphere,near,over,order,count,[,s,c],[X,Y,Z]){
+ const line=[...Array(count).keys()];
  for(let i=0;i<count;i++){
   const a=4*i,found=[];
   for(let k=0;k<8;k++){
@@ -110,10 +110,29 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
-// Wood, polished balls, marbles, cut stones, slimes and soap are drawn by programs of
-// their own. Deal the order out in layers, the six in turn, so that whatever
+// Where the sun or the moon stands at an hour from 0 to 1, what it sheds, and
+// how much of the open sky's own light is left. The moon is down for a third of
+// its round. The sun comes back behind a cloud.
+function heavens(night,hour,clock){
+ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),ease=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+ const t=night?Math.min(1,hour/.66):hour,lift=Math.sin(Math.PI*t),turn=(170*t-215)*Math.PI/180;
+ const z=night?.42+.42*lift:.36+.54*lift,flat=Math.sqrt(1-z*z),x=flat*Math.cos(turn),y=flat*Math.sin(turn);
+ let beam=ease(0,night?.45:.2,lift),lampHue,skylight;
+ if(night){
+  skylight=.03+.11*beam*lift;
+  lampHue=mix([1.2,.4,.42],[.62,.4,1.3],ease(.25,.95,lift)).map((v,i)=>v*.32*beam+[.01,.018,.04][i])
+ }else{
+  // Clouds go over, some thick and some thin.
+  const cloud=ease(.15,.9,.5+.5*Math.sin(clock*.13)*Math.sin(clock*.047+1.3));
+  skylight=(.34+.66*ease(0,.8,lift))*(1-.22*cloud);
+  lampHue=mix([1.75,.66,.24],[1.42,1.24,1.],ease(.12,.8,lift)).map((v,i)=>v*beam*(1.12-.72*cloud)+[.1,.13,.18][i]);
+ }
+ return {SUN:[x,y,z],SLANT:[-.66*x/z,-.66*y/z],RIGHT:[y/flat,-x/flat,0],UP:[-x/flat*z,-y/flat*z,flat],lampHue,skylight,beam:beam+.03}
+}
+// Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
+// programs of their own. Deal the order out in layers, the seven in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5],kindsApart=6;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6],kindsApart=7;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -224,7 +243,9 @@ async function createBowlView(canvas){
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
- const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38);
+ const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1);
+ const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
+ const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
   const old=params[name];
@@ -281,15 +302,13 @@ async function createBowlView(canvas){
  }
  // Lay out the shore round the pool, once for a window.
  function survey(){
-  const {w,h}=scene,plan=g.target(w,h);
+  const {w,h}=scene;g.release(params.plan);params.plan=g.target(w,h);
   if(params.coast?.w!==w||params.coast.h!==h){
    g.release(params.coast);g.release(params.lay);
    g.release(params.wood);g.release(params.warm);g.release(params.sea);params.sea=g.target(w,h,'R11F_G11F_B10F');
    [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
   }
-  g.draw(shader.land,plan,params);
-  g.draw(shader.strand,params.coast,{...params,plan});
-  g.release(plan)
+  g.draw(shader.land,params.plan,params)
  }
  // Move pieces to the same places in a bowl of another shape.
  function follow(poses,from,to){
@@ -325,6 +344,18 @@ async function createBowlView(canvas){
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
   params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist;
+  if(hour===undefined||params.wasNight!==light.night){hour=morning[!!light.night];params.wasNight=light.night}
+  if(!still&&elapsed>0&&elapsed<250)hour=(hour+elapsed*.001*(light.pace??1)/420)%1;
+  const sky=heavens(light.night,light.hour??hour,params.clock);
+  Object.assign(params,sky);
+  // Small lights drift over the pool. They come out as it gets dark.
+  const dusk=light.night?1-Math.min(1,.5*sky.skylight/.14):Math.max(0,.5-sky.skylight);
+  for(let i=0;i<wisps;i++){
+   const s=1.7*i+.4,t=params.clock*(.055+.011*i),hue=[[1,.5,.13],[.42,1,.2],[1,.36,.2],[.2,.75,1],[.9,.8,.25]][i];
+   params.wisps.set([bounds[0]*.86*Math.sin(t*1.3+2.1*s),bounds[1]*.8*Math.sin(t+3.7*s),.34+.1*Math.sin(t*4.1+s),.026+.006*(i%3)],4*i);
+   const lit=dusk*(.8+.2*Math.sin(params.clock*(.7+.13*i)+s));
+   for(let c=0;c<3;c++)params.wispHues[3*i+c]=hue[c]*lit
+  }
   params.dial=[Math.cos(light.hue),Math.sin(light.hue)];
   memory.follow(ids);
   // Poses arrive at half the display rate. Glide, and stay close to a hand.
@@ -411,6 +442,23 @@ async function createBowlView(canvas){
      params.lit++
     }
    }
+   if(kind===glowKind||kind===lampKind){
+    // Plastic fills up in the light and runs down in the dark, and a knock
+    // wakes it. A lamp comes on by itself at dusk and breathes.
+    const glows=parseInt((tint==null?colourOf(piece):'#'+tint.toString(16).padStart(6,'0')).slice(1),16);
+    for(let c=0;c<3;c++)shade[k+c]=linear((glows>>16-8*c&255)/255);
+    if(memory.fresh[i])charge[i]=1;
+    const full=night?.62+.38*sky.beam:1;
+    charge[i]+=(full-charge[i])*(1-Math.exp(-moving/(charge[i]<full?6:charge[i]>1?1.2:70)))+moving*2.2*Math.max(0,poses[j+4]-.3);
+    charge[i]=Math.min(1.6,charge[i]);
+    look[k+3]=piece.glow*(kind===lampKind?Math.min(1,.12+1.3*dusk+(night?.35:0))*(.9+.1*Math.sin(1.3*params.clock+2*piece.look)):charge[i]*(night?1:.1+.5*dusk));
+    if(params.lit<8&&night){
+     params.beacons.set([x,y,sphere[k+2],1.25*r],4*params.lit);
+     for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*look[k+3]*(kind===lampKind?.35:.12);
+     params.lit++
+    }
+   }
+   if(kind===lampKind)finish[k+1]=poses[j+3];
    if(kind===soapKind){
     // It lies flat and rocks with the water.
     const e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
@@ -425,7 +473,7 @@ async function createBowlView(canvas){
   }
   memory.fresh.fill(0,0,params.count);
   nearestPieces(sphere,row(4,2),params.count);
-  sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera);
+  sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
   const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.275*across*sphere[4*i+3]+4)/8)));
@@ -438,7 +486,19 @@ async function createBowlView(canvas){
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
   if(!coast){survey();coast=true;sunlit=-1}
-  if(sunlit!==params.night){g.draw(shader.timbered,params.wood,params);sunlit=params.night}
+  // The shore keeps its shadows. They are cast again a strip at a time, so
+  // the whole of it follows the lamp once every few seconds.
+  if(sunlit!==params.night){
+   g.draw(shader.strand,params.coast,params);g.draw(shader.timbered,params.wood,params);
+   sunlit=params.night;sweep=0;seen=null
+  }else if(!still&&light.pace!==0&&!(beat=(beat+1)%4)){
+   const line=Math.ceil(scene.h/100);
+   if(sweep>=scene.h||!seen){sweep=0;seen={...sky}}
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,sweep,scene.w,line);
+   const then={...params,...seen};
+   g.draw(shader.strand,params.coast,then);g.draw(shader.timbered,params.wood,then);
+   gl.disable(gl.SCISSOR_TEST);sweep+=line
+  }
   for(let i=0;i<params.count;i++){
    const key=look.subarray(4*i,4*i+3).join();
    if(worn[i]===key)continue;
@@ -457,6 +517,8 @@ async function createBowlView(canvas){
    // A solve takes four frames. Blend towards each one, so light never steps.
    if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,stage===undefined?1:.36)}
    g.draw(shader.glow,params.glow,params);
+   // What the drifting lights throw on the water adds up over the blends.
+   if(dusk){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,params.glow,{...params,thrown:cold||stage===undefined?1:.36},wisps)}
    gl.disable(gl.BLEND);
    lastLight=now
   }
@@ -514,7 +576,7 @@ async function createBowlView(canvas){
   g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps];
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows];
   runs.forEach((n,i)=>{if(n)g.draw(by[i%kindsApart],scene,params,n,30);params.first+=n});
   gl.disable(gl.DEPTH_TEST);
   if(params.tall){
@@ -524,8 +586,10 @@ async function createBowlView(canvas){
    g.draw(shader.suds,scene,params);
    gl.disable(gl.SCISSOR_TEST)
   }
+  if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,{...params,thrown:0},wisps)}
   gl.disable(gl.BLEND);
-  frame.present(1.1*light.brightness,light.sparkle,params.half1!==0,params.veil)
+  // The eye opens a little in the dark.
+  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil)
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
@@ -551,7 +615,7 @@ async function createBowlView(canvas){
    c.drawImage(canvas,x*canvas.width-R,y*canvas.height-R,2*R,2*R,0,0,128,128);
    return face
   });
-  memory.follow([]);config='';lastDraw=lastLight=lastWater=undefined;nextDraw=0;params.clock=0;
+  memory.follow([]);config='';lastDraw=lastLight=lastWater=undefined;nextDraw=0;params.clock=0;hour=undefined;
   return all
  }
  // Pictures follow once the bowl stands. Until then, and where they cannot be

@@ -14,10 +14,10 @@ from playwright.sync_api import sync_playwright
 
 FILL = int(os.environ.get('FILL', 4))
 MARK = os.environ.get('MARK', '-1')  # MARK=6+i%6 gives each ball a carved mark
-KIND = os.environ.get('KIND', 'i%16==7?11:i%11')  # KIND=9 fills the bowl with every gem in turn
+KIND = os.environ.get('KIND', 'i%16==7?11:i%16==3?13:i%32==21?14:i%11')  # KIND=9 fills the bowl with every gem in turn
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
-const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,sparkle:1};
+const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,sparkle:1,hour:HOUR};
 const names=new Map(),spans=new Map(),live=[],spare=[];
 let gl,timer,timing='',each=[];
 function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)names.set(o[k],k);return o}}
@@ -126,7 +126,7 @@ def page_html(src, look, count=22):
     for image in (src/'textures').glob('*.avif'):
         data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()
         parts = [part.replace(f'./textures/{image.name}', data) for part in parts]
-    script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('HOUR', os.environ.get('HOUR','undefined')).replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
 def show(passes):

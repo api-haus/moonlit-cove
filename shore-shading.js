@@ -132,7 +132,7 @@ function shoreShaders(g,common,lighting){
   float sun=1.,open=0.;
   for(int i=1;i<=24;i++){
    float t=.0025*float(i)+.0002*float(i*i);
-   sun=min(sun,.5+(h+t*1.215-high(p+t*SUN.xy/.6355))/(.14*t+.0015));
+   sun=min(sun,.5+(h+t*SUN.z/length(SUN.xy)-high(p+t*normalize(SUN.xy)))/(.14*t+.0015));
   }
   for(int i=0;i<14;i++){
    float a=float(i)*2.4,r=.004+.05*sqrt(float(i)/14.);
@@ -166,7 +166,7 @@ function shoreShaders(g,common,lighting){
    gloss=-tip;
   }
   color=vec4(c,h);
-  lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.055*SUN.xy/.635)))/(1.+1.1*open),gloss);
+  lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z)))/(1.+1.1*open),gloss);
  }`);
  // A frame about the pool, from a line near the wall to the window's edge:
  // eight corners, inner and outer, joined into eight triangles.
@@ -181,7 +181,7 @@ function shoreShaders(g,common,lighting){
   gl_Position=vec4(q,.9999,1.);
  }`;
  const day=`
- vec3 moon(){return mix(lamp()*2.3,vec3(.36,.52,1.)*1.15,night);}`;
+ vec3 moon(){return mix(lamp()*2.3,vec3(.36,.52,1.)*.72*beam,night);}`;
  // The rim stands still, so it is drawn once for each light: what the lamp
  // and the sky give it, and how it answers the glow of the pool. Last in warm:
  // above a half what its openings let out over the lagoon, below it its shade
@@ -235,7 +235,7 @@ function shoreShaders(g,common,lighting){
     vec3 w=mix(vec3(.026,.0085,.004),vec3(.21,.075,.026),clamp(.1+.75*line*pore+1.5*(swell1-.4),0.,1.));
     // Cut across the grain inside the openings, it is paler.
     w=mix(w,vec3(.27,.13,.055),.4*smoothstep(.4,1.,abs(m.x)));
-    vec3 above=mix(vec3(.36,.45,.52),vec3(.045,.05,.17),night),key=moon();
+    vec3 above=mix(vec3(.36,.45,.52),vec3(.045,.05,.17),night)*skylight,key=moon();
     float facing=max(0.,-dot(n,dir)),fresnel=(.04+.22*pow(1.-facing,4.))*(.3+.7*max(0.,n.z));
     float inward1=.35+.65*max(0.,-m.y);
     w+=mar*vec3(.05,.03,.018);
@@ -248,7 +248,7 @@ function shoreShaders(g,common,lighting){
    }
   }
   float gap=.5+.5*cos(6.2832*along(p).x);
-  warm=vec4(warm1,d<.047?.5-.5*(1.-smoothstep(0.,.092,d))*.42*barred(p+.055*SUN.xy/.635)*smoothstep(-.09,-.05,d)
+  warm=vec4(warm1,d<.047?.5-.5*(1.-smoothstep(0.,.092,d))*.42*barred(p+.067*SUN.xy/SUN.z)*smoothstep(-.09,-.05,d)
                         :.5+.5*min(1.,exp(-6.5*max(0.,d-.05))*mix(1.,.45+1.1*gap,exp(-9.*d))/1.55));
   color=vec4(wood,cover);
  }`);
@@ -283,23 +283,23 @@ function shoreShaders(g,common,lighting){
   vec3 n=vec3(it.xy,sqrt(max(.05,1.-dot(it.xy,it.xy)))),dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
   vec3 base=ground1.rgb*mix(1.,mix(.62,.9,under1),damp);
   float sun=max(0.,dot(n,SUN))*it.z;
-  vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*it.z*(.6+.4*n.z);
+  vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*skylight*it.z*(.6+.4*n.z);
   vec3 prism=mix(vec3(1.),beneath.rgb,smoothstep(0.,.05,depth));
   vec3 spill=pool*1.55*max(0.,texelFetch(warm,here,0).a*2.-1.)*mix(.35,1.5,night);
   c=base*(key*sun*prism+sky1+spill);
   // Dry and drowned, the sand glistens.
   if(abs(it.a)<.01)c+=(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
   // At night the weed answers the violet, brightest at its tips.
-  c+=max(0.,-it.a)*night*ultra*(.25+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
+  c+=max(0.,-it.a)*night*ultra*(.25*skylight+.05+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
   vec3 r=reflect(dir,normalize(n+vec3(0.,0.,.6)));
   c+=damp*(1.-under1)*(.05+.3*stone)*key*pow(max(0.,dot(r,SUN)),mix(24.,60.,stone))*it.z*3.;
   if(depth>0.){
    vec3 clear=exp(-absorb()*depth*mix(1.5,2.1,night));
-   vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night)*(.55+.3*film.z)+spill*.25;
+   vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night)*(.55+.3*film.z)*skylight+spill*.25;
    c=c*clear+body*(1.-exp(-4.2*depth))*.62;
    vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
    float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
-   vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night);
+   vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night)*skylight+spill*.2;
    c=mix(c,above,fresnel*.6*under1);
    c+=key*under1*(.03*pow(toward,14.)+.9*smoothstep(.993,.998,toward));
    c=mix(c,tone(c),under1);
