@@ -11,6 +11,22 @@ const droplet=d=>[
  Math.exp(3.62489-8.29288/(d+5.52825)),
  Math.exp(-.599085/(d-.641583)-.665888)
 ];
+// From far off the pieces are giants, and throw long shadows on each other, the
+// clouds and the land. How much of the lamp is kept from p: steps towards it
+// through the height map, wider and softer the further off what hides it.
+const thrown=`
+ uniform sampler2D stand;
+ float shadowed(vec3 p){
+  // The lamp is held low, so that the shadows stay long at any hour.
+  vec3 way=vec3(normalize(SUN.xy),.36);
+  float hid=0.,jog=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  for(int i=0;i<10;i++){
+   float s=.04+.08*(float(i)+jog);
+   vec3 q=p+way*s;
+   hid=max(hid,smoothstep(0.,.02+.12*s,texture(stand,.5+.5*project(q)).r-q.z)*(1.-.75*s));
+  }
+  return hid*grown(5.,11.);
+ }`;
 const aerial=`
  // Against light thrown evenly all round. u is the cosine of its turn.
  float droplets(float u,vec4 fit){

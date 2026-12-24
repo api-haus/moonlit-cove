@@ -2629,8 +2629,7 @@ function bowlShaders(g){
  }`);
  // Clouds, seen from above: three sheets, lower in the picture the further off
  // it is. Whatever stands higher rises out of them.
- const clouds=()=>g.pass(common+lighting+`
- uniform sampler2D stand;
+ const clouds=()=>g.pass(common+lighting+thrown+`
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.);
@@ -2649,6 +2648,9 @@ function bowlShaders(g){
    // In space the mist takes over. See vapors.
    a*=.85-.85*grown(15.5,18.);sum+=clear*a*c;clear*=1.-a;
   }
+  // Under them the shadows of the pieces.
+  float under=max(0.,top);
+  clear*=1.-mix(.74,.68,night)*shadowed(vec3(mix(ground1,eye.xy,under/eye.z),under));
   color=vec4(sum,1.-clear)*(1.-grown(18.5,20.5)*smoothstep(.1,.125,wall(ground1)));
  }`);
  // Boats, seen from above, each with its wake. x runs from the stern to the
