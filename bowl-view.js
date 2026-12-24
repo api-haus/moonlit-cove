@@ -2,6 +2,14 @@ function bowlCamera(bounds){
  const s=Math.sin(.29),c=Math.cos(.29),inv=1/(6.8*Math.max(...bounds));
  return [.835*(1-s*inv*bounds[1]),s,c,inv]
 }
+// How far from the middle of the pool the water is in view, along each side.
+function bowlScope([bx,by]){
+ const [scale,s,c,inv]=bowlCamera([bx,by]),at=[-1,1].map(up=>{
+  const v=(up-s*inv*by*.9)*by/scale,y=-v/(c-s*inv*v);
+  return [bx/scale*(1-s*inv*y),Math.abs(y)]
+ });
+ return [0,1].map(i=>.04+Math.max(at[0][i],at[1][i]))
+}
 // The part of a picture that a box on the water covers, up to a height over it.
 function boxRect([x0,y0,x1,y1],high,bounds,{w,h}){
  const [scale,s,c,inv]=bowlCamera(bounds),X=[],Y=[];
@@ -217,8 +225,9 @@ async function createBowlView(canvas){
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
- // leans over it, the order of drawing, and the place of its card.
- const rows=26,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // leans over it, the order of drawing, the place of its card, eight for cut
+ // stones, and how far it moves before its light is seen.
+ const rows=27,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
@@ -239,7 +248,6 @@ async function createBowlView(canvas){
  params.rims=g.target(128,crowd);
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  params.atlas=[1024,512];
- params.beacons=new Float32Array(32);params.beams=new Float32Array(24);
  [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
  const worn=[],dealt={key:''};let laid='',turn=0,slice=0,phase=3,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
@@ -253,7 +261,7 @@ async function createBowlView(canvas){
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
- const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1);
+ const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
@@ -264,12 +272,13 @@ async function createBowlView(canvas){
  }
  // Light and water of the old window carry over to the new one, stretched to
  // the same places in the bowl. The solvers go on from there.
+ function soften({tex}){gl.bindTexture(gl.TEXTURE_2D,tex);gl.generateMipmap(gl.TEXTURE_2D)}
  function carry(name,size,stretch){
   const old=params[name];
-  params[name]=g.target(size,size);
-  if(!old)return;
-  g.draw(shader.carry,params[name],{source:old,stretch});
-  g.release(old)
+  const made=params[name]=g.target(size,size);
+  if(old){g.draw(shader.carry,made,{source:old,stretch});g.release(old)}
+  // The mist reads softer sizes of the light.
+  if(name==='glow'){soften(made);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
  }
  function pour(){
   gl.bindTexture(gl.TEXTURE_2D,params.lather.tex);
@@ -292,7 +301,7 @@ async function createBowlView(canvas){
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
    room('under',Math.ceil(w*.27),Math.ceil(h*.27),'RGBA16F',true)
   }
-  const old=params.bounds||bounds,extent=2.12*Math.max(...bounds);
+  const old=params.bounds||bounds,scope=bowlScope(bounds),extent=2*Math.max(...scope);
   const reshaped=old.join()!==bounds.join();
   if(n!==params.lightSize||reshaped){
    const stretch=old.map((v,i)=>extent*v/(bounds[i]*(params.extent||extent)));
@@ -314,7 +323,7 @@ async function createBowlView(canvas){
   }
   coast=false;
   follow(shown,old,bounds);follow(swept,old,bounds);
-  params.bounds=bounds;params.camera=bowlCamera(bounds);params.pool=poolRect(bounds,scene);params.extent=extent;params.lightSize=n;
+  params.bounds=bounds;params.camera=bowlCamera(bounds);params.pool=poolRect(bounds,scene);params.extent=extent;params.scope=scope;params.lightSize=n;
   canvas.dataset.quality=String(tier)
  }
  // Lay out the shore round the pool, once for a window.
@@ -408,10 +417,17 @@ async function createBowlView(canvas){
   blown.forEach((b,i)=>{params.bubbles.set([b.x,b.y,b.z,b.r*(1+.12*b.burst)],4*i);params.moods.set([+b.aloft,b.shake,b.burst,b.own],4*i)});
   params.settled=blown.filter(b=>!b.aloft&&!b.burst).length;
   const rolled=tumble(poses,moving,fluid,pieces);
-  params.lit=0;
+  // The age of the light on screen, on average: its solve, its stay and its blend.
+  const late1=(profile[2]<60?1:6.3)*interval*.001;
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
+   // course: where it was last, and its velocity.
+   if(memory.fresh[i]||!moving)course.set([x,y,0,0],k);
+   else for(const [c,at] of [x,y].entries()){
+    course[k+2+c]+=((at-course[k+c])/moving-course[k+2+c])*(1-Math.exp(-moving/.04));course[k+c]=at;
+    lead[k+c]=Math.max(-.3,Math.min(.3,course[k+2+c]*late1))
+   }
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
    sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];
    // Pieces ride up in the suds, light ones on top and heavy ones deep.
@@ -456,11 +472,6 @@ async function createBowlView(canvas){
     }
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
     stones.set([reach(hang[0]-x),0,Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),blink>.965?.08:1],k);
-    if(params.lit<8){
-     params.beacons.set([x,y,sphere[k+2]+.25*r,1.5*r],4*params.lit);
-     for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*piece.glow;
-     params.lit++
-    }
    }
    if(kind===glowKind||kind===lampKind){
     // Plastic fills up in the light and runs down in the dark, and a knock
@@ -472,11 +483,6 @@ async function createBowlView(canvas){
     charge[i]+=(full-charge[i])*(1-Math.exp(-moving/(charge[i]<full?6:charge[i]>1?1.2:70)))+moving*2.2*Math.max(0,poses[j+4]-.3);
     charge[i]=Math.min(1.6,charge[i]);
     look[k+3]=piece.glow*(kind===lampKind?Math.min(1,.12+1.3*dusk+(night?.35:0))*(.9+.1*Math.sin(1.3*params.clock+2*piece.look)):charge[i]*(night?1:.1+.5*dusk));
-    if(params.lit<8&&night){
-     params.beacons.set([x,y,sphere[k+2],1.25*r],4*params.lit);
-     for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*look[k+3]*(kind===lampKind?.35:.12);
-     params.lit++
-    }
    }
    if(kind===lampKind)finish[k+1]=poses[j+3];
    if(kind===soapKind){
@@ -536,9 +542,7 @@ async function createBowlView(canvas){
    if(stage===undefined||stage===3)g.draw(shader.integrate,params.irradiance,params);
    // A solve takes four frames. Blend towards each one, so light never steps.
    if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,stage===undefined?1:.36)}
-   g.draw(shader.glow,params.glow,params);
-   // What the drifting lights throw on the water adds up over the blends.
-   if(dusk){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,params.glow,{...params,thrown:cold||stage===undefined?1:.36},wisps)}
+   g.draw(shader.glow,params.glow,params);soften(params.glow);
    gl.disable(gl.BLEND);
    lastLight=now
   }
@@ -608,7 +612,7 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
-  if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,{...params,thrown:0},wisps)}
+  if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,params,wisps)}
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
   frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil)

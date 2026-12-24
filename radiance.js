@@ -2,7 +2,7 @@
 // scalar transmission. Based on Freeman, Sannikov & Margel's 2D HRC
 // and the ray extension method in github.com/Yaazarai/Volumetric-HRC.
 function radiancePrograms({pass}){
- // One rectangle per quadrant, trimmed to the bowl. Outside it the medium is
+ // One rectangle per quadrant, trimmed to what is in view. Outside it the medium is
  // opaque and dark, which is what an untouched texel already holds.
  const quadrant=`
  uniform int span,side,stride;
@@ -100,7 +100,7 @@ function createRadiance(g,n,{extend,merge}=radiancePrograms(g)){
   // A whole solve, or one part of it a frame: gather the rays, merge the far
   // half of them, then the near half. The fourth part is left to the caller.
   update(shader,uniforms,part){
-   const live=uniforms.bounds.map(v=>Math.min(.5,(v+.05)/uniforms.extent));
+   const live=uniforms.scope.map(v=>Math.min(.5,v/uniforms.extent));
    if(!part){
     draw(shader,medium,uniforms);
     for(let i=1;i<levels;i++)

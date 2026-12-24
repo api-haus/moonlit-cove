@@ -269,10 +269,10 @@ function shoreShaders(g,common,lighting){
   ivec2 here=ivec2(gl_FragCoord.xy);
   color=vec4(0);
   if(texelFetch(wood,here,0).a>.996)return;
-  vec2 p=plane(uv*2.-1.),near=clamp(p,.05-bounds,bounds-.05);
+  vec2 p=plane(uv*2.-1.);
   vec4 film=texture(skin,uv);
   float d=wall(p),fine1=log2(1740.*fwidth(p.x));
-  vec3 key=moon(),c,pool=diffuse(near);
+  vec3 key=moon(),c,pool=diffuse(p);
   // Bent by the surface, more where it is deeper.
   vec2 tilt=film.xy;
   vec4 beneath=texture(under,uv);
@@ -285,7 +285,7 @@ function shoreShaders(g,common,lighting){
   float sun=max(0.,dot(n,SUN))*it.z;
   vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*skylight*it.z*(.6+.4*n.z);
   vec3 prism=mix(vec3(1.),beneath.rgb,smoothstep(0.,.05,depth));
-  vec3 spill=pool*1.55*max(0.,texelFetch(warm,here,0).a*2.-1.)*mix(.35,1.5,night);
+  vec3 spill=pool*(.75+.8*max(0.,texelFetch(warm,here,0).a*2.-1.))*mix(.35,1.5,night);
   c=base*(key*sun*prism+sky1+spill);
   // Dry and drowned, the sand glistens.
   if(abs(it.a)<.01)c+=(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
@@ -323,7 +323,7 @@ function shoreShaders(g,common,lighting){
   float d=wall(p);
   if(timber.a==0.&&d>.1){color=vec4(texelFetch(sea,here,0).rgb,1.);return;}
   vec4 glowing=texelFetch(warm,here,0);
-  timber.rgb+=diffuse(clamp(p,.05-bounds,bounds-.05))*glowing.rgb;
+  timber.rgb+=diffuse(p)*glowing.rgb;
   // The rim's shadow falls into the pool as well.
   float outside=smoothstep(0.,.092,d),shade=max(0.,1.-2.*glowing.a);
   vec4 sum=vec4(texelFetch(sea,here,0).rgb*outside,1.-(1.-outside)*(1.-shade));

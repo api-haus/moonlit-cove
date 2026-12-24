@@ -125,6 +125,7 @@ function bowlShaders(g){
   return vec2(v.x*(1.-camera.y*camera.w*y),y);
  }
  float sq(float x){return x*x;}
+ vec3 linear(vec3 c){return pow(max(c,0.),vec3(2.2));}
  vec2 tank(vec2 p){return .5+.5*p/bounds;}
  // Cubic B-spline in four bilinear taps. Its slope is continuous across
  // texels, so neither the light nor a normal taken from it shows the grid.
@@ -340,24 +341,35 @@ function bowlShaders(g){
  }`);
  // Transport through the projected water plane. Express extinction per
  // world unit so changing the cascade spacing preserves optical depth.
+ // What the light crosses, in linear light. Colours are picked in display
+ // values and turned linear before the solver adds them up: added up first,
+ // they would fall off far too fast.
  const medium=g.pass(common+`
+ uniform vec4 wisps[5];
+ uniform vec3 wispHues[5];
  uniform int count,lightSize;
  uniform sampler2D irradiance;
  uniform float feedbackAge;
  void main(){
   vec2 p=(uv-.5)*extent;
   float d=wall(p),cell=extent/float(lightSize);
-  if(d>.05){color=vec4(0);return;}
+  // The rim lets some through its openings and over its top, and past it is
+  // clear air over open water.
+  if(d>.03){
+   color=vec4(0.,0.,0.,exp(-cell*(.35+8.*smoothstep(.1,.08,d))));
+   return;
+  }
   vec4 f=fluid(p);
   vec3 prism=caustic(p+.08*f.rg,vec2(.009,.006));
   float shallow=1.-depthAt(p),focus=prism.g;
   float shaft=exp(-sq((.62*p.x+.43*p.y+.21)*1.46));
   float veil=.32+.36*texture(grain,p*.38+clock*.009).r+.3*abs(f.b);
   veil*=.35+.65*mix(1.,skylight,night);
+  veil*=.45;
   float transmit=exp(-cell*veil);
   vec3 light=mix(vec3(.025,.17,.56),vec3(.015,.89,1.),shallow)+.32*accent*focus;
   light=mix(light,vec3(.032,.005,.25)+vec3(.01,.13,.63)*shallow,night)*skylight;
-  vec3 emission=light*(1.-transmit);
+  vec3 emission=linear(light)*(1.-transmit);
   // Submerged caustics and the illuminated lip supply the incoming
   // directions. The same sources reach the mist, water and wet coat.
   float beam1=.5+.5*sin(3.8*p.y-2.4*p.x+1.);
@@ -369,29 +381,32 @@ function bowlShaders(g){
   key=mix(key,mix(vec3(.012,.22,1.),vec3(.72,.016,.96),beam1),night)*skylight;
   float pool=(.31+3.*shaft)*sq(shallow)+1.65*focus+.7*abs(f.b);
   // In the dark the water lets a lamp through further.
-  pool*=.2+.8*mix(1.,skylight,night);
+  pool*=.45*(.3+.7*mix(1.,skylight,night));
   vec3 blue=mix(vec3(.12,.94,1.),vec3(.012,.46,1.),night)*skylight;
   float tr=exp(-cell*(pool+rim));
   vec3 hue=blue*mix(vec3(1),prism/max(.05,(prism.r+prism.g+prism.b)/3.),.8)+vec3(.5,0.,.35)*night*skylight*max(0.,prism.r-prism.g);
-  emission=emission*tr+mix(hue,key,rim/max(.001,rim+pool))*(1.-tr);
+  emission=emission*tr+linear(mix(hue,key,rim/max(.001,rim+pool)))*(1.-tr);
   transmit*=tr;
   for(int i=0;i<${crowd};i++){
    if(i>=count)break;
-   vec2 delta=p-sphere(i).xy;
+   // A solve is seen a little later, so put each piece where it will be then.
+   vec2 centre=sphere(i).xy+texelFetch(pieces,ivec2(i,26),0).xy,delta=p-centre;
    float r=sphere(i).w,dist=dot(delta,delta);
    if(dist>sq(1.3*r+3.*cell))continue;
    float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
    float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish(i).x;
-   float extinction=kind==9.?1.6:kind==5.?5.:kind==6.?16.:68.;
+   bool lamp1=kind==11.||kind>12.5;
+   // Pieces are low: much of the light passes over them.
+   float extinction=lamp1?22.:kind==9.?1.2:kind==5.?2.:kind==6.?2.8:3.6;
    float passThrough=exp(-cover*cell*extinction);
    vec2 radial=delta/max(.001,sqrt(dist));
    float facing=max(0.,dot(radial,vec2(-.55,-.74)));
    // Read last solve just outside the surface. The gain stays below
    // unity and stale irradiance is disabled after a pause.
-   vec2 sampleAt=sphere(i).xy+radial*(r+1.9*cell);
+   vec2 sampleAt=centre+radial*(r+1.9*cell);
    vec4 prior=texture(irradiance,.5+(sampleAt-f.rg*feedbackAge)/extent);
-   vec3 incoming=prior.rgb*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
+   vec3 incoming=pow(max(prior.rgb,0.),vec3(.4545))*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
    vec3 albedo=pigment(i).rgb;
    vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft*skylight;
    vec3 bounce=albedo*(direct*.65+.62*incoming);
@@ -404,7 +419,7 @@ function bowlShaders(g){
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    // Slimes, charged plastic and nightlights are lamps.
-   if(kind==11.||kind>12.5)bounce=pow(texelFetch(pieces,ivec2(i,14),0).rgb,vec3(.4545))*look(i).w*mix(.7,.8,night);
+   bounce=lamp1?texelFetch(pieces,ivec2(i,14),0).rgb*look(i).w*mix(.7,1.6,night):linear(bounce);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));
@@ -412,6 +427,12 @@ function bowlShaders(g){
    float film=exp(-cell*wake*(pool+shaft)*4.);
    emission=mix(blue,emission,film);
    transmit*=film;
+  }
+  // The drifting lights are too small to stand in anything's way.
+  for(int i=0;i<5;i++){
+   vec2 off=p-wisps[i].xy;
+   float wide=max(.045,1.3*cell);
+   emission+=wispHues[i]*exp(-dot(off,off)/sq(wide))*1.4*cell/wide;
   }
   color=vec4(emission,transmit);
  }`);
@@ -426,9 +447,6 @@ function bowlShaders(g){
  }`);
  const lighting=`
  uniform sampler2D glow;
- // The solver works in the palette's display range. Everything that reads it
- // is linear, where lamps, caustics and glints may exceed one.
- vec3 linear(vec3 c){return pow(max(c,0.),vec3(2.2));}
  vec3 tint(){return mix(vec3(.95),vec3(.5,.86,1.04),night*skylight);}
  vec3 diffuse(vec2 p){return textureLod(glow,.5+p/extent,0.).rgb;}
  // The scene keeps five or six bits of each colour. Spread the rounding, so
@@ -473,8 +491,8 @@ function bowlShaders(g){
   // In the dark the eye opens to the lamps: they reach further, and what is
   // close to them does not burn out.
   float open=night*(1.-skylight);
-  vec3 c=linear(cubic(irradiance,uv).rgb*tint())*(1.+5.*open*open);
-  color=vec4(c/(1.+.55*open*max(c.r,max(c.g,c.b))),1.);
+  vec3 c=max(cubic(irradiance,uv).rgb,0.)*linear(tint())*(1.+2.*open*open);
+  color=vec4(c/(1.+mix(.12,1.5,open)*max(c.r,max(c.g,c.b))),1.);
  }`);
  // An old picture of the water plane, stretched to a bowl of another shape.
  const carry=g.pass(`
@@ -1764,26 +1782,23 @@ function bowlShaders(g){
   c+=(near*.7+hue*strong*.25+room)*exp(-sq((lap+.01)*30.));
   color=vec4(stored(c),cover);
  }`,outline());
- // A light that drifts in the air: once as the eye sees it, and once as what
- // it throws on the water, where thrown is above zero.
+ // A light that drifts in the air.
  const wisp=g.pass(common+`
- uniform float thrown;
  flat in vec3 hue;
  void main(){
   float d=length(uv);
   if(d>1.){color=vec4(0);return;}
   float fade=sq(1.-d*d);
-  color=vec4(thrown>0.?hue*thrown*.62*fade/(1.+9.*d*d):hue*(5.*smoothstep(.187,.11,d)+.55*fade/(1.+14.*d*d)),0.);
+  color=vec4(hue*(5.*smoothstep(.187,.11,d)+.55*fade/(1.+14.*d*d)),0.);
  }`,common+`
  uniform vec4 wisps[5];
  uniform vec3 wispHues[5];
- uniform float thrown;
  out vec2 uv;
  flat out vec3 hue;
  void main(){
   vec4 it=wisps[gl_InstanceID];hue=wispHues[gl_InstanceID];
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
-  gl_Position=thrown>0.?vec4((it.xy+uv*.62)*2./extent,0.,1.):vec4(project(it.xyz)+uv*it.w*5.*camera.x/bounds,0.,1.);
+  gl_Position=vec4(project(it.xyz)+uv*it.w*5.*camera.x/bounds,0.,1.);
  }`);
  // Suds, drawn as a relief that the eye's ray is stepped into. First the lie of
  // the heap over pool, rim and sea: puffs that ride the flow, piled on the
@@ -1991,9 +2006,6 @@ function bowlShaders(g){
  // a glow is seen in the air above what gives it.
  const mist=g.pass(common+lighting+`
  uniform float haze;
- uniform vec4 beacons[8];
- uniform vec3 beams[8];
- uniform int lit;
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w,ground1=vec3(plane(uv*2.-1.),0.);
   vec3 sum=vec3(0);
@@ -2009,20 +2021,14 @@ function bowlShaders(g){
    float billow=texture(grain,p*.31+curl-1.7*way).g,wisp=texture(grain,p*.83+2.*curl+way*2.3).r;
    float body=bank.r+.42*(billow-.5)+.2*(wisp-.5);
    float dense=smoothstep(.48,.68,body)*(.4+.12*float(i))*haze;
-   float out1=max(0.,wall(p));
-   vec3 light=diffuse(clamp(p,-bounds,bounds))*1.7/(1.+18.*out1*out1)+room;
+   // Light spreads and thins out on its way up, so the mist glows round a
+   // lamp and leaves the lamp itself clear.
+   vec3 light=textureLod(glow,.5+p/extent,1.+4.5*z).rgb*1.5/(1.+1.6*z)+room;
    // Thick parts face the lamp with a pale crest and keep a dark foot.
    light*=.3+1.5*smoothstep(.3,.8,.55*wisp+.45*billow);
    float a=1.-exp(-.36*dense);
    sum+=clear*a*light;
    clear*=1.-.75*a;
-  }
-  // Each slime lights the air round it as far as the haze lets it.
-  float thick=.22+1.6*(1.-clear);
-  for(int i=0;i<lit;i++){
-   vec3 way=normalize(ground1-eye),o=beacons[i].xyz-eye;
-   float far=length(o-way*dot(o,way))/beacons[i].w;
-   sum+=beams[i]*thick*haze*(.17*exp(-.8*far*far)+.09/(1.+far*far));
   }
   color=vec4(sum,1.-clear);
  }`);
