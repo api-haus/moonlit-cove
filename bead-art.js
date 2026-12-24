@@ -25,6 +25,7 @@ const beadKinds=[
  {name:'Leaf lantern',colour:'#b98546'},
  {name:'Drink',colour:'#ff8a1f'},
  {name:'Specimen',colour:'#ff8a4a'},
+ {name:'Fluff',colour:'#ff8fb8'},
 ];
 // What a diamond may turn out to be: each gem of the Raycat quarry, worn as a
 // skin. What the glass takes of each colour over one radius, by zone: a heart
@@ -43,7 +44,18 @@ const gemstones=[
  {name:'Bismuth',colour:'#a98a8f',ior:0,heart:[0,0,0,.5],band:[0,0,0,.7],rind:[0,0,0],milk:[1,1,1,0],axis:1,rough:.02,cut:'cube',loose:.02}
 ];
 // Which of them a piece is, when nobody has chosen: its own number tells.
-const stoneOf=p=>p.kind!==9?0:p.stone>=0?p.stone:Math.floor((p.look*.618034+.09)%1*gemstones.length);
+// Fluff has skins of its own, each in some colours. See pelts.
+const fluffs=[
+ {name:'Sugar cushion',colours:['#ff86b4','#8fe0c4','#c3a2ff','#ffb27d']},
+ {name:'Lop-ear',colours:['#ff8ea6','#e9b48a','#a9b6e8']},
+ {name:'Grumble',colours:['#ff8a1e','#8d5cf0','#35b8c9']},
+ {name:'Puff',colours:['#ff9ac2','#8fc8ff','#ffd27a','#a5e8b0']},
+ {name:'Starfluff',colours:['#4fd8ff','#ff6ad0','#9dff6a','#ffb648']},
+ {name:'Mop',colours:['#efe2c8','#c9a27a','#b9c3cc']},
+ {name:'Cub',colours:['#b98a62','#9aa3ad','#e8a07a']}
+];
+const fluffKind=24,skinsOf={9:gemstones,[fluffKind]:fluffs};
+const stoneOf=p=>{const n=skinsOf[p.kind]?.length;return !n?0:p.stone>=0?p.stone%n:Math.floor((p.look*.618034+.09)%1*n)};
 // The jellies, each lit from inside in a colour of its own.
 const slimeKind=11,jellies=['#ff4214','#e21cff','#1767ff','#22cf35','#12dcb4','#ffa514'];
 // Bars of soap, in milky pastels.
@@ -65,7 +77,7 @@ const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [specimenKind]:['#ff7a2a','#a8774a','#12a06a','#ff6a12','#d8161c','#e0121e','#1f6cff','#ff7fa8']};
 // How a block of ice holds a piece: 0 not at all, 1 until it melts, 2 for good.
 // When nobody has chosen, most is around what once lived, more of it in the cold.
-const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||ice===-2?0:ice>0?2:
+const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||kind===fluffKind||ice===-2?0:ice>0?2:
  +((look*.5698403+.37)%1<(kind===specimenKind?1:[pumpkinKind,eggKind,drinkKind].includes(kind)?.2:.03)*(1+cold));
 // What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
 // 4 a witch's, 5 a straw hat with a hibiscus; or hair: 6 a swoop, 7 a quiff,
@@ -82,7 +94,8 @@ function marksOf({kind,mark,look}){
  const roll=k=>Math.abs(Math.sin(look*12.9898+k)*43758.5453)%1,share=[.86,.86,.86,.86,.86,.4,.65,0,1][kind]||0;
  return roll(.5)>=share?0:roll(1.3)<(kind<5?.2:.55)?2:1
 }
-const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:ownColours[p.kind]?.[Math.floor(p.look)%ownColours[p.kind].length]??beadKinds[p.kind].colour;
+const coloursOf=p=>p.kind===fluffKind?fluffs[stoneOf(p)].colours:ownColours[p.kind];
+const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:coloursOf(p)?.[Math.floor(p.look)%coloursOf(p).length]??beadKinds[p.kind].colour;
 // How deep each of thirteen pairs of facets is cut, then how far the cut sits
 // off the middle: axes, edges, corners. No two stones get the same.
 const cuts={

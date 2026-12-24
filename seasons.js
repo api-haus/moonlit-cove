@@ -66,8 +66,8 @@ function scenery(felt){
   lit:most,lamps:lamps.map(v=>v/sum)}
 }
 // What a piece that was dealt becomes while a feast lasts, or null. Its own
-// number decides, so the same ones turn first and turn back last. A few are
-// small living things all year.
+// number decides, so the same ones turn first and turn back last. Some are
+// fluff, and a few small living things, all year.
 function guise(look,felt){
  const chance=(look*.7548777+.11)%1;
  for(const f of feasts.filter(f=>f.pieces?.length&&felt[f.id]).sort((a,b)=>felt[b.id]-felt[a.id])){
@@ -77,7 +77,7 @@ function guise(look,felt){
    from+=share
   }
  }
- return chance>.93?'Specimen':null
+ return chance>.93?'Specimen':chance>.83?'Fluff':null
 }
 // The hat a slime puts on by itself: about four in seven do, at the height.
 function festiveHat(look,felt){

@@ -105,7 +105,7 @@ function bowlShaders(g){
  vec4 finish(int i){return texelFetch(pieces,ivec2(i,1),0);}
  vec4 pigment(int i){return texelFetch(pieces,ivec2(i,2),0);}
  // How wide a piece is where it stands in the water, against its ball.
- float girth(float kind){return kind>16.5?float[7](.92,.74,.62,.5,.6,.6,.7)[int(kind-16.5)]:1.;}
+ float girth(float kind){return kind>16.5?float[8](.92,.74,.62,.5,.6,.6,.7,.86)[int(kind-16.5)]:1.;}
  // Half the side of the ice round a piece, in radii of what it holds.
  float iced(int i){return max(0.,-texelFetch(pieces,ivec2(i,26),0).w);}
  float iceHalf(int i){float ice=iced(i);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
@@ -428,9 +428,10 @@ function bowlShaders(g){
    float ice=1.1*iceHalf(i);
    if(dist>sq(max(1.3,ice)*r+3.*cell))continue;
    float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
+   if(finish(i).x==24.)soft=max(soft,.24);
    float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish(i).x;
-   bool lamp1=kind==11.||kind==13.||kind==14.||kind==17.||kind==21.;
+   bool lamp1=kind==11.||kind==13.||kind==14.||kind==17.||kind==21.||kind==24.&&texelFetch(pieces,ivec2(i,14),0).a==4.;
    // Pieces are low: much of the light passes over them.
    float extinction=lamp1?22.:kind==9.?1.2:kind==5.?2.:kind==6.?2.8:3.6;
    float passThrough=exp(-cover*cell*extinction);
@@ -453,7 +454,7 @@ function bowlShaders(g){
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    // Slimes, charged plastic and nightlights are lamps.
-   bounce=lamp1?(kind>16.?vec3(1.,.36,.05):texelFetch(pieces,ivec2(i,14),0).rgb)*look(i).w*mix(.7,1.6,night):linear(bounce);
+   bounce=lamp1?(kind==17.||kind==21.?vec3(1.,.36,.05):texelFetch(pieces,ivec2(i,14),0).rgb)*look(i).w*mix(.7,1.6,night):linear(bounce);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));

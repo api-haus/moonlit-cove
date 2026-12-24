@@ -152,11 +152,11 @@ function heavens(night,hour,clock){
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14],kindsApart=15;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15],kindsApart=16;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
-  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3]*(sort===4?1.35:1);
+  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3]*(sort===4||sort===15?1.35:1);
   let level=0;
   for(const p of placed)if(p.level>=level&&Math.hypot(p.x-x,p.y-y)<1.2*(p.r+r))level=p.level;
   while(level%kindsApart!==sort)level++;
@@ -315,7 +315,12 @@ async function createBowlView(canvas){
   const scan=g.sheet(...picture);
   tile('wear',side,{scan});g.release(scan)
  }
- tile('cells',512);tile('foam',1024);tile('flakes',512);tile('froth',1024);tile('lace',1024);scuff(1,new Uint8Array(1),1,1);
+ tile('cells',512);tile('foam',1024);tile('flakes',512);tile('pelt',512);
+ {
+  const fine=gl.getExtension('EXT_texture_filter_anisotropic');
+  if(fine){gl.bindTexture(gl.TEXTURE_2D,params.pelt.tex);gl.texParameteri(gl.TEXTURE_2D,fine.TEXTURE_MAX_ANISOTROPY_EXT,8)}
+ }
+ tile('froth',1024);tile('lace',1024);scuff(1,new Uint8Array(1),1,1);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
  params.rims=g.target(128,crowd);
@@ -565,7 +570,7 @@ async function createBowlView(canvas){
    paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
    const night=params.night;
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
-   shade[k+3]=kind===9?stoneOf(piece):marksOf(piece);
+   shade[k+3]=skinsOf[kind]?stoneOf(piece):marksOf(piece);
    if(kind===slimeKind){
     // It shines, so no lamp colours it. Its top hangs on a spring behind its
     // foot, and it ducks when it is hit.
@@ -640,7 +645,7 @@ async function createBowlView(canvas){
     const flicker=.07*Math.sin(11.3*t+s)*Math.sin(1.7*t+2*s)+.05*Math.sin(17.9*t+3*s+Math.sin(3.1*t))+.16*Math.min(0,Math.sin(.83*t+s)*Math.sin(2.3*t+1.7*s)+.45)+.03*Math.sin(29*t+s);
     const goal=Math.max(.18,1+flicker-Math.min(.7,.16*wind));
     hang[4]+=(goal-hang[4])*(1-Math.exp(-moving/(goal<hang[4]?.05:.16)));
-    const free=kind===eggKind||kind===drinkKind;
+    const free=kind===eggKind||kind===drinkKind||kind===fluffKind&&pelts[shade[k+3]].rolls;
     stones.set([.3*reach(hang[0]-x)+.05*Math.sin(.9*t+s)+.4*Math.tanh((fluid.elevation(x+e,y)-fluid.elevation(x-e,y))/e),(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.12*Math.sin(.31*t+2*s),
      reach(hang[0]-x)+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(hang[1]-y)],k);
     if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
@@ -839,7 +844,7 @@ async function createBowlView(canvas){
   }
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens],laid1=row(16);
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs],laid1=row(16);
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
    if(n&&i%kindsApart===4)for(const worn1 of [shader.hats,shader.locks])g.draw(worn1,scene,params,n,6);

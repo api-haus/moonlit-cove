@@ -42,12 +42,12 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  flat IO vec4 candle;
 `;
  const seen=upright.replaceAll('IO','in');
- const stands=(tilt=.42)=>outline(upright.replaceAll('IO','out'),`
+ const stands=(tilt=.42,size)=>outline(upright.replaceAll('IO','out'),`
   candle=texelFetch(pieces,ivec2(bead,18),0);
   vec3 E=cross(U,V),rise=-cos(${tilt.toFixed(2)})*V+sin(${tilt.toFixed(2)})*E,front=cos(${tilt.toFixed(2)})*E+sin(${tilt.toFixed(2)})*V;
   vec3 X=cos(candle.x)*U-sin(candle.x)*rise,Y=sin(candle.x)*U+cos(candle.x)*rise;
   B=mat3(cos(candle.y)*X-sin(candle.y)*front,Y,sin(candle.y)*X+cos(candle.y)*front);
-  across=U*B;down=V*B;start=E*B*1.3;ahead=-E*B;lampward=SUN*B;`);
+  across=U*B;down=V*B;start=E*B*1.3;ahead=-E*B;lampward=SUN*B;`,size);
  // Steps along the ray to body(p), which gives a distance and what is there.
  // Leaves the spot p, its normal, and how open to the air it is.
  // box holds the whole body, if one fits it better than a ball does.
@@ -887,5 +887,5 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   spark=vec4(mix(hue,vec3(1.,.95,.85),exp(-7.*t))*(2.2+5.*exp(-6.*t))*gone*glint*sparks,wide/(.5*len+wide));
   gl_Position=vec4(q/bounds,0.,1.);
  }`);
- return {pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
+ return {...fluffShaders(g,{surface,seen,stands,rough1}),pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
 }

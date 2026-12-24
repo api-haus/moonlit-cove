@@ -259,8 +259,8 @@ function createSandbox({host,water,toys,controls,playing}){
   const b=tile('',k.name,p=>p.kind===kind,()=>edit(p=>({kind,r:kind===slimeKind&&p.kind!==slimeKind?Math.max(p.r,.26):p.r,charge:kind===magnetKind?p.charge||1:p.kind===magnetKind?0:p.charge}),'kind'));
   b.append(face(kind));return b
  }));
- const stones=make('div',{class:'tiles dots'},tile('','Any stone',p=>p.stone<0,()=>edit({stone:-1},'stone'),'--dot:conic-gradient('+[...gemstones,gemstones[0]].map(s=>s.colour)+')'),
-  ...gemstones.map(({name,colour},stone)=>tile('',name,p=>p.stone===stone,()=>edit({stone},'stone'),'--dot:'+colour)));
+ const skins=Object.entries(skinsOf).map(([kind,list])=>[+kind,make('div',{class:'tiles dots'},tile('','Any of them',p=>p.stone<0,()=>edit({stone:-1},'stone'),'--dot:conic-gradient('+[...list,list[0]].map(s=>s.colour??s.colours[0])+')'),
+  ...list.map(({name,colour,colours},stone)=>tile('',name,p=>p.stone===stone,()=>edit({stone},'stone'),'--dot:'+(colour??colours[0]))))]);
  const colours=make('div',{class:'tiles dots'},
   tile('','Its own colour',p=>p.tint==null,()=>edit({tint:null},'tint'),'--dot:conic-gradient(#ab6b42,#99413d,#21705d,#557795,#ab6b42)'),
   ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16)},'tint'),'--dot:'+c)));
@@ -276,7 +276,7 @@ function createSandbox({host,water,toys,controls,playing}){
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
-   kinds,stones,colours,
+   kinds,...skins.map(([,tiles])=>tiles),colours,
    hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
@@ -289,12 +289,12 @@ function createSandbox({host,water,toys,controls,playing}){
   if(picked===null)return;
   const p=toys.get(picked);
   if(!p){pick(null);return}
-  heading.textContent=p.kind===9?gemstones[stoneOf(p)].name:beadKinds[p.kind].name;
-  stones.hidden=p.kind!==9;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=p.kind===slimeKind||p.kind===soapKind;
+  heading.textContent=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
+  for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=[slimeKind,soapKind,fluffKind].includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));
-  for(const group of [kinds,stones,colours,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,...skins.map(([,tiles])=>tiles),colours,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

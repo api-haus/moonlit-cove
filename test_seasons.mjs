@@ -22,5 +22,6 @@ assert(Object.values(plain).every(v=>v===0)&&scenery(plain).lit===0&&scenery(pla
 const count=name=>Array.from({length:997},(_,i)=>guise(i,eve)).filter(v=>v===name).length/997;
 assert(Math.abs(count('Pumpkin')-.18)<.02&&Math.abs(count('Tombstone')-.07)<.02);
 const quiet=Array.from({length:997},(_,i)=>guise(i,plain)).filter(Boolean);
-assert(quiet.every(v=>v==='Specimen')&&Math.abs(quiet.length/997-.07)<.02);
+for(const [name,share] of [['Specimen',.07],['Fluff',.1]])assert(Math.abs(quiet.filter(v=>v===name).length/997-share)<.02);
+assert(quiet.every(v=>v==='Specimen'||v==='Fluff'));
 console.log('Seasons passed');
