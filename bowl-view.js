@@ -148,13 +148,13 @@ function heavens(night,hour,clock){
  return {SUN:[x,y,z],SLANT:[-.66*x/z,-.66*y/z],RIGHT:[y/flat,-x/flat,0],UP:[-x/flat*z,-y/flat*z,flat],lampHue,skylight,beam:beam+.03}
 }
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
-// programs of their own. Deal the order out in layers, the seven in turn, so that whatever
+// programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6],kindsApart=7;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8],kindsApart=9;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
-  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3];
+  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3]*(sort===4?1.35:1);
   let level=0;
   for(const p of placed)if(p.level>=level&&Math.hypot(p.x-x,p.y-y)<1.2*(p.r+r))level=p.level;
   while(level%kindsApart!==sort)level++;
@@ -542,6 +542,19 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
+   lead[k+3]=hatOf(piece);
+   if(kind===giftKind){
+    // It rocks with the water, and its bow swings behind on a spring.
+    const own=38*i,hang=sway.subarray(own,own+38),e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
+    finish[k+1]=poses[j+3];
+    if(memory.fresh[i]||!moving)hang.set([x,y,0,0]);
+    for(let step=0,dt=moving/4;step<4&&moving;step++){
+     hang[2]+=(150*(x-hang[0])-5*hang[2])*dt;hang[3]+=(150*(y-hang[1])-5*hang[3])*dt;
+     hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt
+    }
+    const swing=(v,k)=>.5*Math.tanh(2.4*v/r)+.07*Math.sin(1.7*params.clock+k*piece.look);
+    stones.set([Math.tanh(1.2*slope(e,0)+.08*Math.sin(1.1*params.clock+piece.look)),Math.tanh(1.2*slope(0,e)+.08*Math.cos(.9*params.clock+2*piece.look)),swing(hang[0]-x,1),swing(hang[1]-y,2.3)],k)
+   }
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
     if(!worked.has(which))worked.set(which,stoneRows(piece));
@@ -672,8 +685,12 @@ async function createBowlView(canvas){
   }
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows];
-  runs.forEach((n,i)=>{if(n)g.draw(by[i%kindsApart],scene,params,n,30);params.first+=n});
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments];
+  runs.forEach((n,i)=>{
+   if(n)g.draw(by[i%kindsApart],scene,params,n,30);
+   if(n&&i%kindsApart===4)g.draw(shader.hats,scene,params,n,6);
+   params.first+=n
+  });
   gl.disable(gl.DEPTH_TEST);
   if(params.tall){
    gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,scene));

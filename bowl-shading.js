@@ -411,7 +411,7 @@ function bowlShaders(g){
    float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
    float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish(i).x;
-   bool lamp1=kind==11.||kind>12.5;
+   bool lamp1=kind==11.||kind==13.||kind==14.;
    // Pieces are low: much of the light passes over them.
    float extinction=lamp1?22.:kind==9.?1.2:kind==5.?2.:kind==6.?2.8:3.6;
    float passThrough=exp(-cover*cell*extinction);
@@ -582,7 +582,7 @@ function bowlShaders(g){
  flat out vec4 hue,at;
  void main(){
   at=sphere(gl_InstanceID);
-  hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,float(finish(gl_InstanceID).x==11.||finish(gl_InstanceID).x>12.5)*look(gl_InstanceID).w);
+  hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,float(finish(gl_InstanceID).x==11.||finish(gl_InstanceID).x==13.||finish(gl_InstanceID).x==14.)*look(gl_InstanceID).w);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   gl_Position=vec4((at.xy+uv*at.w)/bounds,0.,1.);
  }`);
@@ -816,7 +816,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -1096,7 +1096,7 @@ function bowlShaders(g){
   float a=float(k%2==0?k/2:12-(k+1)/2)*.5235988;
   // A slime stands up on the screen, taller than its footprint.
   bool tall=style.x==11.;
-  p=b.xyz+(b.w*(tall?1.42:style.x==9.?1.14:1.04)+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
+  p=b.xyz+(b.w*(tall?1.42:style.x==9.?1.14:style.x>14.5?1.24:1.04)+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
   gl_Position=vec4(project(p),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
   // Where the line of sight through this corner passes the centre.
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
@@ -1809,6 +1809,304 @@ function bowlShaders(g){
   c+=(near*.7+hue*strong*.25+room)*exp(-sq((lap+.01)*30.));
   color=vec4(stored(c),cover);
  }`,outline());
+ // A present: a soft box in paper, a satin ribbon round it, and a bow of four
+ // stiff loops that swings on its knot. Its space is its own, z up, in radii.
+ const parcel=`
+ flat IO vec3 across,down,start,ahead,lampward,X,Y,Z;
+ flat IO vec2 swing;
+`;
+ const gifts=g.pass(surface+parcel.replaceAll('IO','in')+`
+ float sheer(vec2 p){return min(abs(p.x),abs(p.y));}
+ float box(vec3 p){
+  vec3 q=abs(p)-vec3(.43,.43,.3);
+  float d=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.24;
+  // The ribbon pulls the paper in beside it, and lies on top.
+  float t=sheer(p.xy);
+  return d+.03*exp(-sq((t-.16)*13.))-.022*smoothstep(.125,.1,t);
+ }
+ float bow(vec3 p){
+  p.xy-=swing*(p.z-.5)*(1.+.8*(p.z-.5));
+  p.z-=.53;
+  vec2 q=mat2(.7986,.6018,-.6018,.7986)*p.xy;
+  q=abs(q);if(q.y>q.x)q=q.yx;
+  // One loop: a band bent into a drop, wider at its far end.
+  vec2 v=vec2((q.x-.3)*.72,p.z-.17-.12*q.x);
+  float ring=abs(length(v)-.165)-.018,wide=abs(q.y)-(.045+.22*q.x);
+  float loop1=length(max(vec2(ring,wide),0.))+min(max(ring,wide),0.)-.014;
+  float knot=length(p*vec3(1.,1.,1.25)-vec3(0.,0.,.09))-.105;
+  return min(loop1*.8,knot);
+ }
+ float far(vec3 p){return min(box(p),bow(p));}
+ void main(){
+  vec3 o=at.x*across+at.y*down+start,p;
+  float s=0.,low=9.,near1=0.;
+  for(int i=0;i<26;i++){
+   float d=far(o+ahead*s);
+   if(d<low){low=d;near1=s;}
+   s+=max(d*.9,.004);
+   if(d<.002||s>2.7)break;
+  }
+  float px=fwidth(at.x)*1.2,cover=smoothstep(px,.0,low-.002);
+  if(cover<=0.){color=vec4(0);return;}
+  p=o+ahead*near1;
+  const vec2 e=vec2(.004,-.004);
+  vec3 n=normalize(e.xyy*far(p+e.xyy)+e.yyx*far(p+e.yyx)+e.yxy*far(p+e.yxy)+e.xxx*far(p+e.xxx));
+  bool tied=bow(p)<box(p),satin=tied||sheer(p.xy)<.112;
+  vec3 N=n.x*X+n.y*Y+n.z*Z,home=b.xyz+b.w*(p.x*X+p.y*Y+p.z*Z),E=cross(U,V);
+  float own=wish.x,kind=mod(own,4.),pixel=fwidth(at.x)*2.;
+  // Paper: dots, stripes, or stars of snow, unrolled over the sides.
+  vec2 q=abs(n.z)>.6?p.xy:abs(n.x)>abs(n.y)?p.yz:p.xz;
+  vec3 paper=shade.rgb,pale=mix(vec3(.93,.9,.82),vec3(.78,.5,.12),step(4.,mod(own,7.)));
+  if(dot(paper,vec3(1./3.))>.55)pale=vec3(.62,.05,.07);
+  float print=0.;
+  if(kind<1.){vec2 c=q*5.;c.x+=.5*mod(floor(c.y),2.);print=smoothstep(.24+pixel*4.,.24-pixel*4.,length(fract(c)-.5));}
+  else if(kind<2.){float c=abs(fract((q.x+q.y)*2.7)-.5);print=smoothstep(.15-pixel*3.,.15+pixel*3.,c);}
+  else if(kind<3.){
+   vec2 c=q*3.1;c.x+=.5*mod(floor(c.y),2.);c=fract(c)-.5;
+   float a=atan(c.y,c.x),l=length(c);a=abs(mod(a+.5236,1.0472)-.5236);
+   vec2 v=l*vec2(cos(a),sin(a));
+   float arm=max(abs(v.y)-.024,v.x-.36),barb=max(abs(v.y-abs(v.x-.2)*.0-(v.x-.16)*.9)-.022,max(.16-v.x,v.x-.27));
+   print=smoothstep(pixel*3.,-pixel*3.,min(arm,barb));
+  }
+  paper=mix(paper,pale,print);
+  vec4 fold=texture(grain,q*.21+own*.37);
+  vec3 band=own-floor(own*.3333)*3.<1.?vec3(.8,.62,.2):own-floor(own*.3333)*3.<2.?vec3(.86,.84,.8):vec3(.62,.03,.06);
+  if(distance(band,shade.rgb)<.35)band=vec3(.85,.66,.22);
+  vec3 col=satin?band:paper;
+  if(!satin)n=normalize(n+.16*(fold.rgb-.5));
+  N=n.x*X+n.y*Y+n.z*Z;
+  // The bow and the ribbon shade the paper by them.
+  float shut=satin?1.:.62+.38*smoothstep(.1,.24,sheer(p.xy));
+  if(!tied&&p.z>.4)shut*=.5+.5*smoothstep(.02,.4,bow(p+lampward*.12));
+  float wrap=max(0.,.2+.8*dot(n,lampward));
+  vec3 light=diffuse(home.xy+N.xy*b.w*.4),room=mix(vec3(.3,.36,.4),vec3(.05,.045,.16),night)*skylight;
+  vec3 c=col*(key.rgb*wrap*.8*shut+light*.95*(.6+.4*shut)+room*(.55+.45*N.z)*shut);
+  vec3 out1=reflect(-E,N);
+  float turn1=max(0.,dot(E,N)),fresnel=.045+.6*pow(1.-turn1,5.);
+  if(satin){
+   // Satin shines in a streak across its threads.
+   vec3 along=normalize(tied?vec3(-p.y,p.x,.2):abs(p.x)<abs(p.y)?vec3(1,0,0):vec3(0,1,0));
+   vec3 half1=normalize(lampward-ahead);float t=dot(along,half1);
+   c+=(col*.7+.3)*(key.rgb*.55+light*.7)*pow(max(0.,1.-t*t),22.)*shut;
+   c+=col*light*.4;
+  }
+  c=c*(1.-fresnel)+sky(out1,satin?.16:.09)*fresnel*(satin?1.4:1.);
+  float under=smoothstep(.02,-.03,home.z);
+  c=mix(c,c*.45+light*.4,under);
+  color=vec4(stored(c),cover);
+ }`,outline(parcel.replaceAll('IO','out'),`
+  vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
+  vec3 E=cross(U,V);
+  float turn1=finish(bead).y;
+  Z=normalize(vec3(-rock.xy,1.));X=normalize(cross(vec3(-sin(turn1),cos(turn1),0.),Z));Y=cross(Z,X);
+  mat3 B=mat3(X,Y,Z);
+  swing=(vec3(rock.zw,0.)*B).xy;
+  across=U*B;down=V*B;start=E*B*1.35;ahead=-E*B;lampward=SUN*B;`));
+ // Glass from the tree, silvered inside: smooth kugels, ribbed ones, bunches
+ // of grapes, balls with a star pressed into them, and painted bands. Each
+ // hangs from a brass cap, turned with the ball.
+ const ornaments=g.pass(surface+worn+`
+ uniform sampler2D mirror;
+ void main(){
+  float far=dot(at,at),px=max(.004,fwidth(at.x)*1.3);
+  vec3 E=cross(U,V),pole=vec3(dot(vec3(0,0,1),Lu),dot(vec3(0,0,1),Lv),dot(vec3(0,0,1),cross(Lu,Lv)));
+  // Cap and loop, where they stand out beyond the glass.
+  vec2 v=at-pole.xy*1.0;
+  float w=length(vec3(v,0.)),capped=.0196+.0-dot(v,v);
+  float disc=.17*.17-dot(v,v),capz=pole.z*1.0+sqrt(max(0.,disc));
+  float ball=sqrt(max(0.,1.-far));
+  bool cap=disc>0.&&(far>1.||capz>ball)&&pole.z>-.35;
+  // The loop stands on the cap, seen as a ring drawn out along the pole.
+  vec2 way=normalize(pole.xy+1e-4),l=at-pole.xy*1.24;
+  l=vec2(dot(l,way),dot(l,vec2(-way.y,way.x)));l.x/=max(.35,length(pole.xy));
+  float loop1=abs(length(l)-.085)-.02;
+  bool hung=loop1<0.&&pole.z>-.3;
+  float cover=max(smoothstep(1.+px*.4,1.-px,sqrt(far)),max(smoothstep(0.,px*.3,disc)*float(pole.z>-.35),smoothstep(px*.5,-px*.5,loop1)*float(pole.z>-.3)));
+  if(cover<=0.){color=vec4(0);return;}
+  vec3 hue=shade.rgb,near;
+  if(cap||hung){
+   vec3 n=normalize(vec3(cap&&!hung?v/.17:v*2.,.7)),m=n.x*U+n.y*V+n.z*E;
+   vec3 home1=b.xyz+b.w*(at.x*U+at.y*V);
+   near=diffuse(home1.xy);
+   float around=atan(v.y,v.x);
+   vec3 brass=vec3(.83,.56,.2)*(cap&&!hung?.75+.25*sin(around*16.):1.);
+   vec3 c=brass*(key.rgb*max(0.,dot(m,SUN))*.6+near*.8+.7*sky(reflect(-E,m),.12));
+   color=vec4(stored(c),cover);return;
+  }
+  vec3 n0=vec3(at,ball),L=at.x*Lu+at.y*Lv+ball*cross(Lu,Lv),bent=vec3(0),paint1=hue;
+  float kind=mod(wish.x,5.),matt=0.,flat1=length(L.xy),around=atan(L.y,L.x),shut=1.;
+  vec3 marks=worn(L.xy*.4+L.z*.2+wish.x*.37);
+  vec3 K=vec3(0);
+  if(kind<1.){
+   // A kugel: thick old glass. Its silver has crazed and gone in spots.
+   float craze=abs(texture(grain,L.xy*.55+L.z*vec2(.3,-.2)+wish.x*.3).r-.5);
+   float gone=smoothstep(.64,.8,texture(grain,L.yz*.24+L.x*vec2(.12,.2)+wish.x*.17).g);
+   shut=1.-.32*smoothstep(.02,.0,craze)-.55*gone;matt=.25*gone;
+  }else if(kind<2.){
+   // Ribs from pole to pole.
+   float rib=sin(7.*around);
+   K=normalize(vec3(-L.y,L.x,0.)+1e-4)*rib*.42*smoothstep(.12,.4,flat1);
+   shut=.72+.28*abs(cos(3.5*around));
+  }else if(kind<3.){
+   // Grapes, laid in rows.
+   float row=asin(clamp(L.z,-1.,1.))*4.2,r0=floor(row)+.5,many=max(1.,floor(6.2832*cos(r0/4.2)*4.2));
+   vec2 q=vec2(fract(around/6.2832*many+.5*mod(floor(row),2.))-.5,row-r0);
+   vec3 east=normalize(vec3(-L.y,L.x,0.)+1e-4),north=cross(L,east);
+   K=(east*q.x+north*q.y)*1.45;shut=smoothstep(.62,.36,length(q))*.75+.25;
+  }else if(kind<4.){
+   // A star pressed in, silver and a second colour, in steps.
+   float deep=L.x;
+   if(deep>.42){
+    vec2 q=L.yz;float r1=length(q),a=atan(q.y,q.x),pleat=abs(fract(a*1.9099)-.5)*2.;
+    float star1=r1/(.62+.28*pleat);
+    K=vec3(0.,q/max(r1,.02))*(-1.15)*smoothstep(.98,.9,star1)+vec3(0.,-q.y,q.x)/max(r1,.02)*(pleat>.5?.4:-.4)*sign(fract(a*1.9099)-.5)*step(star1,.95);
+    float ring=fract(star1*3.);
+    paint1=star1<1.?mix(vec3(.86,.87,.9),vec3(.8,.5,.1),step(.5,fract(star1*1.5))):hue;
+    shut=star1<1.?.62+.38*smoothstep(0.,.3,ring):1.-.35*smoothstep(1.12,1.,star1);
+   }
+  }else{
+   // Bands, with frost laid on in points.
+   float z=L.z,wave=.09*abs(fract(around*1.2732)-.5);
+   float line=smoothstep(px,-px,abs(abs(z)-.42)-.028)+smoothstep(px,-px,abs(z-wave*2.+.09)-.045);
+   float ice=min(1.,line);
+   vec4 sugar=texture(grain,L.xy*2.3+L.z*1.7);
+   paint1=mix(hue,vec3(.9,.93,1.),ice);matt=ice*.9;
+   K+=ice*(sugar.rgb-.5)*1.2;
+  }
+  vec3 n=n0;
+  bent=K.x*vec3(Lu.x,Lv.x,cross(Lu,Lv).x)+K.y*vec3(Lu.y,Lv.y,cross(Lu,Lv).y)+K.z*vec3(Lu.z,Lv.z,cross(Lu,Lv).z);
+  n=normalize(n+bent-.12*vec3(marks.gb,0.));
+  vec3 N=n.x*U+n.y*V+n.z*E,home=b.xyz+b.w*(at.x*U+at.y*V+ball*E),out1=reflect(-E,N);
+  near=diffuse(home.xy+N.xy*b.w*.5);
+  float facing=max(0.,dot(E,N)),fresnel=pow(1.-facing,4.);
+  // The mirror holds the room above, the water and its neighbours below.
+  vec3 above=sky(out1,.05+.3*matt);
+  vec2 there=home.xy+out1.xy/max(.3,abs(out1.z)+.25)*b.w*1.3;
+  vec4 image=textureLod(mirror,tank(there),0.);
+  float net=texture(grain,there*.49+vec2(.018,.009)*clock).b;
+  vec3 low=diffuse(there)*(.5+2.6*net*net)+mix(vec3(.02,.16,.2),vec3(.004,.01,.05),night)*skylight;
+  low=mix(low,image.rgb,image.a*.85);
+  vec3 seen=mix(low,above,smoothstep(-.05,.45,out1.z));
+  vec3 tint=mix(pow(paint1,vec3(.8)),vec3(1.),.12+.7*fresnel);
+  vec3 c=seen*tint*(1.-.75*matt)*1.15*shut;
+  c+=paint1*(key.rgb*max(0.,dot(N,SUN))*(.16+.7*matt)+near*(.28+.6*matt)+mix(vec3(.05),vec3(.012,.01,.04),night)*skylight)*shut;
+  c+=key.rgb*smoothstep(.965,.99,dot(out1,SUN))*(1.-matt)*1.1;
+  // Frost and old silver catch the lamps in points.
+  c+=matt*smoothstep(.8,1.,texture(grain,L.xy*6.+L.z*5.).a)*(key.rgb*1.4+near*2.);
+  vec3 stand=standing(N,rag(N));
+  float lap=stand.x-N.z,wet=smoothstep(-.01,.03,lap);
+  c=mix(c,c*.6+near*.3,wet);
+  c+=(near*.7+.1*skylight)*exp(-sq((lap+.01)*30.));
+  color=vec4(stored(c),cover);
+ }`,outline());
+ // Hats, in the space of the slime below: it is two high, and y is up.
+ const hats=g.pass(surface+gelled.replaceAll('IO','in')+`
+ flat in float which;
+ float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){
+  vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);
+  return length(v-w*h)-mix(ra,rc,h);
+ }
+ float fuse(float a,float c,float k){float h=max(0.,k-abs(a-c))/k;return min(a,c)-h*h*k*.25;}
+ vec3 seat(vec3 p){
+  float tilt=(which<1.5?.16:.07)*(fract(own*.37)<.5?-1.:1.)+.25*jelly.x;
+  p.y-=1.6;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
+  return p;
+ }
+ // Distance, and what is there: 1 cloth, 2 its band or fur, 3 a berry, 4 a leaf.
+ vec2 felt(vec3 p){
+  float r=length(p.xz);
+  if(which<1.5){
+   float curl=.12*sq(r/.78)*(.6+.4*abs(p.x)/max(r,.01));
+   vec2 q=abs(vec2(r-.39,p.y-.06-curl))-vec2(.38,.012);
+   float brim=(length(max(q,0.))+min(max(q.x,q.y),0.)-.022)*.8;
+   float wide=.43+.07*sq((p.y-.1)/.75);
+   vec2 k=vec2(r-wide,abs(p.y-.48)-.42);
+   float crown=(length(max(k+.04,0.))+min(max(k.x+.04,k.y+.04),0.)-.04)*.95;
+   vec2 found=vec2(min(brim,crown),1.);
+   float band=length(max(vec2(r-wide-.018,abs(p.y-.17)-.075),0.))-.006;
+   if(band<found.x)found=vec2(band,2.);
+   vec3 h=p-vec3(.2,.2,.45);
+   float berry=min(length(h),min(length(h-vec3(.085,.03,-.02)),length(h-vec3(.035,-.075,.02))))-.05;
+   if(berry<found.x)found=vec2(berry,3.);
+   vec3 f=h-vec3(-.02,.05,-.02);f.x=abs(f.x)-.13;f.xy=mat2(.9,.44,-.44,.9)*f.xy;
+   float leaf=max(length(f*vec3(1.,1.9,1.))-.13+.02*abs(sin(f.x*40.)),abs(f.z)-.02);
+   if(leaf*.7<found.x)found=vec2(leaf*.7,4.);
+   return found;
+  }
+  float side=fract(own*.37)<.5?-1.:1.,lag=.5*jelly.x+.04*sin(clock*1.3+own);
+  p.x*=side;lag*=side;
+  float cone=rod(p,vec3(0.,.02,0.),vec3(.06+.2*lag,.5,0.),.52,.34);
+  cone=fuse(cone,rod(p,vec3(.06+.2*lag,.5,0.),vec3(.4+.6*lag,.78,.04),.33,.19),.2);
+  cone=fuse(cone,rod(p,vec3(.4+.6*lag,.78,.04),vec3(.78+lag,.46,.12),.18,.09),.16);
+  vec2 found=vec2(cone*.9,1.);
+  float tuft=.035*(texture(grain,p.xy*.9+p.z*.7).r+texture(grain,p.zy*1.9).g-1.);
+  float fur=length(vec2(r-.54,p.y*.9-.05))-.15-tuft;
+  fur=min(fur,length(p-vec3(.82+1.05*lag,.36,.13))-.17-tuft);
+  if(fur*.8<found.x)found=vec2(fur*.8,2.);
+  return found;
+ }
+ void main(){
+  vec3 o=at.x*across+at.y*down+foot-ahead*1.4,p;
+  float s=0.,low=9.,near1=0.,px=fwidth(at.x)*1.3;
+  for(int i=0;i<34;i++){
+   p=seat(o+ahead*s);
+   float d=felt(p).x;
+   if(d<low){low=d;near1=s;}
+   s+=max(d*.92,.006);
+   if(d<.003||s>3.1)break;
+  }
+  float cover=smoothstep(px,0.,low-.003);
+  if(cover<=0.){color=vec4(0);return;}
+  p=seat(o+ahead*near1);
+  float kind=felt(p).y;
+  const vec2 e=vec2(.006,-.006);
+  vec3 n=normalize(e.xyy*felt(p+e.xyy).x+e.yyx*felt(p+e.yyx).x+e.yxy*felt(p+e.yxy).x+e.xxx*felt(p+e.xxx).x);
+  vec4 weave=texture(grain,p.xy*1.3+p.z*.9);
+  bool santa=which>1.5;
+  vec3 col=kind==1.?santa?vec3(.6,.012,.02):vec3(.018,.016,.024):kind==2.?santa?vec3(.86,.85,.82):vec3(.5,.02,.05):kind==3.?vec3(.75,.02,.02):vec3(.02,.2,.05);
+  bool soft1=santa||kind==1.;
+  if(santa&&kind==2.)n=normalize(n+.8*(weave.rgb-.5));
+  float wrap=max(0.,(soft1?.3+.7*dot(n,lampward):dot(n,lampward))),facing=max(0.,-dot(n,ahead));
+  vec3 N=B*n,E=cross(U,V),near=diffuse(b.xy+vec2(0.,-b.w*.7)+N.xy*b.w*.5);
+  vec3 room=mix(vec3(.3,.36,.4),vec3(.06,.055,.17),night)*skylight;
+  vec3 lit=key.rgb*wrap+near*.9+room*(.6+.4*N.z);
+  // It stands in the slime's own light.
+  lit+=hot*wish.w*(.10+.55*smoothstep(.35,-.05,p.y)*max(0.,.4-.6*n.y));
+  vec3 c=col*lit*(.88+.24*weave.r);
+  // Velvet and silk brighten where they turn away.
+  float sheen=pow(1.-facing,santa?2.5:3.5);
+  c+=(santa?col*.9+.02:vec3(.22,.21,.26))*sheen*(key.rgb*.45*wrap+near*.6+room*.6)*step(kind,1.5);
+  if(!santa&&kind==1.){vec3 h=normalize(lampward-ahead);c+=key.rgb*.22*pow(max(0.,1.-sq(dot(normalize(vec3(-p.z,0.,p.x)+1e-4),h))),10.)*pow(max(0.,dot(n,h)),6.);}
+  if(!soft1||kind>2.5)c+=key.rgb*.6*pow(max(0.,dot(n,normalize(lampward-ahead))),60.);
+  // Darker under the brim and in the folds.
+  c*=.45+.55*clamp(felt(p+n*.12).x/.1,0.,1.);
+  color=vec4(stored(c),cover);
+ }`,placed+gelled.replaceAll('IO','out')+`
+ flat out float which;
+ uniform int first;
+ uniform float soft;
+ void main(){
+  place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
+  which=texelFetch(pieces,ivec2(bead,26),0).w;
+  if(which<.5){gl_Position=vec4(2.);return;}
+  jelly=texelFetch(pieces,ivec2(bead,18),0);
+  own=wish.x*2.399;
+  float roll=.75*jelly.x;
+  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
+  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
+  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
+  lampward=normalize(SUN*B);
+  hot=pow(shade.rgb,vec3(.7));rind=vec3(0);
+  // A square about the hat, over the top of its head.
+  int k=gl_VertexID%6;
+  vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
+  vec3 top=B*((vec3(0.,2.12,0.)-foot)/fit);
+  vec3 p=b.xyz+b.w*(top+q.x*1.16*U+q.y*.92*V);
+  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
+  vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
+  o-=dot(o,way)*way;
+  at=vec2(dot(o,U),dot(o,V));
+ }`);
  // A light that drifts in the air.
  const wisp=g.pass(common+`
  flat in vec3 hue;
@@ -2127,5 +2425,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }
