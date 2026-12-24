@@ -2440,7 +2440,7 @@ function bowlShaders(g){
    vec3 e=cross(U,V);
    high=v.x*U.z+v.y*V.z+high*e.z;
    // A slime's face is held up to the eye.
-   if(form.x==11.&&d<1.)high=max(high,.9);
+   if(form.x==11.&&d<1.)high=max(high,1.4-.6*d*d);
   }
   color=vec4(b.z+b.w*high);
  }`,common+`

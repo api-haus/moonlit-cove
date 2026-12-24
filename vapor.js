@@ -62,43 +62,55 @@ function vaporShaders(g,common,lighting){
   deep*=smoothstep(1.,.93,max(rim1.x,rim1.y));
   color=vec4(v,clamp(deep,0.,.6),clamp(spin,-30.,30.));
  }`);
- // Looked at through seven levels, near ones first. Whatever stands higher
- // rises out of it.
+ // Seen as clouds, through seven levels, near ones first. Each puff floats clear
+ // of the water on a dark, rounded base, heaps up into lumps, is bright on its
+ // crown and dim on its far side, and throws a shadow on what lies below.
  const vapors=()=>g.pass(common+lighting+ground+`
  uniform sampler2D stand;
- // Billows folded by billows.
- float puff(vec2 p,float z){
-  vec2 fold=texture(grain,p*.7+z*vec2(.21,-.13)).rg-.5;
-  p+=.16*fold;
-  return .58*texture(grain,p*.55-z*vec2(.17,.24)).r+.42*texture(grain,p*1.7+.1*fold.yx+z*vec2(.4,.27)).g;
+ // Broad billows, crusted with round lumps that meet in creases.
+ float heap1(vec2 p,float z){
+  vec2 fold=texture(grain,p*.7+z*vec2(.12,-.08)).rg-.5;
+  p+=.13*fold;
+  vec2 lump=abs(vec2(texture(grain,p*.85-z*vec2(.1,.14)).g,texture(grain,p*1.9+z*vec2(.2,.13)).r)-.5);
+  return texture(grain,p*.4-z*vec2(.09,.13)).r+.7*lump.x+.34*lump.y-.1;
  }
+ // They ride the flow in two turns, each faded out before it tears.
+ float puff(vec2 p,vec2 run,float z){
+  vec2 turns=fract(clock*.3+vec2(0.,.5));
+  return mix(heap1(p-run*(turns.x-.5),z),heap1(p-run*(turns.y-.5)+.37,z),abs(2.*turns.x-1.));
+ }
+ // However much has gathered, hollows stay open between the billows.
+ float gathered(float deep){return .21*(1.-exp(-deep/.21));}
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.),sun1=normalize(SUN.xy);
   float past=wall(ground1),height=texture(stand,uv).r,off=smoothstep(.02,.22,past);
-  float high=mix(.46,.16,off),low=mix(0.,-.36,off),step1=(high-low)/7.,clear=1.;
-  vec3 sum=vec3(0),key=mix(vec3(.5,.56,.82),vec3(.24,.26,.78),night),sky1=mix(vec3(.16,.2,.38),vec3(.035,.04,.17),night);
-  // Fine billows ride the flow in two turns, each faded out before it tears.
-  vec2 turns=fract(clock*.3+vec2(0.,.5));
+  float high=mix(.5,.2,off),low=mix(.04,-.32,off),step1=(high-low)/7.,clear=1.;
+  vec3 sum=vec3(0),key=mix(vec3(.62,.66,.86),vec3(.3,.3,.84),night),sky1=mix(vec3(.13,.17,.34),vec3(.028,.03,.15),night);
   for(int i=0;i<7;i++){
    float z=high-step1*(float(i)+.5),shown=smoothstep(.06,-.06,height-z);
    if(shown<=0.)continue;
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=.5+.5*p/spread;
    vec4 here=texture(vapor,at);
    if(here.b<.004)continue;
-   // However much has gathered, hollows stay open between the billows.
-   here.b=.21*(1.-exp(-here.b/.21));
-   vec2 run=here.rg*3.3;
-   float n=mix(puff(p-run*(turns.x-.5),z),puff(p-run*(turns.y-.5)+.37,z),abs(2.*turns.x-1.)),floor1=drop(wall(p));
-   float full=here.b*mix(.06,2.5,smoothstep(.35,.62,n)),over=floor1+full-z;
-   float a=smoothstep(0.,.09,over)*smoothstep(-.09,.0,z-floor1)*smoothstep(.0,.07,here.b)*shown;
+   float deep=gathered(here.b),n=puff(p,here.rg*1.9,z),full=smoothstep(.385,.62,n);
+   float base=drop(wall(p))+.13-.07*full,top=base+deep*2.3*full,rise=(z-base)/max(top-base,.05);
+   float a=smoothstep(0.,.07,top-z)*smoothstep(-.05,.02,z-base)*smoothstep(0.,.07,deep)*shown;
    if(a<=0.)continue;
-   // Lit from the side: what is thicker towards the lamp throws its shade.
-   float toward=mix(puff(p-run*(turns.x-.5)+.06*sun1,z),puff(p-run*(turns.y-.5)+.37+.06*sun1,z),abs(2.*turns.x-1.));
-   float lit=clamp(.12+7.5*(n-toward)+2.6*(n-.5)+.75*(z-floor1)/max(full,.08),.03,1.3);
-   vec3 c=key*lit*lit+sky1*(.6+.4*lit)+diffuse(p)*.4*(.35+.65*lit);
-   a*=mix(.34,.5,off);
+   // What is thicker towards the lamp throws its shade, near and further off.
+   float lit=.2+5.5*(n-puff(p+.05*sun1,here.rg*1.9,z))+1.6*(n-.55)+3.*(here.b-texture(vapor,at+.05*sun1/spread).b);
+   lit=clamp(lit+.5*rise,.0,1.25)*mix(.2,1.,smoothstep(-.1,.75,rise));
+   vec3 c=key*lit*lit*1.25+sky1*(.45+.55*lit)+diffuse(p)*.4*(.3+.7*lit);
+   a*=mix(.5,.55,off);
    sum+=clear*a*c;clear*=1.-a;
+  }
+  // The shadow, thrown aside by the height they float at.
+  float under=max(0.,height),aside=.17-under;
+  if(aside>0.&&off<1.){
+   vec2 p=ground1+(eye.xy-ground1)*under/eye.z+sun1*(.05+.9*aside);
+   vec4 here=texture(vapor,.5+.5*p/spread);
+   float dark=smoothstep(.34,.52,puff(p,here.rg*1.9,.16))*smoothstep(0.,.1,gathered(here.b))*smoothstep(0.,.1,aside)*(1.-off);
+   clear*=1.-.78*dark;
   }
   color=vec4(sum,1.-clear)*grown(14.,17.5);
  }`);
