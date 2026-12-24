@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     p.goto((Path(__file__).parent/'Night Water.html').resolve().as_uri())
     p.wait_for_url("**/Moonlit%20Cove.html")
     assert p.title()=="Moonlit Cove"
-    assert p.locator("body").inner_text().split()==["Bowl","Water","Light","Sound","Rest"]
+    assert p.locator("body").inner_text().split()==["Bowl","Water","Light","Sound","Year","Rest"]
     assert p.get_by_role("button",name="Play Moonlit Cove").count()==1
     click=lambda k:p.locator('#'+k).click()
     topic=lambda name:p.click(f'#rail [data-topic={name}]')

@@ -1,5 +1,5 @@
 // Package the approved standalone mix. The readable sources stay in the repo.
-import {readFile, readdir, mkdir, writeFile, copyFile, rm} from 'node:fs/promises';
+import {readFile, readdir, mkdir, writeFile, copyFile, cp, rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {brotliCompressSync, constants, gzipSync} from 'node:zlib';
 import {transform} from 'esbuild';
@@ -149,6 +149,7 @@ for (const name of await readdir(new URL('textures/', root))) {
     await writeFile(new URL('textures/' + named, dist), bytes);
 }
 await writeFile(new URL('index.html', dist), html);
+await cp(new URL('days/', root), new URL('days/', dist), {recursive: true});
 for (const name of ['cover.jpg', 'icon.png']) await copyFile(new URL(name, root), new URL(name, dist));
 const worker = await transform(await readFile(new URL('sw.js', root), 'utf8'), buildOptions);
 await writeFile(new URL('sw.js', dist), obscure(worker.code));
@@ -167,6 +168,8 @@ https://moonlit.zori.is/*
   Cache-Control: public, max-age=31536000, immutable
 /cover.jpg
   Cache-Control: public, max-age=86400
+/days/*
+  Cache-Control: public, max-age=604800
 /icon.png
   Cache-Control: public, max-age=86400
 `);

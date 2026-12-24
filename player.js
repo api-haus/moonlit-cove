@@ -21,7 +21,11 @@ const bowlTuning=()=>({viscosity:world.viscosity*(session?.palette.flow??1),
 let felt,feltAt='';
 function season(){
  const now=new Date(),key=world.season+Math.floor(now/6e4);
- if(key!==feltAt){felt=almanac(now,world.season);feltAt=key}
+ if(key!==feltAt){
+  felt=almanac(now,world.season);feltAt=key;
+  // Fireworks for the first minute of a feast.
+  felt.burst=+(now.getHours()+now.getMinutes()===0&&feasts.some(f=>f.day!==undefined&&dayOf(f,now.getFullYear()).toDateString()===now.toDateString()))
+ }
  return felt
 }
 const bowlLight=()=>({season:season(),night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
@@ -360,6 +364,7 @@ function welcome(){
  sandbox.tell('Tap a ball to change it. Pull new ones up from the tray.')
 }
 for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
+createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
 
 // ---- Drawing
 function lost(error){

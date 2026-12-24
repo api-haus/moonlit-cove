@@ -1,0 +1,109 @@
+// The year ahead: a strip of every season and feast, the official holidays of
+// the country the clock belongs to, and a countdown to whatever comes next.
+
+// The country a time zone is in, else the one the language names.
+// Null where nobody has listed its holidays.
+function countryOf(zone,language,{countries,zones}){
+ const here=Object.keys(zones).find(code=>zones[code].includes(zone));
+ let told;
+ try{told=new Intl.Locale(language).maximize().region}catch{}
+ return countries.includes(here??told)?here??told:null
+}
+// What is still to come within a year, soonest first. A feast on a holiday is
+// one entry. holidays maps a year to rows of day, own name, English name, and 1
+// where only some regions keep it.
+function upcoming(now,holidays={}){
+ const list=new Map(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear()+1,now.getMonth(),now.getDate());
+ const add=(at,entry)=>{
+  if(at<today||at>=end)return;
+  const key=+at,known=list.get(key);
+  if(known?.id&&!entry.id){known.off??=entry.name;known.own??=entry.own;known.some??=entry.some}
+  else if(known)known.also=[...known.also??[],entry.name];
+  else list.set(key,{at,...entry})
+ };
+ for(const year of [now.getFullYear(),now.getFullYear()+1]){
+  for(const f of feasts)if(f.day!==undefined)add(dayOf(f,year),{id:f.id,name:f.name,cheer:f.cheer});
+  for(const [day,own,english,some] of holidays[year]??[])add(new Date(year,day.slice(0,2)-1,+day.slice(3)),{name:english||own,own:english?own:undefined,off:english||own,some})
+ }
+ return [...list.values()].sort((a,b)=>a.at-b.at)
+}
+function until(ms){
+ const s=Math.max(0,Math.ceil(ms/1000)),d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;
+ return d>6?d+' days':d?d+' d '+h+' h':h?h+' h '+m+' min':m?m+' min '+String(s%60).padStart(2,'0')+' s':s+' s'
+}
+function createCalendar({host,controls,shelf,tell}){
+ const day=864e5,dated=at=>at.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+ const next=make('div',{class:'next'}),strip=make('div',{class:'year'}),list=make('ul',{class:'coming'}),where=make('select',{id:'country','aria-label':'Holidays of'});
+ const pill=make('button',{id:'soon',class:'ui',hidden:true,onclick:()=>controls.show('Year')}),last=make('div',{id:'last','aria-hidden':'true'});
+ controls.section('Year').prepend(next,strip,list,make('label',{class:'where'},'Holidays of',where));
+ host.append(pill,last);
+ let ahead=[],known={},drawnFor='';
+ const text=(node,v)=>{if(node.textContent!==v)node.textContent=v};
+ function draw(){
+  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1),span=365*day,at=t=>(100*(t-start)/span);
+  ahead=upcoming(now,known);drawnFor=now.toDateString();
+  const lanes=[],parts=[];
+  for(let i=0;i<12;i++){
+   const from=new Date(now.getFullYear(),now.getMonth()+i,1);
+   parts.push(make('i',{class:'month',style:`left:${at(from)}%`},from.toLocaleDateString('en-GB',{month:'narrow'})))
+  }
+  const bars=[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].flatMap(year=>feasts.map(f=>({f,span:spanOf(f,year)})))
+   .filter(({span:[from,,,gone]})=>at(gone)>0&&at(from)<100).sort((a,b)=>!!b.f.pieces-!!a.f.pieces||a.span[0]-b.span[0]);
+  for(const {f,span:[from,full,fade,gone]} of bars){
+   const left=Math.max(0,at(from)),right=Math.min(100,at(gone)),share=t=>100*(at(t)-left)/(right-left);
+   if(right-left<1.5)continue;
+   // Each takes the first lane with room for it and its name.
+   const end=Math.max(right,left+3+2*f.name.length);
+   let lane=0;
+   while(lanes[lane]?.some(([a,b])=>left<b&&end>a))lane++;
+   (lanes[lane]??=[]).push([left,end]);
+   parts.push(make('button',{class:'span',title:`${f.name}: ${dated(new Date(from))} to ${dated(new Date(gone-day))}. Press to see it now.`,style:`left:${left}%;width:${right-left}%;top:${21+lane*18}px;--hue:${f.hue};background:linear-gradient(90deg,transparent ${share(from)}%,var(--hue) ${share(full)}%,var(--hue) ${share(fade)}%,transparent ${share(gone)}%)`,
+    onclick:()=>{controls.set('season',f.id);tell(f.name+'. "By the calendar" brings today back.')}},f.name))
+  }
+  for(const h of ahead)if(h.off)parts.push(make('i',{class:h.some?'off some':'off',title:`${h.off}, ${dated(h.at)}`,style:`left:${at(h.at)}%`}));
+  parts.push(make('i',{class:'now',title:'Today',style:`left:${at(now)}%`}));
+  strip.style.height=36+18*lanes.length+'px';strip.replaceChildren(...parts);
+  list.replaceChildren(...ahead.slice(1,8).map(h=>make('li',{},
+   make('b',{},h.name),make('time',{},until(h.at-now)),make('span',{},(h.own?h.own+' · ':'')+h.at.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(h.off?h.some?' · holiday in some regions':' · holiday':'')))));
+  tick()
+ }
+ // Once a second, and nothing is written unless it changed.
+ function tick(){
+  const now=new Date();
+  if(now.toDateString()!==drawnFor)return draw();
+  const first=ahead[0];
+  if(!first)return;
+  const left=first.at-now,said=left>0?'in '+until(left):'today';
+  if(!next.firstChild)next.append(make('b'),make('time'),make('span'));
+  text(next.children[0],first.name);text(next.children[1],said);
+  text(next.children[2],(first.own?first.own+' · ':'')+dated(first.at)+(first.off?first.some?' · holiday in some regions':' · official holiday':''));
+  // On the day itself, the one after it takes over the pill in the afternoon.
+  const shown=left>0||now.getHours()<12?first:ahead[1]??first,far=shown.at-now;
+  pill.hidden=world.countdown==='never'||far>7*day;
+  if(!pill.hidden)text(pill,shown.name+(far>0?' in '+until(far):' is today'));
+  const final=shown.id&&far>0&&far<=6e4&&world.countdown!=='never'?String(Math.ceil(far/1000)):'';
+  if(last.textContent!==final){
+   if(last.textContent==='1'&&!final)tell(shown.cheer??first.cheer??'It is time.');
+   last.textContent=final;last.classList.remove('on');void last.offsetWidth;last.classList.toggle('on',!!final)
+  }
+ }
+ async function load(chosen){
+  try{
+   const ask=async name=>{const r=await fetch('days/'+name+'.json');if(!r.ok)throw Error(name);return r.json()};
+   const map=await ask('zones'),own=countryOf(Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language,map),names=new Intl.DisplayNames(['en'],{type:'region'}),code=chosen||own;
+   const nations=map.countries.map(c=>[c,names.of(c)]).sort((a,b)=>a[1].localeCompare(b[1]));
+   where.replaceChildren(make('option',{value:''},own?`${names.of(own)} (from your clock)`:'Choose a country'),...nations.map(([c,name])=>make('option',{value:c},name)));
+   where.value=chosen||'';
+   if(code)shelf.set('days',{chosen,rows:await ask(code)})
+  }catch{
+   // Offline: what was fetched last time will do.
+   if(!shelf.get('days'))where.parentElement.hidden=true
+  }
+  known=shelf.get('days')?.rows??{};
+  easterFrom(known);draw()
+ }
+ where.onchange=()=>load(where.value);
+ draw();load(shelf.get('days')?.chosen||'');
+ setInterval(()=>{if(!document.hidden)tick()},1000);
+ return {draw,tick}
+}

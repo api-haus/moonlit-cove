@@ -11,6 +11,7 @@ const topics=[
  {name:'Water',icon:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/><path d="M9 15a3 3 0 0 0 3 3"/>'},
  {name:'Light',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>'},
  {name:'Sound',icon:'<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>'},
+ {name:'Year',icon:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4m8-4v4"/><path d="M12 13v3h2"/>'},
  {name:'Rest',icon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>'}
 ];
 // How wide the picture is, in tenths of a doubling from three metres.
@@ -29,7 +30,8 @@ const dials=[
  {topic:'Water',id:'current',name:'Current',min:0,max:500,value:100,show:v=>v?share(v):'Still'},
  {topic:'Water',id:'floorRelief',name:'Floor',min:-100,max:100,value:32,show:v=>v?signed('%')(v):'Flat'},
  {topic:'Light',id:'sky',kind:'chips',name:'Time of day',value:'night',options:[['night','Night'],['day','Day']]},
- {topic:'Light',id:'season',kind:'chips',name:'Time of year',value:'auto',options:[['auto','By the calendar'],['none','None'],...feasts.map(f=>[f.id,f.name])]},
+ {topic:'Year',id:'season',kind:'chips',name:'Time of year',value:'auto',options:[['auto','By the calendar'],['none','None'],...feasts.map(f=>[f.id,f.name])]},
+ {topic:'Year',id:'countdown',kind:'chips',name:'Countdown on screen',value:'week',options:[['week','In the last week'],['never','Never']]},
  {topic:'Light',id:'pace',name:'Moon and sun',min:0,max:1000,step:10,value:100,show:v=>v?share(v):'Still'},
  {topic:'Light',id:'brightness',name:'Brightness',min:30,max:220,value:100,show:share},
  {topic:'Light',id:'mist',name:'Mist',min:0,max:200,value:100,show:v=>v?share(v):'None'},
