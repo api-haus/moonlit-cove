@@ -1077,7 +1077,7 @@ function bowlShaders(g){
   float h=dot(q,lampward),path=-h+sqrt(max(0.,h*h+1.-dot(q,q)));
   vec3 fed=exp(-(rind.rgb*.35+band.rgb*.3)*path-.25*path);
   float held=smoothstep(0.,.1,deep),face=.5+.5*dot(inner,lampward),its=own(inner);
-  vec3 blush=exp(-heart.rgb*1.4)*held*(.15+.85*face*face)*(.35+1.3*its);
+  vec3 blush=exp(-heart.rgb*1.4)*held*(.3+.85*face*face)*(.55+1.3*its);
   // The far facet and what lies past it.
   float gather=.5-.5*dot(back,lampward),far=own(back);
   vec3 leave=refract(way,-back,1./bend);
@@ -1087,9 +1087,15 @@ function bowlShaders(g){
   vec3 wandered=pow(tint,vec3(.55))*milk.rgb*(lit*(.05+.24*sq(max(0.,.45+.55*dot(m,lampward))))+glow1*.35);
   // Where the skin is worn, more of the light is scattered.
   vec3 c=mix(clear,wandered,1.-exp(-milk.w*run-.5*mar.x));
-  c+=blush*(lit*.38+glow1*.3)*fed*pow(tint,vec3(.45))*(.28+1.6*pow(max(0.,dot(reflect(way,inner),lampward)),12.));
+  // The heart shines by itself: some of its faces flash, all of them mirror
+  // the lamp and pale towards their edges.
+  float toLamp=max(0.,dot(reflect(way,inner),lampward)),skim=pow(1.-abs(dot(way,inner)),3.);
+  c+=blush*(lit*.38+glow1*.3)*fed*pow(tint,vec3(.45))*(.28+1.6*pow(toLamp,12.));
+  c+=held*pow(tint,vec3(.6))*((lit*.5+glow1*.8)*(.4*smoothstep(.55,.95,its)+.4*skim)*mix(vec3(1.),exp(-heart.rgb),.7)+lit*(.9*pow(toLamp,6.)+2.2*pow(toLamp,40.)));
   // The violet lamp wakes a glow of the stone's own colour.
   c+=night*ultra*wish.w*(.1*key.b+.3*dot(glow1,vec3(.1,.2,.7)))*pow(tint,vec3(.7))*milk.rgb*(.05+.8*far*far+.9*held*face*its);
+  // So does the shell, by how much of it the eye looks through.
+  c+=night*ultra*wish.w*key.b*.34*(run-wide)*exp(-rind.rgb);
   float facing=max(0.,-dot(d,m)),fresnel=.06+.94*pow(1.-facing,5.);
   vec3 mirror=reflect(d,m);
   // Faces turned from the lamp stand darker, and give the stone its form.

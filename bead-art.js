@@ -21,12 +21,12 @@ const beadKinds=[
 // rough its faces are.
 const gemstones=[
  {name:'Clear diamond',colour:'#345579',ior:2.42},
- {name:'Cactus',colour:'#3f9a3a',ior:1.55,heart:[.02,3.2,2.7,.56],band:[.06,.04,.08,.76],rind:[4.6,.35,2.9],milk:[.9,1.05,.6,.22],axis:1,rough:.1,cut:'rough',loose:.12},
- {name:'Watermelon tourmaline',colour:'#d2487a',ior:1.55,heart:[.03,2.7,1.05,.62],band:[.04,.03,.05,.7],rind:[5.2,.5,2.8],milk:[1.12,.84,.72,.2],axis:.2,rough:.05,cut:'prism',loose:.04},
- {name:'Amethyst',colour:'#8446c8',ior:1.5,heart:[.2,.9,.05,.5],band:[.5,1.8,.1,.62],rind:[1.3,4.2,.25],milk:[1.35,.9,1.45,.2],axis:.8,rough:.04,cut:'point',loose:.07},
- {name:'Wulfenite',colour:'#d9801c',ior:1.7,heart:[.05,1.15,4.6,.55],band:[.03,.5,3.4,.7],rind:[.12,1.5,6.],milk:[1.25,1.05,.62,.2],axis:1,rough:.03,cut:'plate',loose:.03},
- {name:'Rhodochrosite',colour:'#c52a22',ior:1.6,heart:[.05,.9,3.4,.5],band:[.05,2.1,3.4,.66],rind:[.1,3.4,3.2],milk:[1.,.42,.24,.2],axis:1,rough:.08,cut:'rough',loose:.12},
- {name:'Blue tear',colour:'#1c74bd',ior:1.6,heart:[1.1,.12,.03,.54],band:[2.4,.45,.07,.7],rind:[4.8,1.25,.18],milk:[.4,.95,1.5,.2],axis:1,rough:.09,cut:'rough',loose:.1},
+ {name:'Cactus',colour:'#3fce7c',ior:1.55,heart:[.01,1.9,.7,.62],band:[.02,.2,.12,.88],rind:[4.6,.05,1.8],milk:[1.,1.05,.85,.16],axis:1,rough:.1,cut:'rough',loose:.12},
+ {name:'Watermelon tourmaline',colour:'#ff5f9c',ior:1.55,heart:[.01,2.5,.75,.64],band:[.02,.5,.2,.82],rind:[4.4,.1,2.2],milk:[1.4,.8,.95,.18],axis:.2,rough:.05,cut:'prism',loose:.04},
+ {name:'Amethyst',colour:'#a274f0',ior:1.5,heart:[.02,1.9,.3,.54],band:[.35,1.1,.03,.7],rind:[.9,2.4,.05],milk:[1.25,.85,1.5,.2],axis:.8,rough:.04,cut:'point',loose:.07},
+ {name:'Wulfenite',colour:'#ff9f38',ior:1.7,heart:[.01,.35,3.4,.58],band:[.02,.55,2.4,.74],rind:[.03,1.3,3.],milk:[1.4,1.05,.6,.18],axis:1,rough:.03,cut:'plate',loose:.03},
+ {name:'Rhodochrosite',colour:'#ff6152',ior:1.6,heart:[.01,.7,1.5,.55],band:[.02,1.6,1.7,.7],rind:[.03,2.6,2.],milk:[1.4,.78,.68,.18],axis:1,rough:.08,cut:'rough',loose:.12},
+ {name:'Blue tear',colour:'#35b4f2',ior:1.6,heart:[.35,1.5,.02,.56],band:[1.4,.3,.03,.8],rind:[4.6,.25,.04],milk:[.65,1.05,1.5,.18],axis:1,rough:.09,cut:'rough',loose:.1},
  {name:'Bismuth',colour:'#a98a8f',ior:0,heart:[0,0,0,.5],band:[0,0,0,.7],rind:[0,0,0],milk:[1,1,1,0],axis:1,rough:.02,cut:'cube',loose:.02}
 ];
 // Which of them a piece is, when nobody has chosen: its own number tells.
