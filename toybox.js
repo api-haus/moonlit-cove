@@ -6,7 +6,9 @@
 // mark, dye, glow}. r is its natural size, which the bowl may stretch to fit.
 //  stone, bounce, mark and dye below zero mean "as the material has
 // it", and a null tint keeps the material's own colour.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,glow:1,hat:-1};
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,glow:1,hat:-1,born:null};
+// How large a piece is as what a feast makes of it, against how it was dealt.
+const festiveSize={Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),Tiki:look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
 const magnetKind=10,mostPieces=96;
 // How many pieces a new bowl gets. 58 crowd the water. Most bowls cover about 60
 // to 80% as much of it, with 41 to 51, and one in five holds more, up to 58.
@@ -66,7 +68,7 @@ function createToybox({send,changed}){
   adopt({from,beads}){
    beads.forEach(([kind,r,,,charge],i)=>{
     const id=from+i;
-    known.set(id,{...plainPiece,id,look:id%997,kind,r,charge})
+    known.set(id,{...plainPiece,id,look:id%997,kind,r,charge,born:{kind,r}})
    });
    next=Math.max(next,from+beads.length);
    changed()
@@ -89,12 +91,25 @@ function createToybox({send,changed}){
    const old=which.map(id=>known.get(id)).filter(Boolean);
    if(!old.length)return;
    reshape(old.map(p=>{
-    const n={...p,...typeof patch==='function'?patch(p):patch};
+    const own=typeof patch==='function'?patch(p):patch,n={...p,...own};
+    // Remade by hand, it is no longer the season's to change.
+    if('kind' in own||'r' in own)n.born=null;
     n.r=clip(n.r,.05,.48);
     return n
    }));
    record(key&&key+which.join(),()=>reshape(old.filter(p=>known.has(p.id))),true);
    changed()
+  },
+  // Let the plain ones that were dealt become what the season makes of them,
+  // or turn back. born keeps what they were. This is not a step to take back.
+  dress(felt){
+   const list=[];
+   for(const p of known.values()){
+    if(!p.born||p.born.kind>=magnetKind)continue;
+    const name=guise(p.look,felt),kind=name?beadKinds.findIndex(k=>k.name===name):p.born.kind;
+    if(kind!==p.kind)list.push({...p,kind,r:clip(p.born.r*(name?festiveSize[name](p.look):1),.05,.48)})
+   }
+   if(list.length){reshape(list);changed()}
   },
   // Tip the bowl out and let the kernel deal a new one.
   deal({count=bowlful(),spread=1,mix=0,magnets=.42}={}){

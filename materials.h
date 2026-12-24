@@ -1,7 +1,7 @@
 // Relative coefficients for the reduced model. These are voiced by ear,
 // with the mass order and finish informed by the named materials.
 enum { MAPLE, BLACKWOOD, COCOBOLO, GOLDEN_BURL, REDWOOD, JADE,
-       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, MATERIAL_COUNT };
+       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, PUMPKIN, EGG, TOMBSTONE, MOAI, TIKI, DRINK, MATERIAL_COUNT };
 typedef struct {
  float mass, mobility, pitch, bandwidth, edge, bounce;
 } BeadMaterial;
@@ -24,4 +24,10 @@ static const BeadMaterial materials[MATERIAL_COUNT]={
  { .55f, 1.18f, 1.30f, 1.00f,  .70f,.38f}, // Nightlight
  { .95f,  .96f,  .74f, 2.20f,  .30f,.24f}, // Gift, a wrapped box
  { .58f, 1.10f, 1.74f,  .40f, 1.52f,.52f}, // Ornament, thin silvered glass
+ { .90f,  .88f,  .70f, 2.05f,  .26f,.26f}, // Pumpkin, hollowed out
+ { .45f, 1.18f, 1.62f,  .70f, 1.20f,.42f}, // Egg, painted
+ {2.10f,  .62f,  .90f, 1.10f,  .92f,.20f}, // Tombstone
+ {2.20f,  .60f,  .82f, 1.16f,  .90f,.18f}, // Moai, volcanic stone
+ {1.05f,  .90f,  .76f, 1.20f,  .80f,.32f}, // Tiki, a hollow log
+ {1.12f,  .90f, 1.34f,  .55f, 1.24f,.40f}, // Drink, in glass or metal
 };

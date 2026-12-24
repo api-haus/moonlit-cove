@@ -17,7 +17,14 @@ const send=message=>session?.node?.port.postMessage(message);
 // What the kernel needs to know about the bowl as a whole.
 const bowlTuning=()=>({viscosity:world.viscosity*(session?.palette.flow??1),
  ...Object.fromEntries(['scale','floorRelief','current','girth','room','water','waterTone','woodVolume','woodPitch','woodSpread'].map(key=>[key,world[key]]))});
-const bowlLight=()=>({night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
+// What the calendar, or the dial, says of the season. Looked up once a minute.
+let felt,feltAt='';
+function season(){
+ const now=new Date(),key=world.season+Math.floor(now/6e4);
+ if(key!==feltAt){felt=almanac(now,world.season);feltAt=key}
+ return felt
+}
+const bowlLight=()=>({season:season(),night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
  thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,snow:world.snow/100,fairy:world.fairy/100,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
@@ -182,8 +189,8 @@ async function begin(){
     if(asleep)darken(true);
     return
    }
-   if(data.roster)toys.adopt(data.roster);
-   if(data.ready){state('live');welcome();return}
+   if(data.roster){toys.adopt(data.roster);toys.dress(season())}
+   if(data.ready){toys.dress(season());state('live');welcome();return}
    if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
    if(!visualsOn||!data.poses)return;
    toys.follow(data);wakeBowl();
@@ -315,11 +322,13 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,
  else if(key==='awake'){if(value==='yes')keep();else freeScreen()}
  else{
   if(key==='scale')send({shore:surf()});
+  if(key==='season'&&session)toys.dress(season());
   send({bowl:bowlTuning()});scene?.wake();wakeBowl()
  }
  keepWorld()
 }});
 const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,playing:()=>mode==='live'&&visualsOn});
+setInterval(()=>{if(session&&mode==='live')toys.dress(season())},36e5);
 const busy=()=>controls.open!==null||sandbox.busy||sandbox.held;
 const stop=make('button',{class:'wide',onclick(){controls.show(null);end()}},'End playback');
 controls.section('Rest').append(stop,make('button',{class:'wide',onclick(){forget();controls.reset();if(session){toys.deal();toys.settle()}sandbox.tell('Everything is back as it came.')}},'Put everything back'));

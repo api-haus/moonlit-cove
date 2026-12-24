@@ -418,7 +418,7 @@ function bowlShaders(g){
    float q=sqrt(dist)/r,soft=max(.1,1.3*cell/r);
    float cover=1.-smoothstep(.94-soft,.94+soft,q);
    float kind=finish(i).x;
-   bool lamp1=kind==11.||kind==13.||kind==14.;
+   bool lamp1=kind==11.||kind==13.||kind==14.||kind==17.||kind==21.;
    // Pieces are low: much of the light passes over them.
    float extinction=lamp1?22.:kind==9.?1.2:kind==5.?2.:kind==6.?2.8:3.6;
    float passThrough=exp(-cover*cell*extinction);
@@ -441,7 +441,7 @@ function bowlShaders(g){
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    // Slimes, charged plastic and nightlights are lamps.
-   bounce=lamp1?texelFetch(pieces,ivec2(i,14),0).rgb*look(i).w*mix(.7,1.6,night):linear(bounce);
+   bounce=lamp1?(kind>16.?vec3(1.,.36,.05):texelFetch(pieces,ivec2(i,14),0).rgb)*look(i).w*mix(.7,1.6,night):linear(bounce);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));
@@ -589,7 +589,7 @@ function bowlShaders(g){
  flat out vec4 hue,at;
  void main(){
   at=sphere(gl_InstanceID);
-  hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,float(finish(gl_InstanceID).x==11.||finish(gl_InstanceID).x==13.||finish(gl_InstanceID).x==14.)*look(gl_InstanceID).w);
+  hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,float(finish(gl_InstanceID).x==11.||finish(gl_InstanceID).x==13.||finish(gl_InstanceID).x==14.||finish(gl_InstanceID).x==17.||finish(gl_InstanceID).x==21.)*look(gl_InstanceID).w);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   gl_Position=vec4((at.xy+uv*at.w)/bounds,0.,1.);
  }`);
@@ -823,7 +823,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x>16.5?(finish(gl_InstanceID).x==17.?.5:finish(gl_InstanceID).x==18.?.62:.34):finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -2063,7 +2063,7 @@ function bowlShaders(g){
  // Distance, and what is there: 1 cloth, 2 its band or fur, 3 a berry, 4 a leaf.
  vec2 felt(vec3 p){
   float r=length(p.xz);
-  if(which<1.5){
+  if(which<1.5||which==3.){
    float curl=.12*sq(r/.78)*(.6+.4*abs(p.x)/max(r,.01));
    vec2 q=abs(vec2(r-.39,p.y-.06-curl))-vec2(.38,.012);
    float brim=(length(max(q,0.))+min(max(q.x,q.y),0.)-.022)*.8;
@@ -2073,6 +2073,13 @@ function bowlShaders(g){
    vec2 found=vec2(min(brim,crown),1.);
    float band=length(max(vec2(r-wide-.018,abs(p.y-.17)-.075),0.))-.006;
    if(band<found.x)found=vec2(band,2.);
+   if(which==3.){
+    // A gold buckle on the band.
+    vec3 h=abs(p-vec3(0.,.17,.47));
+    float buckle=max(max(max(h.x-.13,h.y-.115),.065-max(h.x-.015,h.y)),h.z-.05);
+    if(buckle<found.x)found=vec2(buckle,3.);
+    return found;
+   }
    vec3 h=p-vec3(.2,.2,.45);
    if(dot(h,h)>.16)return found;
    float berry=min(length(h),min(length(h-vec3(.085,.03,-.02)),length(h-vec3(.035,-.075,.02))))-.05;
@@ -2081,6 +2088,30 @@ function bowlShaders(g){
    float leaf=max(length(f*vec3(1.,1.9,1.))-.13+.02*abs(sin(f.x*40.)),abs(f.z)-.02);
    if(leaf*.7<found.x)found=vec2(leaf*.7,4.);
    return found;
+  }
+  if(which==4.){
+   // A witch's: a wide brim gone wavy, and a cone that has slumped.
+   float lag1=.5*jelly.x+.03*sin(clock*1.1+own),way=fract(own*.37)<.5?-1.:1.;
+   vec2 q=vec2(r-.47,p.y-.05-.06*sin(3.*atan(p.z,p.x)+own)*r-.05*r*r);
+   float brim=(length(max(abs(q)-vec2(.46,.008),0.))-.022)*.75;
+   vec3 v=vec3(p.x*way,p.yz);
+   float cone=rod(v,vec3(0.,.0,0.),vec3(.05,.6,-.02),.46,.24);
+   cone=fuse(cone,rod(v,vec3(.05,.6,-.02),vec3(.2+lag1*way,.94,-.02),.24,.12),.08);
+   cone=fuse(cone,rod(v,vec3(.2+lag1*way,.94,-.02),vec3(.46+2.*lag1*way,.98,.02),.12,.03),.06);
+   vec2 found=vec2(min(brim,max(cone*.9,.04-p.y)),1.);
+   float band=max(cone-.02,abs(p.y-.16)-.07);
+   if(band<found.x)found=vec2(band,2.);
+   vec3 h=abs(p-vec3(0.,.16,.46));
+   float buckle=max(max(max(h.x-.12,h.y-.11),.06-max(h.x-.01,h.y)),h.z-.06);
+   if(buckle<found.x)found=vec2(buckle,3.);
+   return found;
+  }
+  if(which==5.){
+   // The topknot: a drum of red scoria with a smaller one on it.
+   float lump=.03*sin(p.x*9.+own)*sin(p.y*11.)*sin(p.z*8.);
+   vec2 k=vec2(r-.66,abs(p.y-.24)-.24),j=vec2(r-.36,abs(p.y-.58)-.14);
+   float drum=length(max(k+.09,0.))+min(max(k.x,k.y)+.09,0.)-.09,knob=length(max(j+.08,0.))+min(max(j.x,j.y)+.08,0.)-.08;
+   return vec2((fuse(drum,knob,.08)+lump)*.85,5.);
   }
   float side=fract(own*.37)<.5?-1.:1.,lag=.5*jelly.x+.04*sin(clock*1.3+own);
   p.x*=side;lag*=side;
@@ -2115,8 +2146,11 @@ function bowlShaders(g){
   const vec2 e=vec2(.006,-.006);
   vec3 n=normalize(e.xyy*felt(p+e.xyy).x+e.yyx*felt(p+e.yyx).x+e.yxy*felt(p+e.yxy).x+e.xxx*felt(p+e.xxx).x);
   vec4 weave=texture(grain,p.xy*1.3+p.z*.9);
-  bool santa=which>1.5;
+  bool santa=which==2.;
   vec3 col=kind==1.?santa?vec3(.6,.012,.02):vec3(.018,.016,.024):kind==2.?santa?vec3(.86,.85,.82):vec3(.5,.02,.05):kind==3.?vec3(.75,.02,.02):vec3(.02,.2,.05);
+  if(which==3.)col=kind==1.?vec3(.015,.2,.045):kind==2.?vec3(.012,.012,.014):vec3(.95,.6,.14);
+  if(which==4.)col=kind==1.?vec3(.022,.014,.032):kind==2.?vec3(.26,.03,.5):vec3(.95,.6,.14);
+  if(which==5.){col=vec3(.34,.085,.05)*(.6+.8*weave.g);n=normalize(n+1.1*(texture(grain,p.xy*1.9+p.z*1.3).rgb-.5));}
   bool soft1=santa||kind==1.;
   if(santa&&kind==2.)n=normalize(n+.8*(weave.rgb-.5));
   float wrap=max(0.,(soft1?.3+.7*dot(n,lampward):dot(n,lampward))),facing=max(0.,-dot(n,ahead));
@@ -2129,7 +2163,7 @@ function bowlShaders(g){
   // Velvet and silk brighten where they turn away.
   float sheen=pow(1.-facing,santa?2.5:3.5);
   c+=(santa?col*.9+.02:vec3(.22,.21,.26))*sheen*(key.rgb*.45*wrap+near*.6+room*.6)*step(kind,1.5);
-  if(!santa&&kind==1.){vec3 h=normalize(lampward-ahead);c+=key.rgb*.22*pow(max(0.,1.-sq(dot(normalize(vec3(-p.z,0.,p.x)+1e-4),h))),10.)*pow(max(0.,dot(n,h)),6.);}
+  if(!santa&&kind==1.&&which<1.5){vec3 h=normalize(lampward-ahead);c+=key.rgb*.22*pow(max(0.,1.-sq(dot(normalize(vec3(-p.z,0.,p.x)+1e-4),h))),10.)*pow(max(0.,dot(n,h)),6.);}
   if(!soft1||kind>2.5)c+=key.rgb*.6*pow(max(0.,dot(n,normalize(lampward-ahead))),60.);
   // Darker under the brim and in the folds.
   c*=.45+.55*clamp(felt(p+n*.12).x/.1,0.,1.);
@@ -2145,7 +2179,7 @@ function bowlShaders(g){
   jelly=texelFetch(pieces,ivec2(bead,18),0);
   own=wish.x*2.399;
   // Half the top hats are stovepipes.
-  tall=which<1.5?1.+1.1*max(0.,2.*fract((wish.x+.5)*.7548777)-1.)+.3*step(.5,fract((wish.x+.5)*.7548777)):1.;
+  tall=which<1.5?1.+1.1*max(0.,2.*fract((wish.x+.5)*.7548777)-1.)+.3*step(.5,fract((wish.x+.5)*.7548777)):which==4.?1.3:1.;
   float roll=.75*jelly.x;
   vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
   B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
@@ -2578,5 +2612,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

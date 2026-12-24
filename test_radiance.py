@@ -37,6 +37,7 @@ with sync_playwright() as p:
  # Probe the actual bowl shaders with a stationary blue reflector. Disable
  # temporal blending in the solver to isolate re-injected diffuse light.
  page.add_script_tag(path="shore-shading.js")
+ page.add_script_tag(path="festive-shading.js")
  page.add_script_tag(path="bowl-shading.js")
  error,profiles=page.evaluate('''()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
@@ -44,7 +45,7 @@ with sync_playwright() as p:
  const neutral=g.texture(1,1,new Uint8Array([128,128,128,128])),still=g.texture(1,1);
  function sample(n){
   const h=createRadiance(g,n,programs);
-  const params={bounds:[1,1],extent:2.12,scope:[1.05,1.05],wisps:new Float32Array(20),wispHues:new Float32Array(15),clock:0,zoom:0,fairy:0,relief:0,accent:[0,0,0],ultra:1,dial:[1,0],SUN:[0,0,1],SLANT:[0,0],lampHue:[1,1,1],skylight:1,beam:1,
+  const params={bounds:[1,1],extent:2.12,scope:[1.05,1.05],wisps:new Float32Array(20),wispHues:new Float32Array(15),clock:0,zoom:0,fairy:0,lampHues:new Float32Array(15),relief:0,accent:[0,0,0],ultra:1,dial:[1,0],SUN:[0,0,1],SLANT:[0,0],lampHue:[1,1,1],skylight:1,beam:1,
    swirl:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
    pieces:g.texture(1,3,new Float32Array([0,0,0,.26, 0,0,0,0, 0,0,1,0]),false,'RGBA32F')};
   function solve(age){

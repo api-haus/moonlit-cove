@@ -14,7 +14,7 @@ import base64,sys
 from pathlib import Path
 s=Path('page.html.in').read_text()
 for key,code in [('KERNEL',base64.b64encode(Path(sys.argv[1]).read_bytes()).decode()),('SURFACE',Path('surface.js').read_text()),('PLAYER','\n'.join(Path(name+'.js').read_text() for name in
-    ['bead-art','flip','suds','bowl-gl','radiance','shore-shading','bowl-shading','bowl-frame','bowl-view','toybox','controls','sandbox','player']))]:
+    ['seasons','bead-art','flip','suds','bowl-gl','radiance','shore-shading','festive-shading','bowl-shading','bowl-frame','bowl-view','toybox','controls','sandbox','player']))]:
     s=s.replace('%%'+key+'%%',code)
 Path('Moonlit Cove.html').write_text(s)
 PY

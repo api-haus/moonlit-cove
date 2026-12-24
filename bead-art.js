@@ -18,6 +18,12 @@ const beadKinds=[
  {name:'Nightlight',colour:'#ffb257'},
  {name:'Gift',colour:'#d8323c'},
  {name:'Ornament',colour:'#c81e2e'},
+ {name:'Pumpkin',colour:'#f07a12'},
+ {name:'Egg',colour:'#ffb3d1'},
+ {name:'Tombstone',colour:'#7d8279'},
+ {name:'Moai',colour:'#8a7a66'},
+ {name:'Tiki',colour:'#8a5526'},
+ {name:'Drink',colour:'#ff8a1f'},
 ];
 // What a diamond may turn out to be: each gem of the Raycat quarry, worn as a
 // skin. What the glass takes of each colour over one radius, by zone: a heart
@@ -43,14 +49,19 @@ const slimeKind=11,jellies=['#ff4214','#e21cff','#1767ff','#22cf35','#12dcb4','#
 const soapKind=12,bars=['#ff7fa8','#5fd6b0','#ffd25e','#8f9cff','#f6e7cf','#ff9d63'];
 // Plastic that drinks light and gives it back green, and small lamps.
 // Wrapped presents, and silvered glass from the tree.
-const giftKind=15,ornamentKind=16;
+const giftKind=15,ornamentKind=16,pumpkinKind=17,eggKind=18,tombKind=19,moaiKind=20,tikiKind=21,drinkKind=22;
 const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [glowKind]:['#12d83a','#06c94a','#2fdc1c'],[lampKind]:['#ffa53d','#ff7a4d','#ffc94d','#8dff6a','#58c8ff'],
  [giftKind]:['#d62839','#1f8a4c','#f3ead8','#2f5fc4','#e58fb4','#e0a52e'],
- [ornamentKind]:['#c2101f','#d9a021','#0f7a3d','#1c3fb0','#c9ccd4','#8a1f8f','#e06a1c']};
-// What a slime wears when nobody has chosen: 0 nothing, 1 a top hat, 2 a
-// Santa hat.
-const hatOf=({kind,hat,look})=>kind!==slimeKind||hat===-2?0:hat>=1?hat:[1,2,0,2,1,0,0][look%7];
+ [ornamentKind]:['#c2101f','#d9a021','#0f7a3d','#1c3fb0','#c9ccd4','#8a1f8f','#e06a1c'],
+ [pumpkinKind]:['#f0710c','#e85a08','#f59222','#e9dcc0','#f0710c','#5f7d4a','#d9480a'],
+ [eggKind]:['#ff9ecb','#8fd8ff','#ffe07a','#a8ecb4','#c9adff','#ffb98a','#f6f0e2'],
+ [tombKind]:['#7d8279','#6a6f76','#8b8473'],
+ [moaiKind]:['#8a7a66','#7a7470','#96806a'],[tikiKind]:['#8a5526','#6e3f1c','#9c6a34'],
+ [drinkKind]:['#ff3d6e','#2fb3e8','#ffb01f','#8fd13a']};
+// What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
+// 4 a witch's, 5 the red stone topknot of a moai. When nobody has chosen, the season does.
+const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt);
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
 // chosen, most wood, all lacquer and some stone is, and its number decides.
 // Stone is cut as often as not, wood seldom.

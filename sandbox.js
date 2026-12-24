@@ -21,7 +21,10 @@ for(const [i,title,icon] of drawnMarks.slice(2))
 const dyes=[[-1,'Any dye','conic-gradient(#0f3,#fb4b07,#ff1694,#05d8ff,#dfff0a,#0f3)'],[.2,'Green','#10ff38'],[.4,'Orange','#ff5a08'],[.56,'Magenta','#ff1a90'],[.7,'Cyan','#08d8ff'],[.9,'Lemon','#e4ff0c']];
 const drawnHats=[drawnMarks[0],[-2,'No hat','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
  [1,'Top hat','<path d="M4 18c5 2 11 2 16 0M7.500 18 7 6c3-1.500 7-1.500 10 0l-.5 12M7.400 14c3 1 6 1 9.200 0"/>'],
- [2,'Santa hat','<path d="M6 16c1-8 5-12 9-11 3 1 4 4 4 7"/><circle cx="19" cy="14" r="2"/><path d="M4.500 16.500h13v3.500h-13ZM17 16.500 14 9"/>']];
+ [2,'Santa hat','<path d="M6 16c1-8 5-12 9-11 3 1 4 4 4 7"/><circle cx="19" cy="14" r="2"/><path d="M4.500 16.500h13v3.500h-13ZM17 16.500 14 9"/>'],
+ [3,'Leprechaun hat','<path d="M3 18h18M7 18 8 6h8l1 12M7.300 14h9.400"/><rect x="10" y="12" width="4" height="4"/>'],
+ [4,'Witch hat','<path d="M2 18c6 2.500 14 2.500 20 0M6.500 18 11 5l5 1-3 2 4.500 10M7.500 15c3 1 6 1 9 0"/>'],
+ [5,'Stone topknot','<path d="M4 18v-6c0-2 16-2 16 0v6c0 2-16 2-16 0ZM8.500 10V6.500c0-1.500 7-1.500 7 0V10"/>']];
 const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
 // Whole bowls to start from.
 const bowls=[
@@ -34,7 +37,7 @@ const bowls=[
 ];
 function createSandbox({host,water,toys,controls,playing}){
  let tool='hand',press=null,picked=null,scope='one',portraits=[],quiet;
- const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:rare<.265?giftKind:rare<.385?ornamentKind:Math.random()*10|0;
+ const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
  function tell(text){
   say.textContent=text;say.classList.add('on');
@@ -45,7 +48,8 @@ function createSandbox({host,water,toys,controls,playing}){
  const newcomer=(kind,x,y)=>({kind,x,y,r:(kind===slimeKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
  function anywhere(){
   const [w,h]=water.size();
-  return newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85))
+  const p=newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85));
+  return {...p,born:{kind:p.kind,r:p.r}}
  }
  function place(kind,x,y,key){
   const [id]=toys.add([newcomer(kind,x,y)],key);

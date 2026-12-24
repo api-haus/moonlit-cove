@@ -415,8 +415,6 @@ static void populate(U key){
     if(rare<.065f){b->material=SLIME;p->r=bounded(2.3f*p->r,.2f,.42f);}
     else if(rare<.155f)b->material=GLOW;
     else if(rare<.205f)b->material=NIGHTLIGHT;
-    else if(rare<.265f){b->material=GIFT;p->r=bounded(p->r*mix(1,.7f+.9f*(rare-.205f)/.06f,bounded(sizeSpread,0,1)),.085f,.27f);}
-    else if(rare<.385f)b->material=ORNAMENT;
    }
    if(b->material==MAGNET){
     b->polarity=rand1(&materialSeed)<.5f?-1:1;b->charge=1;

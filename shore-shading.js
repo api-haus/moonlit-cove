@@ -1,6 +1,7 @@
 // The way round the rim, and the lamps strung along it.
 const roundRim=`
  uniform float fairy;
+ uniform vec3 lampHues[5];
  const float MIDDLE=.047,HIGH=.092;
  vec4 along(vec2 p){
   vec2 q=abs(p)-bounds+.125,side=bounds-.125;
@@ -13,9 +14,7 @@ const roundRim=`
  vec2 fromLamp(vec4 f){return vec2((fract(f.x)-.5)*f.z,f.y+.013);}
  vec3 lampColour(vec2 p,vec4 f){
   float k=floor(f.x)+(p.x>0.?2.:0.)+(p.y>0.?1.:0.);
-  int hue=int(mod(k,5.));
-  vec3 c=hue==0?vec3(1.,.09,.05):hue==1?vec3(1.,.5,.08):hue==2?vec3(.08,.85,.14):hue==3?vec3(.07,.25,1.):vec3(1.,.13,.55);
-  return c*fairy*(.72+.28*sin(clock*(.7+fract(k*.618))+k*2.4));
+  return lampHues[int(mod(k,5.))]*fairy*(.72+.28*sin(clock*(.7+fract(k*.618))+k*2.4));
  }`;
 // The lagoon the fence stands in: sand, stones and weed, laid out once for a
 // window, and the water, light and glitter that move over them every frame.
@@ -147,8 +146,9 @@ function shoreShaders(g,common,lighting){
  }`);
  // Its colour with its height, then its slope, the sun or moon it gets and
  // how open it lies. Both lamps stand in one place, so shadows are kept.
- const strand=g.pass(common+rough+carved+`
+ const strand=g.pass(common+rough+carved+cutouts+`
  uniform float snow,lying;
+ uniform vec4 litter;
  uniform sampler2D plan;
  layout(location=1) out vec4 lay;
  float high(vec2 p){return textureLod(plan,.5+.5*project(vec3(p,0.)),0.).r;}
@@ -204,6 +204,20 @@ function shoreShaders(g,common,lighting){
   // Snow lies on what is level and dry.
   float white=smoothstep(.02,.16,.62*min(1.4,snow*lying)-.34+drifts+.3*step(.8,it.g))*smoothstep(.45,.8,n.z)*smoothstep(.018,.034,h)*step(.001,snow);
   c=mix(c,vec3(.84,.9,.98)*(.93+.1*fine.x),white);gloss=mix(gloss,0.,white);
+  // Leaves, petals, clover and hearts that have come down here.
+  float fallen=dot(litter,vec4(1.));
+  if(fallen>0.)for(int layer=0;layer<3;layer++){
+   vec2 q=p/.07+float(layer)*vec2(.31,.67),cell=floor(q);
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    vec2 at=cell+vec2(x,y),a=roll(at,240u+uint(layer)),b=roll(at,250u+uint(layer));
+    if(b.x>.5*min(1.5,fallen))continue;
+    float pick=b.x/(.5*min(1.5,fallen))*fallen,turn=6.2832*a.x;
+    int shape=pick<litter.x?1:pick<litter.x+litter.y?2:pick<litter.x+litter.y+litter.z?3:4;
+    vec2 v=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(q-at-.15-.7*a)/(.25+.16*b.y);
+    float in1=smoothstep(.06,-.06,cutout(shape,v,a.y));
+    if(in1>0.){c=mix(c,dyed(shape,v,fract(a.y*13.7))*(.8+.4*b.y),in1);n=normalize(n+vec3(v*.35,0.)*in1);gloss*=1.-in1;}
+   }
+  }
   color=vec4(c,h);
   lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z)))/(1.+1.1*open),gloss);
  }`);

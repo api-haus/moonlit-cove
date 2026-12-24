@@ -150,7 +150,7 @@ function heavens(night,hour,clock){
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8],kindsApart=9;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13],kindsApart=14;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -335,6 +335,8 @@ async function createBowlView(canvas){
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const ice=createFloes(18),laden=new Float32Array(crowd);params.floes=ice.at;
+ let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
+ params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -454,12 +456,24 @@ async function createBowlView(canvas){
   if(!still&&elapsed>0&&elapsed<250)params.clock+=elapsed*.001;
   const {sphere,finish,pigment}=params;
   params.count=pieces.length;params.seed=session.seed%997;
-  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist;
+  params.night=+light.night;params.relief=light.relief;params.ultra=light.ultra;params.haze=light.mist*(1+1.3*decked.gloom);
   if(hour===undefined||params.wasNight!==light.night){hour=morning[!!light.night];params.wasNight=light.night}
   if(!still&&elapsed>0&&elapsed<250)hour=(hour+elapsed*.001*(light.pace??1)/420)%1;
   const sky=heavens(light.night,light.hour??hour,params.clock);
   Object.assign(params,sky);
   // Small lights drift over the pool. They come out as it gets dark.
+  // What the season brings comes and goes over a second or two. What is laid
+  // out with the ground changes at once.
+  for(const {id} of feasts)mood[id]=still||!moving||mood[id]===undefined?light.season[id]:mood[id]+(light.season[id]-mood[id])*(1-Math.exp(-moving/.8));
+  if(Object.values(mood).some(v=>v>0&&v<.004))for(const id in mood)if(mood[id]<.004&&!light.season[id])mood[id]=0;
+  decked=scenery(mood);params.lampHues=decked.lamps;
+  if(felt!==light.season){
+   felt=light.season;
+   const to=scenery(felt),litter=[to.leaves,to.petals,to.clovers,to.hearts];
+   if(litter.join()!==params.litter.join()){params.litter=litter;coast=false}
+   lies=to.snow
+  }
+  if(params.snow!==(light.snow||0)*lies){params.snow=(light.snow||0)*lies;coast=false}
   const dusk=light.night?1-Math.min(1,.5*sky.skylight/.14):Math.max(0,.5-sky.skylight);
   for(let i=0;i<wisps;i++){
    const s=1.7*i+.4,t=params.clock*(.055+.011*i),hue=[[1,.5,.13],[.42,1,.2],[1,.36,.2],[.2,.75,1],[.9,.8,.25]][i];
@@ -468,9 +482,18 @@ async function createBowlView(canvas){
    for(let c=0;c<3;c++)params.wispHues[3*i+c]=hue[c]*lit
   }
   // Lamps on the rim burn low by day. Snow lies deeper as the hours pass.
-  params.fairy=(light.fairy??0)*(.4+.6*Math.min(1,dusk))*Math.max(0,1-params.zoom/1.6);
-  if(params.snow!==light.snow){params.snow=light.snow||0;coast=false}
+  params.fairy=(light.fairy??0)*decked.lit*(.4+.6*Math.min(1,dusk))*Math.max(0,1-params.zoom/1.6);
   params.lying=Math.min(1.1,.7+params.clock/600);
+  // Shells go up one after another. Each lights the water like a drifting lamp.
+  params.sparks=decked.sparks;params.raised=decked.iron*decked.iron*(3-2*decked.iron);
+  if(decked.sparks)for(let i=0;i<wisps;i++){
+   const long=2.3+.35*i,u=params.clock/long+.37*i,n=Math.floor(u),t=u-n,roll=q=>Math.abs(Math.sin(n*12.9898+i*78.233+q)*43758.5453)%1;
+   const hue=[[1,.16,.1],[1,.62,.14],[.18,1,.32],[.22,.42,1],[.95,.22,1],[1,.95,.75]][roll(3)*6|0],x=bounds[0]*(1.5*roll(1)-.75),y=bounds[1]*(1.3*roll(2)-.55);
+   params.bursts.set([x,y,t*1.25,roll(4)],4*i);params.sparkHues.set(hue,3*i);
+   const flash=decked.sparks*3.2*Math.min(1,t*30)*Math.exp(-5*t);
+   params.wisps.set([x,y,.7,.05],4*i);
+   for(let c=0;c<3;c++)params.wispHues[3*i+c]=params.wispHues[3*i+c]*(1-decked.sparks)+hue[c]*flash
+  }
   params.dial=[Math.cos(light.hue),Math.sin(light.hue)];
   memory.follow(ids);
   // Poses arrive at half the display rate. Glide, and stay close to a hand.
@@ -580,12 +603,30 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
-   lead[k+3]=hatOf(piece);
+   lead[k+3]=hatOf(piece,felt);
    // Snow gathers on some of them while they are calm, and is shaken off.
-   const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
+   const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2);
    laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],.012*params.snow*dt1))-.5*shaken*dt1);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
+   if(kind>=pumpkinKind){
+    // Carved things stand up, swing back from a push and turn a little. A
+    // draught leans the flame in them, dims it, and lets it recover.
+    const own=38*i,hang=sway.subarray(own,own+38),t=params.clock,s=piece.look;
+    if(memory.fresh[i]||!moving)hang.set([x,y,0,0,1]);
+    for(let step=0,dt=moving/4;step<4&&moving;step++){
+     hang[2]+=(90*(x-hang[0])-5*hang[2])*dt;hang[3]+=(90*(y-hang[1])-5*hang[3])*dt;
+     hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt
+    }
+    const reach=v=>Math.tanh(1.6*v/r),wind=Math.hypot(course[k+2],course[k+3])/r,e=.8*r;
+    const flicker=.07*Math.sin(11.3*t+s)*Math.sin(1.7*t+2*s)+.05*Math.sin(17.9*t+3*s+Math.sin(3.1*t))+.16*Math.min(0,Math.sin(.83*t+s)*Math.sin(2.3*t+1.7*s)+.45)+.03*Math.sin(29*t+s);
+    const goal=Math.max(.18,1+flicker-Math.min(.7,.16*wind));
+    hang[4]+=(goal-hang[4])*(1-Math.exp(-moving/(goal<hang[4]?.05:.16)));
+    const free=kind===eggKind||kind===drinkKind;
+    stones.set([.3*reach(hang[0]-x)+.05*Math.sin(.9*t+s)+.4*Math.tanh((fluid.elevation(x+e,y)-fluid.elevation(x-e,y))/e),(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.12*Math.sin(.31*t+2*s),
+     reach(hang[0]-x)+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(hang[1]-y)],k);
+    if(kind===pumpkinKind||kind===tikiKind)look[k+3]=piece.glow*hang[4]*(kind===tikiKind?.55:.95)*(night?1:.45+.4*dusk)
+   }
    if(kind===giftKind){
     // It rocks with the water, and its bow swings behind on a spring.
     const own=38*i,hang=sway.subarray(own,own+38),e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
@@ -729,6 +770,11 @@ async function createBowlView(canvas){
    ice.drift(sphere,params.count,bounds,params.scope,params.clock,moving);
    g.draw(shader.shards,scene,params,Math.min(18,Math.ceil(12*params.snow)))
   }
+  // How many of each shape there are, falling and afloat.
+  const flown=params.zoom>3.5?[]:[[1,decked.leaves,44,18],[2,decked.petals,90,30],[3,decked.clovers,40,18],[4,decked.hearts,34,12],[5,decked.bats,9,0]]
+   .map(([shape,share,falling,afloat])=>[shape,Math.round(share*falling),Math.round(share*afloat)]);
+  const drift=(afloat,at)=>{for(const f of flown)if(f[at])g.draw(shader.drifting,scene,{...params,shape:f[0],afloat},f[at])};
+  drift(1,2);
   if(far&&params.zoom>1.5&&params.zoom<16){
    fleet.sail(params.zoom,sphere,params.count,bounds,moving);
    gl.disable(gl.DEPTH_TEST);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -737,12 +783,13 @@ async function createBowlView(canvas){
   }
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments];
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks];
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
    if(n&&i%kindsApart===4)g.draw(shader.hats,scene,params,n,6);
    params.first+=n
   });
+  if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);
   gl.disable(gl.DEPTH_TEST);
   if(params.tall){
    gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,scene));
@@ -750,11 +797,14 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  drift(0,1);
   if(params.snow){
-   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    if(params.zoom<5)g.draw(shader.snowfall,scene,params,Math.round(300*params.snow))
   }
-  if(dusk){gl.blendFunc(gl.ONE,gl.ONE);g.draw(shader.wisp,scene,params,wisps)}
+  gl.blendFunc(gl.ONE,gl.ONE);
+  if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
+  if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
   frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck]:[])
