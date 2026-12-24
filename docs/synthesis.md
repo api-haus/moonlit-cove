@@ -1,6 +1,6 @@
 # The sound of the cove
 
-The bowl opens on its own. Listen for the soft rustle along the rim, then draw a slow circle and let the pieces drift back together. Raise **Drone** and **Surf** to bring the island back into the room. Every layer is synthesized as the browser plays.
+The bowl opens on its own. Listen for the soft rustle along the rim, then draw a slow circle and let the pieces drift back together. A low **Drone** and distant **Surf** sit behind it. Raise them to bring the island into the room. Every layer is synthesized as the browser plays.
 
 ## The recipe
 
@@ -14,9 +14,9 @@ Keep the oscillators running while their gains change. The score updates targets
 
 The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](../purr.h) model alternates inward and outward pressure curves with separate durations and pulse rates. The shore uses its slow pressure to move an existing noise bed, with the pulse contribution set to zero. The parameter values come from measured phase averages. [Schötz and Eklund, Table 1](https://roberteklund.info/pdf/Schotz_Eklund_2011_Purring_DomesticCats.pdf)
 
-**Purr in the surf** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default depth of 1.0 keeps the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
+**Purr in the surf** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default position, 32%, gives a depth of 0.273. A depth of 1.0 is the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
 
-**Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone and surf start at 0%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
+**Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone starts at 38% and the surf at 19%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
 
 ### One room
 

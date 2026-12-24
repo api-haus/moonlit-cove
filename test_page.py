@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     p.wait_for_function("mode==='live'||id('error').textContent")
     assert run("mode==='live'"),p.inner_text('#error')
     assert run("world.level===21 && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
-    assert run("seconds()===0 && surf()===0 && session.node.channelCount===2")
+    assert run("seconds()===0 && surf()===.19 && session.node.channelCount===2")
     first=run("session.seed")
     run("""()=>{
      const tap=window.tap=session.ctx.createAnalyser();tap.fftSize=4096;
@@ -39,9 +39,10 @@ with sync_playwright() as pw:
     topic('Sound')
     # The purr shapes the surf, so it shows up along with it.
     purr=slide('Purr in the surf')
+    for name in ['Surf','Drone']:slide(name).fill('0')
     assert not purr.is_visible() and not slide('Drone flutter').is_visible()
     slide('Surf').fill('57')
-    assert purr.is_visible() and run('purrDepth()')==1
+    assert purr.is_visible() and run('purrDepth()')==.273
     run("""()=> {
       const port = session.node.port;
       const post = port.postMessage.bind(port);
@@ -68,7 +69,7 @@ with sync_playwright() as pw:
     drone.fill('100')
     p.wait_for_function('peak()>.001')
     for name in ['Balls','Water']:slide(name).dblclick()
-    assert run('world.woodVolume===100&&world.water===100')
+    assert run('world.woodVolume===100&&world.water===94')
     for name,value in [('Volume',32),('Drone flutter',83),('Surf',0),('Surf',61)]:slide(name).fill(str(value))
     assert run("surf()===.61") and slide('Surf').get_attribute('aria-valuetext')=='61%'
     topic('Rest')
