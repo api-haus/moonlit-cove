@@ -301,8 +301,8 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   c=stone*fall1(n,N,home,room,open*(1.-.5*deep));
   c+=.1*pow(1.-max(0.,dot(E,N)),3.)*(diffuse(home.xy+N.xy*b.w)+room);
   c+=stone*vec3(.5,.62,1.)*night*(.35+.65*max(0.,dot(n,lampward)))*open*.55;`+ends,stands(.34));
- // Idols: the long heads of Easter Island in volcanic stone, and tikis of
- // carved, painted wood with an ember inside.
+ // Idols: the long heads of Easter Island in volcanic stone, and lantern
+ // posts of pale wood, pierced with leaves, with a candle inside.
  const idols=g.pass(surface+seen+rough1+`
  vec2 stone1(vec3 p){
   float x=abs(p.x),d=block(p-vec3(0.,.02,-.08),vec3(.38-.05*p.y,.93,.36),.2);
@@ -315,27 +315,25 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   d=smin(d,block(vec3(x,p.yz)-vec3(.42,.02,-.02),vec3(.055,.4,.1),.045),.04);
   return vec2(d*.85,1.);
  }
+ // An opening in the shape of a leaf, five round the post, with its ribs left
+ // standing; and a ring of small holes above and below.
+ float cut1(vec3 p,float a){
+  float wide=1.25664,u=abs(a-wide*floor(a/wide+.5))*.46,v=p.y+.02;
+  float leaf=length(vec2(u+.3,v))-.48,rib=min(u-.02,abs(fract((v-u*.8)*6.)-.5)/6.-.018);
+  float small=length(vec2(abs(fract(a*1.90986)-.5)*.241,abs(p.y)-.63))-.042;
+  return min(max(leaf,-rib),small);
+ }
  vec2 wood1(vec3 p){
-  float r=length(p.xz),x=abs(p.x),z=p.z-sqrt(max(0.,.25-x*x))*.94;
-  float d=max(r-.5-.03*sin(p.y*9.),abs(p.y)-.93)-.03;
-  vec2 e1=vec2(x-.2,p.y-.24),lips=abs(p.xy-vec2(0.,-.38))-vec2(.3,.13);
-  float lip=length(max(lips,0.))+min(max(lips.x,lips.y),0.)-.05,eye=length(e1);
-  // Holes for the eyes and the mouth.
-  d=max(d,-max(min(eye-.1,lip+.045),abs(z)-.17));
+  float r=length(p.xz),a=atan(p.x,p.z),R=.45+.035*cos(p.y*3.2);
+  float d=max(r-R-.012*sin(5.*a+3.*p.y),abs(p.y+.04)-.8)-.03;
+  d=max(d,-max(cut1(p,a),.33-r));
   vec2 found=vec2(d,1.);
-  float ring=length(vec2(eye-.135,z))-.05,mouth=length(vec2(abs(lip)-.01,z))-.045;
-  float brow=block(vec3(x-.2,p.y-.47+.55*(x-.2)*(x-.2)-.12*x,z),vec3(.24,.055,.09),.04);
-  float nose=block(vec3(p.x,p.y+.02,z-.02),vec3(.1-.12*(p.y+.05),.15,.1),.05);
-  float teeth=max(max(abs(fract(p.x*7.5)-.5)/7.5-.045,abs(abs(p.y+.38)-.085)-.05),max(abs(z+.05)-.05,x-.27));
-  if(ring<found.x)found=vec2(ring,2.);
-  if(mouth<found.x)found=vec2(mouth,3.);
-  if(brow<found.x)found=vec2(brow,4.);
-  if(nose<found.x)found=vec2(nose,5.);
-  if(teeth<found.x)found=vec2(teeth,6.);
-  // Feathers cut into the crown.
-  float a=atan(p.x,p.z),crown=max(abs(r-.5)-.05,abs(p.y-.82-.07*abs(sin(5.*a)))-.12);
-  if(crown<found.x)found=vec2(crown,mod(floor(a*1.5915+.5),2.)<1.?2.:3.);
-  found.x*=.75;
+  // Rope round it twice, and a turned lid with a knob.
+  float rope=length(vec2(r-R-.03,abs(p.y)-.5))-.042-.009*sin(22.*a+60.*(r-R));
+  float lid=smin(max(r-.54+.35*max(0.,p.y-.78),abs(p.y-.83)-.045)-.03,length(p-vec3(0.,.95,0.))-.09,.08);
+  if(rope<found.x)found=vec2(rope,2.);
+  if(lid<found.x)found=vec2(lid,3.);
+  found.x*=.72;
   return found;
  }
  vec2 body(vec3 p){return style.x==20.?stone1(p):wood1(p);}
@@ -359,17 +357,16 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c+=stone*(.3*pow(1.-max(0.,dot(E,N)),3.)*diffuse(home.xy+N.xy*b.w*1.4)+vec3(.5,.62,1.)*night*(.3+.9*max(0.,dot(n,lampward)))*open*.6);
   }else{
    float line=.5+.5*sin(60.*(length(p.xz)*.3+p.x*.6)+14.*a1.r+7.*texture(grain,vec2(p.x*1.2,p.y*.1)+own).r);
-   vec3 wood=shade.rgb*mix(.5,1.15,line)*(.8+.4*a1.g),ink=is==2.?vec3(.02,.42,.4):is==3.?vec3(.62,.04,.025):is==4.?vec3(.85,.5,.05):is==5.?vec3(.62,.04,.025):vec3(.86,.8,.62);
-   if(is>1.5)wood=mix(ink,wood,smoothstep(.62,.72,b1.r)*.8);
+   vec3 wood=shade.rgb*mix(.5,1.15,line)*(.8+.4*a1.g);
+   if(is==2.)wood=vec3(.5,.36,.19)*(.6+.7*b1.g);
+   if(is==3.)wood=shade.rgb*(1.+.3*sin(70.*length(p.xz+.05)+6.*a1.r));
    n=normalize(n+.25*(b1.rgb-.5));N=B*n;
    c=wood*fall1(n,N,home,room,open);
    vec3 out1=reflect(-E,N);
    c+=sky(out1,.2)*(.025+.25*pow(1.-max(0.,dot(E,N)),4.))+key.rgb*.12*pow(max(0.,dot(out1,SUN)),18.);
-   // The ember lights the holes, and their rims from inside.
-   float z=p.z-sqrt(max(0.,.25-p.x*p.x))*.94,eye=length(vec2(abs(p.x)-.2,p.y-.24)),I=wish.w;
-   vec2 lips=abs(p.xy-vec2(0.,-.38))-vec2(.3,.13);
-   float hole=min(eye-.1,max(lips.x,lips.y)),in1=smoothstep(.03,-.09,z)*smoothstep(.06,-.03,hole)*step(0.,p.z);
-   c+=I*vec3(1.6,.5,.08)*(in1*2.4*(.7+.6*b1.r)+.35*exp(-18.*max(0.,hole))*step(0.,p.z));
+   // The candle lights the openings, and their rims from inside.
+   float r=length(p.xz),hole=cut1(p,atan(p.x,p.z)),in1=smoothstep(.44,.36,r)*smoothstep(.05,-.02,hole)*step(is,1.5),I=wish.w;
+   c+=I*vec3(1.6,.62,.14)*(in1*2.2*(.7+.6*b1.r)*(1.15-.5*abs(p.y))+.3*exp(-20.*max(0.,hole))*step(is,1.5));
   }`+ends,stands(.3));
  // Drinks: layered, minty and iced ones in glass, beer in wood, a mule in
  // copper, a coconut, and a goblet of silver.

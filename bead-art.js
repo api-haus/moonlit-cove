@@ -22,7 +22,7 @@ const beadKinds=[
  {name:'Egg',colour:'#ffb3d1'},
  {name:'Tombstone',colour:'#7d8279'},
  {name:'Moai',colour:'#8a7a66'},
- {name:'Tiki',colour:'#8a5526'},
+ {name:'Leaf lantern',colour:'#b98546'},
  {name:'Drink',colour:'#ff8a1f'},
  {name:'Specimen',colour:'#ff8a4a'},
 ];
@@ -50,7 +50,7 @@ const slimeKind=11,jellies=['#ff4214','#e21cff','#1767ff','#22cf35','#12dcb4','#
 const soapKind=12,bars=['#ff7fa8','#5fd6b0','#ffd25e','#8f9cff','#f6e7cf','#ff9d63'];
 // Plastic that drinks light and gives it back green, and small lamps.
 // Wrapped presents, and silvered glass from the tree.
-const giftKind=15,ornamentKind=16,pumpkinKind=17,eggKind=18,tombKind=19,moaiKind=20,tikiKind=21,drinkKind=22,specimenKind=23;
+const giftKind=15,ornamentKind=16,pumpkinKind=17,eggKind=18,tombKind=19,moaiKind=20,lanternKind=21,drinkKind=22,specimenKind=23;
 const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [glowKind]:['#12d83a','#06c94a','#2fdc1c'],[lampKind]:['#ffa53d','#ff7a4d','#ffc94d','#8dff6a','#58c8ff'],
  [giftKind]:['#d62839','#1f8a4c','#f3ead8','#2f5fc4','#e58fb4','#e0a52e'],
@@ -58,7 +58,7 @@ const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [pumpkinKind]:['#f0710c','#e85a08','#f59222','#e9dcc0','#f0710c','#5f7d4a','#d9480a'],
  [eggKind]:['#ff9ecb','#8fd8ff','#ffe07a','#a8ecb4','#c9adff','#ffb98a','#f6f0e2'],
  [tombKind]:['#7d8279','#6a6f76','#8b8473'],
- [moaiKind]:['#8a7a66','#7a7470','#96806a'],[tikiKind]:['#8a5526','#6e3f1c','#9c6a34'],
+ [moaiKind]:['#8a7a66','#7a7470','#96806a'],[lanternKind]:['#b98546','#a8906a','#b0713a'],
  [drinkKind]:['#ff3d6e','#2fb3e8','#ffb01f','#8fd13a'],
  // A starfish, an ammonite, a scarab, a goldfish, a toadstool, a strawberry, a
  // butterfly and a flower.

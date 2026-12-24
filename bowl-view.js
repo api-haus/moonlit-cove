@@ -635,7 +635,7 @@ async function createBowlView(canvas){
     const free=kind===eggKind||kind===drinkKind;
     stones.set([.3*reach(hang[0]-x)+.05*Math.sin(.9*t+s)+.4*Math.tanh((fluid.elevation(x+e,y)-fluid.elevation(x-e,y))/e),(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.12*Math.sin(.31*t+2*s),
      reach(hang[0]-x)+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(hang[1]-y)],k);
-    if(kind===pumpkinKind||kind===tikiKind)look[k+3]=piece.glow*hang[4]*(kind===tikiKind?.55:.95)*(night?1:.45+.4*dusk)
+    if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
    }
    if(kind===giftKind){
     // It rocks with the water, and its bow swings behind on a spring.

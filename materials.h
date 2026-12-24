@@ -1,7 +1,7 @@
 // Relative coefficients for the reduced model. These are voiced by ear,
 // with the mass order and finish informed by the named materials.
 enum { MAPLE, BLACKWOOD, COCOBOLO, GOLDEN_BURL, REDWOOD, JADE,
-       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, PUMPKIN, EGG, TOMBSTONE, MOAI, TIKI, DRINK, SPECIMEN, MATERIAL_COUNT };
+       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, PUMPKIN, EGG, TOMBSTONE, MOAI, LEAF_LANTERN, DRINK, SPECIMEN, MATERIAL_COUNT };
 typedef struct {
  float mass, mobility, pitch, bandwidth, edge, bounce;
 } BeadMaterial;
@@ -28,7 +28,7 @@ static const BeadMaterial materials[MATERIAL_COUNT]={
  { .45f, 1.18f, 1.62f,  .70f, 1.20f,.42f}, // Egg, painted
  {2.10f,  .62f,  .90f, 1.10f,  .92f,.20f}, // Tombstone
  {2.20f,  .60f,  .82f, 1.16f,  .90f,.18f}, // Moai, volcanic stone
- {1.05f,  .90f,  .76f, 1.20f,  .80f,.32f}, // Tiki, a hollow log
+ {1.05f,  .90f,  .76f, 1.20f,  .80f,.32f}, // Leaf lantern, a hollow log
  {1.12f,  .90f, 1.34f,  .55f, 1.24f,.40f}, // Drink, in glass or metal
  { .70f, 1.05f, 1.10f, 1.30f,  .60f,.34f}, // Specimen, a small living thing
 };

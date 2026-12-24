@@ -47,8 +47,8 @@ The cove follows the calendar. Each feast gathers for weeks, stands at its heigh
 | New Year, 28 December to 6 January | Fireworks and cocktails |
 | Valentine, 1 to 21 February | Drifting hearts, gifts, red lamps |
 | St Patrick, 1 to 26 March | Clover, drinks, leprechaun hats |
-| Easter, 24 days before to 10 after | Easter Island heads, tikis, painted, speckled, malachite and golden eggs |
-| Tiki summer, 10 June to 5 September | Cocktails, tikis, straw hats |
+| Easter, 24 days before to 10 after | Easter Island heads, leaf lanterns, painted, speckled, malachite and golden eggs |
+| Island summer, 10 June to 5 September | Cocktails, leaf lanterns, straw hats |
 | Halloween, 1 October to 9 November | Carved pumpkins lit by candles, tombstones, an iron fence, bats, thicker mist, witch hats |
 | Winter, spring, autumn | A little snow, petals, falling leaves |
 
