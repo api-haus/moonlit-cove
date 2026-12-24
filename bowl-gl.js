@@ -80,9 +80,9 @@ function bowlGL(gl){
   return t
  }
  // Pictures of one size, drawn together.
- function layers(count,w,h){
+ function layers(count,w,h,format='RGBA16F'){
   const all=[target(w,h)];
-  while(all.length<count)all.push(texture(w,h,null,false,'RGBA16F'));
+  while(all.length<count)all.push(texture(w,h,null,false,format));
   const spots=all.map((_,i)=>gl.COLOR_ATTACHMENT0+i);
   gl.bindFramebuffer(gl.FRAMEBUFFER,all[0].fb);
   for(let i=1;i<count;i++)gl.framebufferTexture2D(gl.FRAMEBUFFER,spots[i],gl.TEXTURE_2D,all[i].tex,0);

@@ -11,7 +11,7 @@ def check(name,ok,info=''):
     if not ok:bad.append(name)
 
 def resizing(b,url):
-    """The picture carries over to a window of another size."""
+    """The pool carries over to a window of another size, and the shore is there at once."""
     p=b.new_page(viewport=dict(width=1200,height=800))
     p.goto(url);p.click('#action');p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(2500)
     p.evaluate("""()=>{
@@ -19,18 +19,23 @@ def resizing(b,url):
       const c=small.getContext('2d',{willReadFrequently:true}),next=requestAnimationFrame;
       window.film=[];
       window.requestAnimationFrame=draw=>next(t=>{
-       draw(t);c.drawImage(lagoon,0,0,48,32);
-       const seen=c.getImageData(0,0,48,32).data.filter((_,i)=>i%4<3);
-       if(seen.some(v=>v))film.push([innerWidth,...seen])
+       const shot=(...from)=>{c.drawImage(lagoon,...from,0,0,48,32);return c.getImageData(0,0,48,32).data.filter((_,i)=>i%4<3)};
+       draw(t);
+       const w=lagoon.width,h=lagoon.height,pool=shot(.2*w,.2*h,.6*w,.6*h),all=shot(0,0,w,h);
+       if(all.some(v=>v))film.push([innerWidth,pool,all])
       })}""")
-    jumps=[]
+    jumps=[];after=[]
+    step=lambda x,y,k:sum(abs(a-b) for a,b in zip(x[k],y[k]))/len(x[k])
+    mean=lambda v:sum(v)/len(v)
     for width in (1180,1200,1180,1200):
         p.wait_for_timeout(400);p.evaluate('()=>{film.splice(0,film.length-12)}')
         p.set_viewport_size(dict(width=width,height=800));p.wait_for_timeout(250)
         film=p.evaluate('film');new=next(i for i,seen in enumerate(film) if seen[0]==width)
-        steps=[sum(abs(a-b) for a,b in zip(x[1:],y[1:]))/(len(x)-1) for x,y in zip(film,film[1:new+1])]
-        jumps.append(steps[-1]/(sum(steps[:-1])/len(steps[:-1])))
+        steps=[step(x,y,1) for x,y in zip(film,film[1:new+1])]
+        jumps.append(steps[-1]/mean(steps[:-1]))
+        after.append(step(film[new],film[new+1],2)/mean([step(x,y,2) for x,y in zip(film,film[1:new])]))
     check('resizing keeps the picture',sorted(jumps)[1]<2.6,[round(j,1) for j in jumps])
+    check('the shore is whole at once',sorted(after)[1]<2.6,[round(j,1) for j in after])
     p.close()
 
 def desktop(b,url):

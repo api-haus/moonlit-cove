@@ -16,8 +16,8 @@ instrument = """
 window.stats={draw:[],poses:[],tiers:[],strokes:[],grabs:[]};
 const draw=WebGL2RenderingContext.prototype.drawArraysInstanced;
 WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
- // The pieces are the one alpha-blended draw in a frame.
- if(this.canvas.id==='lagoon' && this.isEnabled(this.BLEND) && this.getParameter(this.BLEND_SRC_RGB)===this.SRC_ALPHA){
+ // The shore, 24 corners of it, is laid over the pool once in a frame.
+ if(this.canvas.id==='lagoon' && args[2]===24 && this.isEnabled(this.BLEND) && this.getParameter(this.BLEND_SRC_RGB)===this.SRC_ALPHA){
   stats.draw.push(performance.now());stats.tiers.push(this.canvas.dataset.quality);
  }
  return draw.apply(this,args)
@@ -25,8 +25,8 @@ WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
 window.order=[];
 const upload=WebGL2RenderingContext.prototype.texSubImage2D;
 WebGL2RenderingContext.prototype.texSubImage2D=function(...args){
- // The other upload is the table of pieces, eighteen rows high.
- if(this.canvas.id==='lagoon' && args[5]!==18)window.flowField=args.at(-1);
+ // The other upload is the table of pieces, 26 rows high.
+ if(this.canvas.id==='lagoon' && args[5]!==26)window.flowField=args.at(-1);
  return upload.apply(this,args)
 };
 const post=MessagePort.prototype.postMessage;
@@ -146,7 +146,7 @@ with sync_playwright() as pw:
     p.click('#close')
     p.evaluate('stats.draw=[]')
     p.wait_for_timeout(1100)
-    assert 1<len(p.evaluate('stats.draw'))<=18
+    n=len(p.evaluate('stats.draw'));assert 1<n<=18,n
     p.click('#action')
     p.wait_for_function("audio.state==='suspended'")
     frozen=p.evaluate("stats.draw.length")

@@ -168,11 +168,24 @@ function shoreShaders(g,common,lighting){
   color=vec4(c,h);
   lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.055*SUN.xy/.635)))/(1.+1.1*open),gloss);
  }`);
+ // A frame about the pool, from a line near the wall to the window's edge:
+ // eight corners, inner and outer, joined into eight triangles.
+ const framed=inner=>common+`
+ out vec2 uv;
+ void main(){
+  int side=gl_VertexID/6,k=gl_VertexID%6,turn=(side+(k==1||k==2||k==4?1:0))&3;
+  bool inner=k==2||k==4||k==5;
+  vec2 at=vec2(turn==0||turn==3?-1.:1.,turn<2?-1.:1.);
+  vec2 q=inner?project(vec3(vec2(at.x,-at.y)*(bounds+(${inner})),0.)):at;
+  uv=q*.5+.5;
+  gl_Position=vec4(q,.9999,1.);
+ }`;
  const day=`
  vec3 moon(){return mix(lamp()*2.3,vec3(.36,.52,1.)*1.15,night);}`;
  // The rim stands still, so it is drawn once for each light: what the lamp
  // and the sky give it, and how it answers the glow of the pool. Last in warm:
- // its shadow on the pool, and what its openings let out over the lagoon.
+ // above a half what its openings let out over the lagoon, below it its shade
+ // on the pool.
  const timbered=g.pass(common+lighting+carved+day+`
  layout(location=1) out vec4 warm;
  void main(){
@@ -226,12 +239,13 @@ function shoreShaders(g,common,lighting){
    }
   }
   float gap=.5+.5*cos(6.2832*along(p).x);
-  warm=vec4(warm1,d<.047?(1.-smoothstep(0.,.092,d))*.42*barred(p+.055*SUN.xy/.635)*smoothstep(-.09,-.05,d)
-                        :exp(-6.5*max(0.,d-.05))*mix(1.,.45+1.1*gap,exp(-9.*d)));
+  warm=vec4(warm1,d<.047?.5-.5*(1.-smoothstep(0.,.092,d))*.42*barred(p+.055*SUN.xy/.635)*smoothstep(-.09,-.05,d)
+                        :.5+.5*min(1.,exp(-6.5*max(0.,d-.05))*mix(1.,.45+1.1*gap,exp(-9.*d))/1.55));
   color=vec4(wood,cover);
  }`);
- // What moves. Drawn as a frame about the pool, with the rim on top.
- const shore=g.pass(common+lighting+day+`
+ // What moves over the ground. It moves slowly, so half of the window is
+ // drawn in each frame and kept.
+ const lagoon=g.pass(common+lighting+day+`
  uniform sampler2D coast,lay,skin,foam,wood,warm,under;
  // Grains that mirror the lamp for a moment, each in a colour of its own.
  vec3 glitter(vec2 p,float size,vec2 stir){
@@ -243,71 +257,69 @@ function shoreShaders(g,common,lighting){
   return flash*mix(vec3(1.),spectrum(fract(a*713.))*2.2,.45);
  }
  void main(){
-  vec2 p=plane(uv*2.-1.),near=clamp(p,.05-bounds,bounds-.05);
   ivec2 here=ivec2(gl_FragCoord.xy);
-  float d=wall(p),outside=smoothstep(.0,.092,d);
-  vec4 timber=texelFetch(wood,here,0),glowing=texelFetch(warm,here,0);
-  vec3 pool=diffuse(near);
-  timber.rgb+=pool*glowing.rgb;
-  if(timber.a>.996){color=vec4(stored(timber.rgb),1.);return;}
+  color=vec4(0);
+  if(texelFetch(wood,here,0).a>.996)return;
+  vec2 p=plane(uv*2.-1.),near=clamp(p,.05-bounds,bounds-.05);
   vec4 film=texture(skin,uv);
-  float fine1=log2(1740.*fwidth(p.x));
-  vec3 key=moon(),c=vec3(0);
-  if(outside>0.){
-   // Bent by the surface, more where it is deeper.
-   vec2 tilt=film.xy;
-   vec4 beneath=texture(under,uv);
-   vec2 there=uv-tilt*.3*clamp(beneath.a,0.,.3)*vec2(.5,-.5)*camera.x/bounds;
-   vec4 ground1=texture(coast,there),it=texture(lay,there);
-   float depth=tide(p,film.z)-ground1.a;
-   float under1=smoothstep(0.,.006,depth),damp=smoothstep(.034,.012,ground1.a),stone=max(0.,it.a);
-   vec3 n=vec3(it.xy,sqrt(max(.05,1.-dot(it.xy,it.xy)))),dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
-   vec3 base=ground1.rgb*mix(1.,mix(.62,.9,under1),damp);
-   float sun=max(0.,dot(n,SUN))*it.z;
-   vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*it.z*(.6+.4*n.z);
-   vec3 prism=mix(vec3(1.),beneath.rgb,smoothstep(0.,.05,depth));
-   vec3 spill=pool*glowing.a*step(.047,d)*mix(.35,1.5,night);
-   c=base*(key*sun*prism+sky1+spill);
-   // Dry and drowned, the sand glistens.
-   if(abs(it.a)<.01)c+=(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
-   // At night the weed answers the violet, brightest at its tips.
-   c+=max(0.,-it.a)*night*ultra*(.25+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
-   vec3 r=reflect(dir,normalize(n+vec3(0.,0.,.6)));
-   c+=damp*(1.-under1)*(.05+.3*stone)*key*pow(max(0.,dot(r,SUN)),mix(24.,60.,stone))*it.z*3.;
-   if(depth>0.){
-    vec3 clear=exp(-absorb()*depth*mix(1.5,2.1,night));
-    vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night)*(.55+.3*film.z)+spill*.25;
-    c=c*clear+body*(1.-exp(-4.2*depth))*.62;
-    vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
-    float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
-    vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night);
-    c=mix(c,above,fresnel*.6*under1);
-    c+=key*under1*(.03*pow(toward,14.)+.9*smoothstep(.993,.998,toward));
-    c=mix(c,tone(c),under1);
-   }
-   // The last of each wave: lace on the sand, a thread round every stone.
-   if(abs(depth-.014)<.034){
-   float bubbles=textureLod(foam,p*1.7+.014*vec2(sin(clock*.6),clock*.5),fine1).r,fine=textureLod(foam,p.yx*4.1-.02*clock,fine1+1.3).r;
-   float lap=exp(-sq((depth-.003+.012*(bubbles-.5))/.0055)),trail=exp(-sq((depth-.024-.02*(bubbles-.5))/.009))*.55;
-   float lace=lap*smoothstep(.35,.75,fine)+trail*smoothstep(.55,.95,fine);
-   c=mix(c,(key*.6+sky1+spill*.5)*vec3(.95,1.,1.),min(1.,lace)*.8);
-   }
+  float d=wall(p),fine1=log2(1740.*fwidth(p.x));
+  vec3 key=moon(),c,pool=diffuse(near);
+  // Bent by the surface, more where it is deeper.
+  vec2 tilt=film.xy;
+  vec4 beneath=texture(under,uv);
+  vec2 there=uv-tilt*.3*clamp(beneath.a,0.,.3)*vec2(.5,-.5)*camera.x/bounds;
+  vec4 ground1=texture(coast,there),it=texture(lay,there);
+  float depth=tide(p,film.z)-ground1.a;
+  float under1=smoothstep(0.,.006,depth),damp=smoothstep(.034,.012,ground1.a),stone=max(0.,it.a);
+  vec3 n=vec3(it.xy,sqrt(max(.05,1.-dot(it.xy,it.xy)))),dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
+  vec3 base=ground1.rgb*mix(1.,mix(.62,.9,under1),damp);
+  float sun=max(0.,dot(n,SUN))*it.z;
+  vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*it.z*(.6+.4*n.z);
+  vec3 prism=mix(vec3(1.),beneath.rgb,smoothstep(0.,.05,depth));
+  vec3 spill=pool*1.55*max(0.,texelFetch(warm,here,0).a*2.-1.)*mix(.35,1.5,night);
+  c=base*(key*sun*prism+sky1+spill);
+  // Dry and drowned, the sand glistens.
+  if(abs(it.a)<.01)c+=(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
+  // At night the weed answers the violet, brightest at its tips.
+  c+=max(0.,-it.a)*night*ultra*(.25+spill.b*2.)*vec3(.02,.5,.42)*(.55+.45*sin(clock*.8+9.*p.x+7.*p.y))*.5;
+  vec3 r=reflect(dir,normalize(n+vec3(0.,0.,.6)));
+  c+=damp*(1.-under1)*(.05+.3*stone)*key*pow(max(0.,dot(r,SUN)),mix(24.,60.,stone))*it.z*3.;
+  if(depth>0.){
+   vec3 clear=exp(-absorb()*depth*mix(1.5,2.1,night));
+   vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night)*(.55+.3*film.z)+spill*.25;
+   c=c*clear+body*(1.-exp(-4.2*depth))*.62;
+   vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
+   float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
+   vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night);
+   c=mix(c,above,fresnel*.6*under1);
+   c+=key*under1*(.03*pow(toward,14.)+.9*smoothstep(.993,.998,toward));
+   c=mix(c,tone(c),under1);
   }
+  // The last of each wave: lace on the sand, a thread round every stone.
+  if(abs(depth-.014)<.034){
+  float bubbles=textureLod(foam,p*1.7+.014*vec2(sin(clock*.6),clock*.5),fine1).r,fine=textureLod(foam,p.yx*4.1-.02*clock,fine1+1.3).r;
+  float lap=exp(-sq((depth-.003+.012*(bubbles-.5))/.0055)),trail=exp(-sq((depth-.024-.02*(bubbles-.5))/.009))*.55;
+  float lace=lap*smoothstep(.35,.75,fine)+trail*smoothstep(.55,.95,fine);
+  c=mix(c,(key*.6+sky1+spill*.5)*vec3(.95,1.,1.),min(1.,lace)*.8);
+  }
+  color=vec4(stored(c),1.);
+ }`,framed('.02'));
+ // The lagoon as it stands, with the rim on top.
+ const shore=g.pass(common+lighting+`
+ uniform sampler2D sea,wood,warm;
+ void main(){
+  ivec2 here=ivec2(gl_FragCoord.xy);
+  vec4 timber=texelFetch(wood,here,0);
+  vec2 p=plane(uv*2.-1.);
+  float d=wall(p);
+  if(timber.a==0.&&d>.1){color=vec4(texelFetch(sea,here,0).rgb,1.);return;}
+  vec4 glowing=texelFetch(warm,here,0);
+  timber.rgb+=diffuse(clamp(p,.05-bounds,bounds-.05))*glowing.rgb;
   // The rim's shadow falls into the pool as well.
-  float shade=glowing.a*step(d,.047);
-  vec4 sum=vec4(c*outside,1.-(1.-outside)*(1.-shade));
+  float outside=smoothstep(0.,.092,d),shade=max(0.,1.-2.*glowing.a);
+  vec4 sum=vec4(texelFetch(sea,here,0).rgb*outside,1.-(1.-outside)*(1.-shade));
   sum=mix(sum,vec4(timber.rgb,1.),timber.a);
   color=vec4(stored(sum.rgb/max(sum.a,.001)),sum.a);
- }`,common+`
- out vec2 uv;
- void main(){
-  // Eight corners, inner and outer, joined into a frame of eight triangles.
-  int side=gl_VertexID/6,k=gl_VertexID%6,turn=(side+(k==1||k==2||k==4?1:0))&3;
-  bool inner=k==2||k==4||k==5;
-  vec2 at=vec2(turn==0||turn==3?-1.:1.,turn<2?-1.:1.);
-  vec2 q=inner?project(vec3(vec2(at.x,-at.y)*(bounds-.1),0.)):at;
-  uv=q*.5+.5;
-  gl_Position=vec4(q,.9999,1.);
- }`);
- return {land,strand,timbered,shore}
+ }`,framed('-.1'));
+ return {land,strand,timbered,lagoon,shore}
 }

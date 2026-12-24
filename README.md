@@ -17,7 +17,7 @@ An endless island nocturne. The browser plays a small C instrument as WebAssembl
 
 ### The bowl
 
-Tap **Play** and the cove opens into a bowl of balls under ultraviolet lamps. Everything in it is yours to touch.
+Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon, by day or under ultraviolet lamps at night. Everything in it is yours to touch.
 
 | Do this | To |
 | --- | --- |
@@ -25,7 +25,7 @@ Tap **Play** and the cove opens into a bowl of balls under ultraviolet lamps. Ev
 | Pull a ball out of the tray at the bottom | Drop it wherever you let go |
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |
-| Tap a ball | Change its size, material, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
+| Tap a ball | Change its size, material, gem, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
 | Scroll over a ball, or pull its ring | Resize it |
 | **Shake**, **New**, **Undo** | Rattle the bowl, deal another, take back the last thing |
 

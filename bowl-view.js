@@ -2,6 +2,13 @@ function bowlCamera(bounds){
  const s=Math.sin(.29),c=Math.cos(.29),inv=1/(6.8*Math.max(...bounds));
  return [.835*(1-s*inv*bounds[1]),s,c,inv]
 }
+// The part of a picture that the pool covers, as x, y, width and height.
+function poolRect([bx,by],{w,h}){
+ const [scale,s,c,inv]=bowlCamera([bx,by]),X=bx+.06,Y=by+.06;
+ const side=.5*w*Math.min(1,X*scale/(bx*(1-s*Y*inv)));
+ const [low,high]=[Y,-Y].map(y=>.5*h*(1+Math.max(-1,Math.min(1,s*inv*by*.9-y*c*scale/(by*(1-s*y*inv))))));
+ return [Math.floor(.5*w-side),Math.floor(low),Math.ceil(2*side)+1,Math.ceil(high-low)+1]
+}
 function bowlPointer(x,y,bounds){
  const [scale,s,c,inv]=bowlCamera(bounds);
  y+=s*inv*bounds[1]*bounds[1]*.9;
@@ -102,6 +109,21 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  }
  const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
+}
+// Balls and cut stones are drawn by programs of their own. Deal the order out
+// in layers, balls and stones in turn, so that whatever overlaps still goes from
+// the back to the front. Returns how many each layer holds.
+function layPieces(sphere,shade,order,count,[,s,c]){
+ const layers=[],placed=[];
+ for(let k=0;k<count;k++){
+  const i=order[4*k],a=4*i,cut=+(shade[a+3]>=0),x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c;
+  let level=cut;
+  for(const p of placed)if(Math.hypot(p.x-x,p.y-y)<1.2*(p.r+sphere[a+3]))level=Math.max(level,p.level+(p.cut!==cut));
+  placed.push({x,y,r:sphere[a+3],cut,level});
+  (layers[level]||=[]).push(i)
+ }
+ Array.from(layers,l=>l||[]).flat().forEach((i,k)=>order[4*k]=i);
+ return Array.from(layers,l=>l?.length||0)
 }
 // A card for the soft light of each piece, sized by how large it looks, laid out
 // in rows. Returns whether anything moved, as then every card is out of date.
@@ -238,7 +260,7 @@ async function createBowlView(canvas){
   }
   coast=false;
   follow(shown,old,bounds);follow(swept,old,bounds);
-  params.bounds=bounds;params.camera=bowlCamera(bounds);params.extent=extent;params.lightSize=n;
+  params.bounds=bounds;params.camera=bowlCamera(bounds);params.pool=poolRect(bounds,scene);params.extent=extent;params.lightSize=n;
   canvas.dataset.quality=String(tier)
  }
  // Lay out the shore round the pool, once for a window.
@@ -246,8 +268,8 @@ async function createBowlView(canvas){
   const {w,h}=scene,plan=g.target(w,h);
   if(params.coast?.w!==w||params.coast.h!==h){
    g.release(params.coast);g.release(params.lay);
-   g.release(params.wood);g.release(params.warm);
-   [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h)
+   g.release(params.wood);g.release(params.warm);g.release(params.sea);params.sea=g.target(w,h,'R11F_G11F_B10F');
+   [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
   }
   g.draw(shader.land,plan,params);
   g.draw(shader.strand,params.coast,{...params,plan});
@@ -328,7 +350,7 @@ async function createBowlView(canvas){
    paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
    const night=params.night;
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
-   shade[k+3]=stoneOf(piece);
+   shade[k+3]=kind===9?stoneOf(piece):-1;
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
     if(!worked.has(which))worked.set(which,stoneRows(piece));
@@ -338,6 +360,7 @@ async function createBowlView(canvas){
   memory.fresh.fill(0,0,params.count);
   nearestPieces(sphere,row(4,2),params.count);
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera);
+  const runs=layPieces(sphere,shade,row(16),params.count,params.camera);
   const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.3*across*sphere[4*i+3]+4)/8)));
   // Half of the cards each frame, or all of them when they have moved.
@@ -396,12 +419,19 @@ async function createBowlView(canvas){
   gl.enable(gl.DEPTH_TEST);
   solid(params.under,7);
   g.draw(shader.under,params.under,params);
+  gl.disable(gl.DEPTH_TEST);
+  if(params.half1>=0){gl.enable(gl.SCISSOR_TEST);gl.scissor(0,params.half1*(params.sea.h>>1),params.sea.w,(params.sea.h+1)>>1)}
+  g.draw(shader.lagoon,params.sea,params,1,24);
+  gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);
   solid(scene,2);
+  gl.enable(gl.SCISSOR_TEST);gl.scissor(...params.pool);
   g.draw(shader.water,scene,params);
+  gl.disable(gl.SCISSOR_TEST);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
-  g.draw(shader.beads,scene,params,params.count,102);
+  params.first=0;
+  runs.forEach((n,i)=>{if(n)g.draw(i&1?shader.gems:shader.beads,scene,params,n,30);params.first+=n});
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
   frame.present(1.1*light.brightness,light.sparkle,params.half1!==0)
  }
