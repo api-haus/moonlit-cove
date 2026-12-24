@@ -25,6 +25,12 @@ def desktop(b,url):
     # hold grows
     p.mouse.move(700,330);p.mouse.down();p.wait_for_timeout(1300);r=p.evaluate('toys.get(toys.all().at(-1)).r');p.mouse.up();check('hold grows',r>.3,round(r,2))
     # pour
+    # pause and resume with a ball right under the button
+    p.keyboard.press('Escape');a=p.locator('#action').bounding_box();x,y=a['x']+a['width']/2,a['y']+a['height']/2
+    p.evaluate("([x,y])=>{window.realPick=water.pick;water.pick=(...at)=>{const s=water.point({clientX:x,clientY:y});return Math.hypot(at[0]-s[0],at[1]-s[1])<.05?toys.all()[0]:realPick(...at)}}",[x,y])
+    p.mouse.click(x,y);p.wait_for_function("document.querySelector('#action').ariaLabel==='Resume'")
+    check('pause leaves the ball under it alone',not p.is_visible('#card'))
+    p.evaluate("()=>{water.pick=realPick}");p.is_visible('#card') and p.keyboard.press('Escape');p.locator('#action').click();p.wait_for_function("document.body.classList.contains('playing')")
     k=size();p.click('[aria-label="Add Diamond"]');p.mouse.move(200,200);p.mouse.down()
     for i in range(24):p.mouse.move(200+38*i,200+8*i);p.wait_for_timeout(12)
     p.mouse.up();p.wait_for_timeout(300);check('drag pours',size()>k+3,(k,size()))

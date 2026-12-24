@@ -125,7 +125,7 @@ function createSandbox({host,water,toys,controls,playing}){
  }
  function pointer(event){
   if(event.type==='pointerdown'){
-   if(press||!playing()||event.button||!event.isPrimary||event.target.closest('.ui'))return;
+   if(press||!playing()||event.button||!event.isPrimary||event.target.closest('.ui,#action'))return;
    controls.show(null);
    event.target.setPointerCapture(event.pointerId);
    start(event);
@@ -141,7 +141,7 @@ function createSandbox({host,water,toys,controls,playing}){
  window.addEventListener('blur',()=>release());
  // A wheel over a ball blows it up or lets it down.
  document.addEventListener('wheel',event=>{
-  if(!playing()||event.ctrlKey||event.target.closest('.ui'))return;
+  if(!playing()||event.ctrlKey||event.target.closest('.ui,#action'))return;
   const [x,y]=water.point(event),id=picked??water.pick(x,y);
   if(id===null)return;
   event.preventDefault();
