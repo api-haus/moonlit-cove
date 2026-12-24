@@ -730,6 +730,16 @@ async function createBowlView(canvas){
     gl.disable(gl.BLEND)
    }
   }
+  if(far?.brew&&params.zoom>13.5){
+   const [bx,by]=bounds,cells1=176/Math.max(1.42*bx,1.46*by);
+   params.spread=[1.42*bx,1.46*by];
+   for(const name of ['vapor','vapor1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
+   // Two short steps are steadier than a long one.
+   for(let i=0;i<2;i++){
+    g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)/2});
+    [params.vapor,params.vapor1]=[params.vapor1,params.vapor]
+   }
+  }
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
   const high=params.zoom>5;
@@ -737,8 +747,17 @@ async function createBowlView(canvas){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
+   params.first=0;
+   runs.forEach((n,i)=>{if(n&&i%kindsApart===4)g.draw(shader.crests,params.stand,params,n,6);params.first+=n});
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
-   if(high){room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params)}
+   if(high){
+    room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params);
+    if(far.brew&&params.zoom>14){
+     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+     g.draw(far.vapors,params.deck,params);
+     gl.disable(gl.BLEND)
+    }
+   }
   }
   if(params.tall&&params.half1!==0){
    g.draw(shader.heap,params.heap,params);
@@ -853,7 +872,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function dress(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0;
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;

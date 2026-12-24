@@ -1714,6 +1714,14 @@ function bowlShaders(g){
   float line=.09+.03*sin(4.*p.x+clock*1.3+own);
   c=mix(c,c*.4+near*.5+col*.12,smoothstep(line+.03,line-.05,p.y));
   c+=cool*exp(-sq((p.y-line)*32.))*(.35+.65*max(0.,.6-.4*n.x))*.6;
+  // Out in space a little frost creeps in from its outline.
+  float cold=grown(16.5,19.);
+  if(cold>0.){
+   vec4 fern=texture(grain,p.xy*.55+own),fine=texture(grain,p.xy*2.3+p.z*.7);
+   float rime=smoothstep(.62,1.05,1.-facing+.5*(fern.r-.5)+.45*(fine.g-.5));
+   vec3 icy=(key.rgb*.5+near*.6+mix(vec3(.4),vec3(.1,.13,.3),night))*vec3(.8,.93,1.)*(.55+.9*fine.r);
+   c=mix(c,icy,rime*.5*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
+  }
   color=vec4(stored(c),cover);
  }`,outline(gelled.replaceAll('IO','out'),`
   jelly=texelFetch(pieces,ivec2(bead,18),0);
@@ -2095,7 +2103,7 @@ function bowlShaders(g){
  // Hats, in the space of the slime below: it is two high, and y is up.
  // Hats against the size they would be to fit.
  const mini=.48;
- const hats=g.pass(surface+gelled.replaceAll('IO','in')+`
+ const brimmed=surface+gelled.replaceAll('IO','in')+`
  flat in float which,tall;
  const float MINI=${mini},SEAT=1.72;
  float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){
@@ -2194,6 +2202,36 @@ function bowlShaders(g){
    s+=max(d*.95,.35*px);
    if(d<.2*px||s>inside-along1)break;
   }
+`;
+ const crowned=placed+gelled.replaceAll('IO','out')+`
+ flat out float which,tall;
+ uniform int first;
+ uniform float soft;
+ void main(){
+  place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
+  which=texelFetch(pieces,ivec2(bead,26),0).w;
+  if(which<.5){gl_Position=vec4(2.);return;}
+  jelly=texelFetch(pieces,ivec2(bead,18),0);
+  own=wish.x*2.399;
+  // Half the top hats are stovepipes.
+  tall=which<1.5?1.+1.1*max(0.,2.*fract((wish.x+.5)*.7548777)-1.)+.3*step(.5,fract((wish.x+.5)*.7548777)):which==4.?1.3:1.;
+  float roll=.75*jelly.x;
+  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
+  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
+  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
+  lampward=normalize(SUN*B);
+  hot=pow(shade.rgb,vec3(.7));rind=fit;
+  // A square about the hat, over the top of its head.
+  int k=gl_VertexID%6;
+  vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
+  vec3 top=B*((vec3(0.,1.72+(.07+.45*tall)*${mini},0.)-foot)/fit);
+  vec3 p=b.xyz+b.w*(top+${mini}*(q.x*(.9+.3*tall)*U+q.y*(.55+.45*tall)*V));
+  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
+  vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
+  o-=dot(o,way)*way;
+  at=vec2(dot(o,U),dot(o,V));
+ }`;
+ const hats=g.pass(brimmed+`
   float cover=smoothstep(px,0.,low-.2*px);
   if(cover<=0.){color=vec4(0);return;}
   p=seat(o+ahead*near1);
@@ -2227,34 +2265,11 @@ function bowlShaders(g){
   // Darker under the brim and in the folds.
   c*=.45+.55*clamp(felt(p+n*.12).x/.1,0.,1.);
   color=vec4(stored(c),cover);
- }`,placed+gelled.replaceAll('IO','out')+`
- flat out float which,tall;
- uniform int first;
- uniform float soft;
- void main(){
-  place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
-  which=texelFetch(pieces,ivec2(bead,26),0).w;
-  if(which<.5){gl_Position=vec4(2.);return;}
-  jelly=texelFetch(pieces,ivec2(bead,18),0);
-  own=wish.x*2.399;
-  // Half the top hats are stovepipes.
-  tall=which<1.5?1.+1.1*max(0.,2.*fract((wish.x+.5)*.7548777)-1.)+.3*step(.5,fract((wish.x+.5)*.7548777)):which==4.?1.3:1.;
-  float roll=.75*jelly.x;
-  vec3 E=cross(U,V),rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
-  B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
-  across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
-  lampward=normalize(SUN*B);
-  hot=pow(shade.rgb,vec3(.7));rind=vec3(0);
-  // A square about the hat, over the top of its head.
-  int k=gl_VertexID%6;
-  vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
-  vec3 top=B*((vec3(0.,1.72+(.07+.45*tall)*${mini},0.)-foot)/fit);
-  vec3 p=b.xyz+b.w*(top+${mini}*(q.x*(.9+.3*tall)*U+q.y*(.55+.45*tall)*V));
-  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
-  vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
-  o-=dot(o,way)*way;
-  at=vec2(dot(o,U),dot(o,V));
- }`);
+ }`,crowned);
+ // A hat stands clear of the clouds and the foam. See stand.
+ const crests=g.pass(brimmed+`
+  color=vec4(b.z+b.w*(2.-30.*max(0.,low-.2*px)));
+ }`,crowned);
  // A light that drifts in the air.
  // Flakes on their way down. Those high up are near the eye, large and faint.
  const snowfall=g.pass(common+lighting+`
@@ -2423,6 +2438,8 @@ function bowlShaders(g){
    high=d<1.?sqrt(1.-d*d):30.*(1.-d);
    vec3 e=cross(U,V);
    high=v.x*U.z+v.y*V.z+high*e.z;
+   // A slime's face is held up to the eye.
+   if(form.x==11.&&d<1.)high=max(high,.9);
   }
   color=vec4(b.z+b.w*high);
  }`,common+`
@@ -2623,7 +2640,8 @@ function bowlShaders(g){
    if(a<=0.)continue;
    float lit=clamp(.62+4.5*(here.r-strata(at+.05*normalize(SUN.xy)).r)+.26*float(i),0.,1.25);
    vec3 c=key*lit*lit+sky1*.8+diffuse(p)*.5/(1.+3.*z);
-   a*=.85;sum+=clear*a*c;clear*=1.-a;
+   // In space the mist takes over. See vapors.
+   a*=.85-.85*grown(15.5,18.);sum+=clear*a*c;clear*=1.-a;
   }
   // Air: thin and blue, thicker the more of it there is to see through.
   float air=.14*grown(5.,13.)*smoothstep(.12,-.1,top-.1);
@@ -2671,5 +2689,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }
