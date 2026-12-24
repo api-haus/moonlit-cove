@@ -753,7 +753,14 @@ async function createBowlView(canvas){
   params.tall=1.35*foam.tallest();
   const high=params.zoom>5;
   if(high&&params.half1!==0){
-   room('deck',params.stand.w,params.stand.h);g.draw(far.clouds,params.deck,params);
+   room('deck',params.stand.w,params.stand.h);
+   room('gloom',params.stand.w>>1,params.stand.h>>1);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.gloom.fb);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
+   // The lamp can be hidden but once. The sky closes in with every piece.
+   gl.enable(gl.BLEND);gl.blendEquationSeparate(gl.MIN,gl.FUNC_ADD);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.SRC_ALPHA);
+   g.draw(far.gloom,params.gloom,{...params,resolution:[params.gloom.w,params.gloom.h]},params.count);
+   gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
+   g.draw(far.clouds,params.deck,params);
    if(far.brew&&params.zoom>14){
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     g.draw(far.vapors,params.deck,params);
@@ -873,7 +880,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function dress(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0;
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;
@@ -882,7 +889,7 @@ async function createBowlView(canvas){
   scuff(image.width,image);image.close();
   sunlit=-1;lastDraw=undefined;nextDraw=0
  }
- const dressed=dress().catch(()=>{});
+ const dressed=dress().catch(e=>console.warn(e));
  return {render,locate,portraits,dressed,
   touch(...args){fluid?.touch(...args)},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},

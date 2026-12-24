@@ -2629,7 +2629,8 @@ function bowlShaders(g){
  }`);
  // Clouds, seen from above: three sheets, lower in the picture the further off
  // it is. Whatever stands higher rises out of them.
- const clouds=()=>g.pass(common+lighting+thrown+`
+ const clouds=()=>g.pass(common+lighting+`
+ uniform sampler2D stand,gloom;
  void main(){
   vec3 eye=vec3(0.,camera.yz)/camera.w;
   vec2 ground1=plane(uv*2.-1.);
@@ -2648,9 +2649,10 @@ function bowlShaders(g){
    // In space the mist takes over. See vapors.
    a*=.85-.85*grown(15.5,18.);sum+=clear*a*c;clear*=1.-a;
   }
-  // Under them the shadows of the pieces.
-  float under=max(0.,top);
-  clear*=1.-mix(.74,.68,night)*shadowed(vec3(mix(ground1,eye.xy,under/eye.z),under));
+  // Under them the shadows of the pieces, blue with what the sky still gives.
+  vec2 open=texture(gloom,uv).ra;
+  float dark=(1.-(1.-mix(.78,.74,night)*(1.-open.r))*(1.-.75*(1.-open.g)))*grown(5.,11.);
+  sum+=clear*dark*sky1*.07;clear*=1.-dark;
   color=vec4(sum,1.-clear)*(1.-grown(18.5,20.5)*smoothstep(.1,.125,wall(ground1)));
  }`);
  // Boats, seen from above, each with its wake. x runs from the stern to the
@@ -2694,5 +2696,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }

@@ -65,7 +65,8 @@ function vaporShaders(g,common,lighting){
  // Seen as clouds, through seven levels, near ones first. Each puff floats clear
  // of the water on a dark, rounded base, heaps up into lumps, is bright on its
  // crown and dim on its far side, and throws a shadow on what lies below.
- const vapors=()=>g.pass(common+lighting+thrown+ground+`
+ const vapors=()=>g.pass(common+lighting+ground+`
+ uniform sampler2D stand,gloom;
  // Broad billows, crusted with round lumps that meet in creases.
  float heap1(vec2 p,float z){
   vec2 fold=texture(grain,p*.7+z*vec2(.12,-.08)).rg-.5;
@@ -87,7 +88,7 @@ function vaporShaders(g,common,lighting){
   float high=mix(.5,.2,off),low=mix(.04,-.32,off),step1=(high-low)/7.,clear=1.;
   vec3 sum=vec3(0),key=mix(vec3(.62,.66,.86),vec3(.3,.3,.84),night),sky1=mix(vec3(.13,.17,.34),vec3(.028,.03,.15),night);
   // The giants among them throw theirs across the tops.
-  float open=1.-.8*(height>.3?0.:shadowed(vec3(mix(ground1,eye.xy,.24/eye.z),.24)));
+  float open=mix(1.,texture(gloom,uv).r,.75);
   for(int i=0;i<7;i++){
    float z=high-step1*(float(i)+.5),shown=smoothstep(.06,-.06,height-z);
    if(shown<=0.)continue;

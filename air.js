@@ -11,22 +11,39 @@ const droplet=d=>[
  Math.exp(3.62489-8.29288/(d+5.52825)),
  Math.exp(-.599085/(d-.641583)-.665888)
 ];
-// From far off the pieces are giants, and throw long shadows on each other, the
-// clouds and the land. How much of the lamp is kept from p: steps towards it
-// through the height map, wider and softer the further off what hides it.
-const thrown=`
+// From far off the pieces are giants, and shade each other, the clouds and the
+// land. Each is a ball in space, drawn over all it may darken. What it darkens
+// lies at the height the map of heights gives. First the lamp it keeps out, then
+// the open sky: near its foot most, and ever less as it fills less of the view.
+const shadeShaders=(g,common)=>({gloom:()=>g.pass(common+`
+ // The lamp is held low, so that the shadows stay long at any hour.
+ const float LOW=.42;
+ flat in vec4 ball;
  uniform sampler2D stand;
- float shadowed(vec3 p){
-  // The lamp is held low, so that the shadows stay long at any hour.
-  vec3 way=vec3(normalize(SUN.xy),.36);
-  float hid=0.,jog=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  for(int i=0;i<10;i++){
-   float s=.04+.08*(float(i)+jog);
-   vec3 q=p+way*s;
-   hid=max(hid,smoothstep(0.,.02+.12*s,texture(stand,.5+.5*project(q)).r-q.z)*(1.-.75*s));
-  }
-  return hid*grown(5.,11.);
- }`;
+ uniform vec2 resolution;
+ void main(){
+  vec3 eye=vec3(0.,camera.yz)/camera.w,ground1=vec3(plane(2.*gl_FragCoord.xy/resolution-1.),0.);
+  float high=max(0.,texelFetch(stand,ivec2(gl_FragCoord.xy)*2,0).r),r=ball.w;
+  vec3 p=mix(ground1,eye,high/eye.z),to=ball.xyz-p,lamp1=normalize(vec3(normalize(SUN.xy),LOW));
+  float along=dot(to,lamp1),off=sqrt(max(0.,dot(to,to)-along*along)),far1=length(to);
+  // The rim of the shadow spreads with the way it has come, and the core thins.
+  float blur1=.015+.22*max(0.,along)+.1*r;
+  float lamp2=(1.-smoothstep(r-blur1,r+blur1,off))*min(1.,1.6*r*r/(blur1*blur1+r*r*.6))*smoothstep(-.2*r,.7*r,along);
+  float sky=clamp(.45+.9*to.z/far1,0.,1.)*max(0.,r*r/(far1*far1)-.2)*.95;
+  // A piece hides no sky from itself but at its own foot.
+  if(high>.01)sky=mix(.62*smoothstep(.75,-.1,-to.z/r),sky,smoothstep(1.03,1.25,far1/r));
+  color=vec4(vec3(1.-lamp2),1.-min(.9,sky));
+ }`,common+`
+ const float LOW=.42;
+ flat out vec4 ball;
+ void main(){
+  ball=sphere(gl_InstanceID);
+  // A slime stands taller than a ball.
+  if(finish(gl_InstanceID).x==11.)ball.z+=.5*ball.w;
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1),way=-normalize(SUN.xy);
+  float r=ball.w,wide=2.7*r,reach=max(wide,(max(0.,ball.z)+r)/LOW+2.*r);
+  gl_Position=vec4(project(vec3(ball.xy+way*mix(-wide,reach,q.x)+vec2(-way.y,way.x)*wide*(2.*q.y-1.),0.)),0.,1.);
+ }`)});
 const aerial=`
  // Against light thrown evenly all round. u is the cosine of its turn.
  float droplets(float u,vec4 fit){
