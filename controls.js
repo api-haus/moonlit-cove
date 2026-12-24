@@ -34,6 +34,7 @@ const dials=[
  {topic:'Light',id:'brightness',name:'Brightness',min:30,max:220,value:100,show:share},
  {topic:'Light',id:'mist',name:'Mist',min:0,max:200,value:100,show:v=>v?share(v):'None'},
  {topic:'Light',id:'snow',name:'Snow and ice',min:0,max:200,value:100,show:v=>v?share(v):'None'},
+ {topic:'Light',id:'flyers',name:'Things that fly by',min:0,max:300,value:100,show:v=>v?share(v):'None'},
  {topic:'Light',id:'fairy',name:'Fairy lights',min:0,max:200,value:100,show:v=>v?share(v):'Off'},
  {topic:'Light',id:'ultra',name:'UV glow',min:0,max:300,value:100,show:share},
  {topic:'Light',id:'sparkle',name:'Sparkle',min:0,max:400,value:100,show:share},

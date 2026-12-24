@@ -262,6 +262,7 @@ class NightWater extends AudioWorkletProcessor{
     m.shape?.forEach(b=>{e.beadShape(this.ids.indexOf(b.id),...wire(b));pitch.set(b.id,b.pitch)});
     if(m.bowl||m.restock||m.add||m.drop||m.shape){retune();this.until=0}
     if(m.shake)e.shakeBowl(m.shake);
+    if(m.nudge)e.beadNudge(this.ids.indexOf(m.nudge[0]),m.nudge[1],m.nudge[2],+m.nudge[3]);
     if(m.bounds)e.bounds(...this.bounds=m.bounds);
     if(m.projection)e.bowlView(...m.projection);
     if(m.stir)e.stir(...m.stir);

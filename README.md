@@ -54,6 +54,8 @@ The cove follows the calendar. Each feast gathers for weeks, stands at its heigh
 
 **Light → Time of year** holds one of them, or none. All year a few starfish, beetles, flowers and other small living things float by in blocks of ice that melt in minutes, and in winter in the better part of an hour. Tap a piece to freeze it or free it under **Ice**, or to change a slime's **Hat**. **Snow and ice** and **Fairy lights** turn down to nothing.
 
+Things fly by, and which ones depends on how wide the picture is: snowflakes, raindrops, leaves, birds, planes, then saucers. They bump into the pieces, and slimes swallow them. **Light → Things that fly by** sets how many. Slimes also talk: a yeet, a whee or a mlem as they go over the rim, and now and then a sneeze or a chirp. **Sound → Slime voices** sets how loud.
+
 The pieces roll as they drift, so grain, drilled holes and facets turn into view. Light falls through a rippled surface to a sand bed, turning from turquoise to azure with depth. It climbs and drains from each piece, leaving foam and a wet, pitted skin. Many pieces carry raised fluorescent marks, scattered by the bowl's seed. They glow at night and look like plain paint by day. On some the marks are carved in, with light in the cut. A few pieces are slimes, big and full of glitter, which light the water and the mist over it. **Light → Mist** clears the air.
 
 **Rest → Detail** adjusts the work spent on light and water. Automatic targets 60 frames per second. Saver targets 30. High raises the pixel budget. The [renderer notes and verification tracker](docs/3d-goal.md) cover hardware measurements and limitations.

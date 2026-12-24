@@ -40,6 +40,7 @@ with sync_playwright() as p:
  page.add_script_tag(path="festive-shading.js")
  page.add_script_tag(path="air.js")
  page.add_script_tag(path="vapor.js")
+ page.add_script_tag(path="flyby.js")
  page.add_script_tag(path="hair-shading.js")
  page.add_script_tag(path="bowl-shading.js")
  error,profiles=page.evaluate('''()=>{

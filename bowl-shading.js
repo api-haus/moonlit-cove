@@ -1597,7 +1597,8 @@ function bowlShaders(g){
  flat IO float own;
 `;
  const slimes=g.pass(surface+gelled.replaceAll('IO','in')+`
- uniform sampler2D flakes;
+ uniform sampler2D flakes,larder;
+`+crumbling+`
  const vec3 GIRTH=vec3(5.4,-8.6,3.2);
  // Where a ray enters, side -1, or leaves, side 1. Low is how far it stays
  // outside, below zero when it hits.
@@ -1674,6 +1675,24 @@ function bowlShaders(g){
   // The body gathers the lamp into a crescent on its far side.
   float away=-dot(n.xy,normalize(lampward.xy));
   c+=hot*lit*1.5*smoothstep(.3,.72,away)*smoothstep(1.02,.8,away)*smoothstep(.1,.5,p.y);
+  // Something it has swallowed, seen through the jelly, crumbles and lights its
+  // edges as it goes.
+  vec4 meal=texelFetch(pieces,ivec2(bead,27),0);float eaten=0.;
+  if(meal.w>0.){
+   vec4 of=texelFetch(pieces,ivec2(bead,28),0);
+   float x=(meal.z-p.z)/min(way.z,-.2),c1=cos(of.z),s1=sin(of.z);
+   vec2 at1=(p.xy+way.xy*x-meal.xy-vec2(jelly.x*.2,0.))/meal.w;
+   at1=vec2(at1.x,-at1.y)+.05*sin(3.*at1.yx+clock*vec2(1.3,1.1));
+   at1=vec2(c1*at1.x+s1*at1.y,c1*at1.y-s1*at1.x);
+   if(x>0.&&max(abs(at1.x),abs(at1.y))<1.28){
+    vec4 it=texture(larder,vec2((of.x+.5+at1.x/2.6)/8.,.5+at1.y/2.6));
+    float left=crumble(at1,of.w,of.y),bright=left-crumble(at1,of.w,of.y+.07);
+    vec3 seep=mix(vec3(1.),exp(-rind*x),.45);
+    eaten=it.a*left;
+    c*=1.-.35*left*smoothstep(1.25,.5,length(at1));
+    c=mix(c,it.rgb/max(it.a,.05)*seep*1.5+col*.1,eaten*.96)+(1.-it.a)*it.rgb*seep*left+hot*it.a*bright*1.8;
+   }
+  }
   // Glitter on two sheets through the body. Each swirls its own way.
   for(int k=1;k>=0;k--){
    float deep=float(k),x=(.45-.62*deep-p.z)/min(way.z,-.2);
@@ -1687,7 +1706,7 @@ function bowlShaders(g){
    float flash=dot(beam*beam*beam*beam,vec2(1.,.7));
    vec3 foil=mix(hot,spectrum(fract(it.b*3.+.4*dot(tilt,n.xy))),.6);
    float inside=smoothstep(0.,.12,x)*smoothstep(0.,.12,seen-x);
-   c=mix(c,c*.35+foil*(.05+10.*flash)/(1.+rind*.5*max(0.,x)),it.a*inside*.95);
+   c=mix(c,c*.35+foil*(.05+10.*flash)/(1.+rind*.5*max(0.,x)),it.a*inside*.95*(1.-.75*eaten));
   }
   // The face, on the skin. It looks round, slowly, and where it is going.
   float wide=atan(p.x,p.z)-.2*sin(clock*.31+own)+.5*jelly.x,high=p.y-.98-.05*sin(clock*.23+own);
@@ -2701,5 +2720,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),...festiveShaders(g,{common,lighting,surface,outline}),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate}
 }

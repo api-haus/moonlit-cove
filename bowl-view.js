@@ -295,8 +295,9 @@ async function createBowlView(canvas){
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, the place of its card, eight for cut
- // stones, and how far it moves before its light is seen.
- const rows=27,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // stones, how far it moves before its light is seen, and two for what a slime
+ // has swallowed.
+ const rows=29,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const params={zoom:0,grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
@@ -334,6 +335,7 @@ async function createBowlView(canvas){
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
+ const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
  const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
@@ -431,7 +433,7 @@ async function createBowlView(canvas){
  // bowl: {ids, pieces, poses, surface}, one entry each per piece, and the
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
- function render(now,{ids,pieces,poses:taken,surface,bounds:within},session,light,{still,grabbed}={}){
+ function render(now,{ids,pieces,poses:taken,surface,bounds:within},session,light,{still,grabbed,strike}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -656,6 +658,7 @@ async function createBowlView(canvas){
    }
   }
   memory.fresh.fill(0,0,params.count);
+  const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike);
   nearestPieces(sphere,row(4,2),params.count);
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
@@ -709,6 +712,7 @@ async function createBowlView(canvas){
    gl.disable(gl.BLEND);
    lastLight=now
   }
+  const high=params.zoom>5;
   // Shadows on the water one frame, the light inside it the next.
   gl.blendFunc(gl.ONE,gl.ONE);
   if(params.half1!==0){
@@ -722,6 +726,10 @@ async function createBowlView(canvas){
    gl.blendFunc(gl.ONE,gl.ONE);
    gl.disable(gl.BLEND)
   }
+  if(eaten&&far){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.larder.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+   g.draw(far.flights,params.larder,{...params,mode:1},flySlots)
+  }
   // How high things stand comes first: the mist, the clouds and the suds read it.
   if(params.half1!==0){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
@@ -729,6 +737,7 @@ async function createBowlView(canvas){
    g.draw(shader.stand,params.stand,params,params.count);
    params.first=0;
    runs.forEach((n,i)=>{if(n&&i%kindsApart===4)for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6);params.first+=n});
+   if(far&&high)g.draw(far.flights,params.stand,{...params,mode:2},flySlots);
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
   }
   if(params.half1!==1){
@@ -753,7 +762,6 @@ async function createBowlView(canvas){
   }
   // Suds are traced every other frame, against the pieces that stand in them.
   params.tall=1.35*foam.tallest();
-  const high=params.zoom>5;
   if(high&&params.half1!==0){
    room('deck',params.stand.w,params.stand.h);
    room('gloom',params.stand.w>>1,params.stand.h>>1);
@@ -840,6 +848,7 @@ async function createBowlView(canvas){
    gl.disable(gl.SCISSOR_TEST)
   }
   if(blown.length){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.bubble,scene,params,blown.length)}
+  if(far){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.flights,scene,{...params,mode:0},2*flySlots)}
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   drift(0,1);
   if(params.snow){
@@ -882,7 +891,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function dress(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0;
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;

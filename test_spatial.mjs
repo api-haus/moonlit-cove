@@ -88,3 +88,20 @@ for(let tick=0;tick<3600;tick++){
 }
 assert(different&&flips>0&&flat.magnetContacts()===switched.magnetContacts());
 console.log('Identical positions and magnet timing across view switches',flips,'flips');
+// A slime flung over the rim yeets, a gently pushed one does not, and one that swallows says mlem.
+{
+ const said=act=>{
+  const e=new WebAssembly.Instance(kernel).exports;
+  e.bowlPopulation(1,1,0,0);e.init(48000,82487,.6,0);e.bounds(1,1);e.bowl(1);e.beadShape(0,11,.2,1,-1,0,0);
+  act(e);
+  const words=new Set;
+  for(let n=0;n<48000*3;n+=128){e.render(128);if(e.saying())words.add(e.saidWord())}
+  return [...words]
+ };
+ const [YEET,WHEE,MLEM]=[0,1,2];
+ assert.deepEqual(said(e=>e.probeCry(0,4,-1)),[YEET]);
+ assert([WHEE,MLEM].includes(said(e=>e.probeCry(0,.5,-1))[0]));
+ assert.deepEqual(said(e=>e.beadNudge(0,.1,0,1)),[MLEM]);
+ assert.deepEqual(said(e=>e.beadNudge(0,.1,0,0)),[]);
+ console.log('PASS slime voices')
+}

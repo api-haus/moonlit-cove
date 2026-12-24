@@ -91,6 +91,14 @@ void restock(U key){
   if(i%9==0)plop(i,.8f+.05f*(i%7));
  }
 }
+// Something flew into it. A slime swallows that.
+void beadNudge(int i,float x,float y,int gulp){
+ if(i<0||i>=beadCount)return;
+ Timber *b=wood+i;
+ if(!b->still&&i!=grabbed){b->dx+=x/b->mass;b->dy+=y/b->mass;}
+ if(gulp)say(i,MLEM,.34f,.95f+.15f*slimeRand(),.9f);
+ else knock(i,.12f+.9f*__builtin_sqrtf(x*x+y*y),0,0,0);
+}
 void shakeBowl(float force){
  for(int i=0;i<beadCount;i++){
   wood[i].dx+=force*(2*poolRand()-1);wood[i].dy+=force*(2*poolRand()-1);

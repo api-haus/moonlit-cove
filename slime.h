@@ -49,7 +49,7 @@ static void say(int i,int word,float loud,float lift1,float rate){
  *m=shut;
  // Big ones speak lower, and all of them do from far away. Each has its own pitch.
  float big=__builtin_sqrtf(given[i]/.3f);
- m->word=word;m->who=i;m->loud=loud;m->rate=rate;
+ m->word=word;m->who=i;m->loud=loud*(1-.45f*vastSize);m->rate=rate;
  m->hz=(470+90*wood[i].draw[0])/big*(1-.42f*vastSize)*lift1;
  m->size=(1-.24f*vastSize)*(.94f+.12f*wood[i].draw[1])/__builtin_sqrtf(big);
  m->again=word==CHIRP?1+(int)(3*slimeRand()):0;
@@ -58,7 +58,7 @@ static void say(int i,int word,float loud,float lift1,float rate){
 // quicker one, and flung with a yeet that rises with its speed.
 static void cry(int i,float speed){
  float wild=s((speed-1.3f)/2.6f),luck=slimeRand();
- if(speed>1.25f)say(i,YEET,.62f+.6f*wild,1+.42f*wild,1.02f+.5f*wild);
+ if(speed>1.25f)say(i,YEET,.55f+.4f*wild,1+.42f*wild,1.02f+.5f*wild);
  else if(speed<.6f&&luck<.4f)say(i,MLEM,.5f,1,.95f);
  else say(i,WHEE,.42f+.2f*speed,.94f+.12f*speed,.8f+.5f*speed);
 }
@@ -73,7 +73,7 @@ static void chat(void){
  chatAt=t+(slimes>1&&luck<.3f?.7+slimeRand():(11+20*slimeRand())*(1+(sleepy<5?sleepy:5)));
  if(pick<0||rough>.3f||hush>.4f)return;
  luck=slimeRand();
- say(pick,luck<.4f?CHIRP:luck<.62f?SNEEZE:luck<.8f?HUM:MLEM,.13f+.1f*slimeRand(),.94f+.2f*slimeRand(),.9f+.25f*slimeRand());
+ say(pick,luck<.4f?CHIRP:luck<.62f?SNEEZE:luck<.8f?HUM:MLEM,.2f+.14f*slimeRand(),.94f+.2f*slimeRand(),.9f+.25f*slimeRand());
 }
 #ifdef CHECK
 int saying(void){int n=0;for(int k=0;k<MOUTHS;k++)n+=mouths[k].loud>0;return n;}
