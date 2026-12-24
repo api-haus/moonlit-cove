@@ -192,6 +192,7 @@ async function begin(){
    if(data.roster){toys.adopt(data.roster);toys.dress(season())}
    if(data.ready){toys.dress(season());state('live');welcome();return}
    if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
+   if('away' in data)toys.lose(data.away);
    if(!visualsOn||!data.poses)return;
    toys.follow(data);wakeBowl();
    s.played=data.t;remember=data.wave

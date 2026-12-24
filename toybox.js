@@ -60,12 +60,17 @@ function createToybox({send,changed}){
    if(leaving.size)for(const id of leaving.keys())if(!ids.includes(id))leaving.delete(id);
    if(ids.length!==known.size-waiting.size){
     const here=new Set(ids);
-    // These floated out of view. Undo puts them back in the pool.
-    const gone=[];
-    for(const [id,piece] of known)if(!here.has(id)&&!waiting.has(id)){known.delete(id);gone.push({...piece,x:bounds[0]*(Math.random()-.5),y:bounds[1]*(Math.random()-.5)})}
-    if(gone.length)record('away',()=>put(gone));
+    for(const id of known.keys())if(!here.has(id)&&!waiting.has(id))known.delete(id);
     changed()
    }
+  },
+  // One floated out of view. Undo puts it back in the pool.
+  lose(id){
+   const piece=known.get(id);
+   if(!piece)return;
+   known.delete(id);
+   record('away',()=>put([{...piece,x:bounds[0]*(Math.random()-.5),y:bounds[1]*(Math.random()-.5)}]));
+   changed()
   },
   // Pieces the kernel dealt by itself, as [kind, r, weight, bounce, charge].
   adopt({from,beads}){

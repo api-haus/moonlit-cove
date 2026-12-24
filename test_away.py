@@ -20,6 +20,7 @@ with sync_playwright() as pw:
 
     def one(kind=0):
         page.evaluate("kind=>{toys.drop(toys.all());toys.add([{kind,x:0,y:0,r:.13}])}", kind)
+        page.wait_for_function('toys.size===1&&water.locate(toys.all()[0])')
         page.wait_for_timeout(500)
         return page.evaluate('water.locate(toys.all()[0])')
 
