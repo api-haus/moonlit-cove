@@ -73,7 +73,7 @@ def desktop(b,url):
     p.click('#rail [data-topic=Light]');p.click('#sky [value=day]');p.wait_for_timeout(500);p.click('#sky [value=night]')
     p.click('#close');p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
     before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
-    p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',size()==58 and p.evaluate('session.seed')!=before[1],size())
+    p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',41<=size()<=58 and p.evaluate('session.seed')!=before[1],size())
     check('desktop picture',p.evaluate("lagoon.getContext('webgl2').getError()")==0 and not e,e[:3])
     c.close()
 

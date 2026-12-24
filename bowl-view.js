@@ -185,7 +185,7 @@ async function createBowlView(canvas){
   [420000,64,30,48,15],[700000,128,30,64,24],
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
- let tier=2,previous,hrc,fluid,config='',lastLight,lastWater,lastDraw,lastInput=performance.now();
+ let tier=2,previous,hrc,fluid,config='',lastLight,lastWater,lastDraw;
  let late=0,stable=0,nextDraw=0,scene,before,between,waterStep=1;
  const memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
@@ -215,10 +215,9 @@ async function createBowlView(canvas){
  }
  // bowl: {ids, pieces, poses, surface}, one entry each per piece.
  // light: how the page wants it lit, see controls.js.
- function render(now,{ids,pieces,poses:goal,surface},session,light,{still,held,grabbed}={}){
+ function render(now,{ids,pieces,poses:goal,surface},session,light,{still,grabbed}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
-  const idle=!held&&now-lastInput>5200;
-  const interval=1000/(still?15:idle?24:slow||tier===0?30:60);
+  const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
   const elapsed=now-lastDraw;
   nextDraw=now+interval-Math.max(0,Math.min(interval*.5,now-nextDraw));
@@ -226,7 +225,7 @@ async function createBowlView(canvas){
   // Hysteresis keeps the cost of reallocating targets off the hot path.
   if(elapsed>0&&elapsed<500&&!still){
    late=Math.max(0,late+(elapsed>interval*1.48?3:-1));
-   stable=!idle&&elapsed<interval*1.22?stable+1:0;
+   stable=elapsed<interval*1.22?stable+1:0;
    if(late>22&&tier>0){tier--;late=stable=0}
    if(stable>300&&tier<maxTier){tier++;late=stable=0}
   }
@@ -249,7 +248,7 @@ async function createBowlView(canvas){
    poses[j]+=(goal[j]-poses[j])*(jump||memory.fresh[i]?1:ids[i]===grabbed?tight:smooth)
   }
   params.accent=session.palette.lampColors[1].map(v=>v/255);
-  const waterHz=still?6:idle?12:profile[4];
+  const waterHz=still?6:profile[4];
   if(!lastWater||now-lastWater>=1000/waterHz-1){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
    before.set(fluid.pixels);
@@ -301,7 +300,7 @@ async function createBowlView(canvas){
   }
   g.draw(shader.swirl,params.swirl,params);
   g.draw(shader.rim,params.rims,params);
-  const hz=still?4:idle?12:profile[2];
+  const hz=still?4:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
    const cold=!lastLight||now-lastLight>=350,half=hz<60||cold?undefined:part1^=1;
    if(half!==1){params.feedbackAge=cold?0:(now-lastSolve)*.001;lastSolve=now}
@@ -376,8 +375,8 @@ async function createBowlView(canvas){
   return all
  }
  return {render,locate,portraits,
-  touch(...args){lastInput=performance.now();fluid?.touch(...args)},
-  wake(){lastInput=performance.now();lastDraw=lastLight=undefined;nextDraw=0},
+  touch(...args){fluid?.touch(...args)},
+  wake(){lastDraw=lastLight=undefined;nextDraw=0},
   pick(x,y){
    const eye=params.camera;
    if(!eye)return -1;

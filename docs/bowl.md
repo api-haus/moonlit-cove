@@ -41,8 +41,8 @@ Pieces past 22 also grow towards the size at which 64 would cover 87% of the wat
 | 64 pieces at rest, now | -55.3 | 0.6 | 0.6 | 1245 |
 | 64 pieces stirred, first retune | -49.8 | 15.4 | 1.6 | 1808 |
 | 64 pieces stirred, now | -53.7 | 1.1 | 0.8 | 1406 |
-| 58 pieces at rest, the default | -57.3 | 0.5 | 0.6 | 1324 |
-| 58 pieces stirred, the default | -55.1 | 0.6 | 0.4 | 1388 |
+| 58 pieces at rest, the fullest new bowl | -57.3 | 0.5 | 0.6 | 1324 |
+| 58 pieces stirred, the fullest new bowl | -55.1 | 0.6 | 0.4 | 1388 |
 | 22 pieces at rest, unchanged | -50.7 | 31.6 | 5.8 | 2213 |
 
 One seed (82487), twenty seconds at 48 kHz after a four-second start, page defaults. An audible drip is a sudden rise above 700 Hz. Three more seeds gave 0.1 drips per second at rest and 0.1–0.3 stirred.
@@ -58,7 +58,7 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |
 | [`sandbox.h`](../sandbox.h) | The same operations inside the audio thread |
 
-A bowl holds 0–96 pieces and starts with 58, drawn from weighted material populations. **New** takes another seed for material, size, grain and layout. **Magnets** gives each piece its own chance of being a magnet, 42% at the start, and a single ball can be set to flip or to hold one pole. **Ball size** scales every piece. **Thickness**, **Current** and **Floor** act on the water at once.
+A bowl holds 0–96 pieces. A new one starts with 41–51, or with 51–58 one time in five. At 1280 × 800, 46 pieces cover about 46% of the water and 58 cover 64%. They are drawn from weighted material populations. **New** takes another seed for material, size, grain and layout. **Magnets** gives each piece its own chance of being a magnet, 42% at the start, and a single ball can be set to flip or to hold one pole. **Ball size** scales every piece. **Thickness**, **Current** and **Floor** act on the water at once.
 
 [Material profiles](../materials.h) couple each finish to relative mass, mobility, modal frequency, damping, contact brightness and restitution. Blackwood has heavier, darker knocks and lower mobility. Cocobolo, golden burl and redwood have different grain and voicing. Jade has a green rim glow, ivory-look resin has a bright clank, ceramic has longer modes, and obsidian is dark with a hard attack. Faceted glass uses colored interior polygons and a concise ring. The profiles are artistic coefficients. [African blackwood](https://www.wood-database.com/african-blackwood/) · [Cocobolo](https://www.wood-database.com/cocobolo/) · [Jensen et al., *A Practical Model for Subsurface Light Transport*](https://graphics.stanford.edu/~srm/publications/SG01-subsurf-abstract.html)
 

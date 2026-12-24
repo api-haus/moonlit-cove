@@ -8,6 +8,9 @@
 // it", and a null tint keeps the material's own colour.
 const plainPiece={kind:0,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,glow:1};
 const magnetKind=10,mostPieces=96;
+// How many pieces a new bowl gets. 58 crowd the water. Most bowls cover about 60
+// to 80% as much of it, with 41 to 51, and one in five holds more, up to 58.
+const bowlful=()=>Math.round(Math.random()<.2?51+7*Math.random():41+10*Math.random());
 function createToybox({send,changed}){
  // Pieces sent and not yet heard back about, and pieces the kernel may still
  // report once after they were taken out.
@@ -94,7 +97,7 @@ function createToybox({send,changed}){
    changed()
   },
   // Tip the bowl out and let the kernel deal a new one.
-  deal({count=58,spread=1,mix=0,magnets=.42}={}){
+  deal({count=bowlful(),spread=1,mix=0,magnets=.42}={}){
    const before=toys.snapshot(),from=next;
    next+=count;
    send({restock:{count,spread,mix,magnets,from,seed:crypto.getRandomValues(new Uint32Array(1))[0]||37}});

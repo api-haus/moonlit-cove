@@ -357,7 +357,7 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  scene.render(now,bowl,session,bowlLight(),{still:calm.matches,held:sandbox.held,grabbed:sandbox.grabbed});
+  scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed});
   sandbox.follow();
   if(!document.body.classList.contains('lagoon')){
    document.body.classList.add('lagoon');

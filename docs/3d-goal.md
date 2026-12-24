@@ -59,7 +59,7 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
 - [Projected HRC](../radiance.js) packs four directional fields into a half-float atlas. It extends dyadic rays, then merges angular cones, drawing only the part of each quadrant the bowl covers. Sources are never narrower than the grid can carry and every lookup is a cubic B-spline, so light follows a bead without stepping between texels. The transport domain is a water-plane cross-section. It cannot resolve stacked, off-plane occluders or mirror images. See [Freeman, Sannikov and Margel](https://arxiv.org/abs/2505.02041) and [Yaazarai's volumetric HRC](https://github.com/Yaazarai/Volumetric-HRC).
 - **Diffuse bounce** uses the previous light update. Each bead samples the flow-adjusted irradiance just outside its surface, tints it with its material colour and returns a bounded fraction to the next solve. A cold start, resize or long gap clears this contribution. Extinction scales with cell length so a bead stays similarly opaque as resolution changes.
-- **Lighting budget** ranges from 64 × 64 at 30 Hz to 256 × 256 at 60 Hz during interaction, and 12 Hz at rest. The default tier solves 128 × 128 on every displayed frame.
+- **Lighting budget** ranges from 64 × 64 at 30 Hz to 256 × 256 at 60 Hz, touched or not. The default tier solves 128 × 128 on every displayed frame.
 - The [stereo mixer](../spatial.h) applies perspective only to the listening mix. The app sends one snapshot per worklet update and interpolates poses on the display clock.
 
 - **Paint, marks and size** belong to the piece, by number. What the view remembers, such as roll and wetness, follows the piece when others come and go. The pictures in the tray are taken from this renderer.
@@ -115,7 +115,7 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 | Adaptive | 60.0 | 18.6 ms | 2 |
 | Battery saver | 30.0 | 35.4 ms | 1 |
 | High detail | 60.0 | 22.1 ms | 3 |
-| High detail at rest | 24.0 | 54.5 ms | 3 |
+| High detail at rest, when it still slowed down | 24.0 | 54.5 ms | 3 |
 
 - Pose snapshots averaged 28.7–28.8 Hz across active profiles. A separate 30-second switch test preserved 153 magnet flips, contact count and the five pose fields at each physics tick.
 - Injecting 42 ms display intervals stepped the adaptive backing store from 652 × 1411 to 500 × 1081 and then 378 × 819. Forcing WebGL2 unavailable selected the painted view and kept audio playing.

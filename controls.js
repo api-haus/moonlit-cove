@@ -14,7 +14,7 @@ const topics=[
  {name:'Rest',icon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>'}
 ];
 const dials=[
- {topic:'Bowl',id:'count',name:'Balls',min:0,max:96,value:58,show:String},
+ {topic:'Bowl',id:'count',name:'Balls',min:0,max:96,value:bowlful(),show:String},
  {topic:'Bowl',id:'girth',name:'Ball size',min:40,max:220,value:100,show:share},
  {topic:'Bowl',id:'magnets',name:'Magnets',min:0,max:100,value:42,show:share},
  {topic:'Water',id:'hue',kind:'hue',name:'Colour',min:-180,max:180,value:0,show:v=>v?signed('°')(v):'Azure'},

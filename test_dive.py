@@ -32,6 +32,12 @@ with sync_playwright() as pw:
         page.wait_for_timeout(6000)
         assert page.locator('body.lagoon').count()==1
         assert page.locator('#rail').evaluate("m=>getComputedStyle(m).opacity==='0'")
+        # Left alone, it keeps its pace: 60 a second, never the old 24.
+        rate=page.evaluate("""()=>new Promise(done=>{
+         const gl=lagoon.getContext('webgl2'),bind=gl.bindFramebuffer;let n=0;
+         gl.bindFramebuffer=function(a,to){if(!to)n++;return bind.call(this,a,to)};
+         setTimeout(()=>{gl.bindFramebuffer=bind;done(n/2)},2000)})""")
+        assert rate>35,rate
         page.mouse.move(15,15)
         action.click()
         page.wait_for_function("document.querySelector('#action').ariaLabel==='Resume'")
