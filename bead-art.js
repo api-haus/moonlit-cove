@@ -34,6 +34,15 @@ const gemstones=[
 const stoneOf=p=>p.kind!==9?0:p.stone>=0?p.stone:Math.floor((p.look*.618034+.09)%1*gemstones.length);
 // The jellies, each lit from inside in a colour of its own.
 const slimeKind=11,jellies=['#ff4214','#e21cff','#1767ff','#22cf35','#12dcb4','#ffa514'];
+// How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
+// chosen, most wood, all lacquer and some stone is, and its number decides.
+// Stone is cut as often as not, wood seldom.
+function marksOf({kind,mark,look}){
+ if(mark<-1||kind===9)return 0;
+ if(mark>=0)return mark>=10?2:1;
+ const roll=k=>Math.abs(Math.sin(look*12.9898+k)*43758.5453)%1,share=[.86,.86,.86,.86,.86,.4,.65,0,1][kind]||0;
+ return roll(.5)>=share?0:roll(1.3)<(kind<5?.2:.55)?2:1
+}
 const colourOf=p=>p.kind===9?gemstones[stoneOf(p)].colour:p.kind===slimeKind?jellies[Math.floor(p.look)%jellies.length]:beadKinds[p.kind].colour;
 // How deep each of thirteen pairs of facets is cut, then how far the cut sits
 // off the middle: axes, edges, corners. No two stones get the same.

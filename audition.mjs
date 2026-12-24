@@ -68,6 +68,23 @@ if(process.argv[3]==='materials-test'){
   const all=make('check',rate,seed,0,[22,1,0,chance])
   for(let j=0;j<22;j++)assert.equal(Math.abs(all.beadPolarity(j)),chance)
  }
+ // However bowls are dealt or changed, a slime is twice the middle of the rest.
+ const slimes=e=>{
+  const all=Array.from({length:e.poseLength()/5},(_,i)=>{const at=e.beadSpec(i);return [...new Float32Array(e.memory.buffer,at,2)]})
+  const others=all.filter(([kind])=>kind!==11).map(([,r])=>r).sort((a,b)=>a-b),middle=others[others.length>>1]
+  for(const [kind,r] of all)if(kind===11)assert(r>=2*middle-1e-6)
+  return all.filter(([kind])=>kind===11).length
+ }
+ {
+  let dealt=0
+  for(let k=0;k<20;k++)dealt+=slimes(make('check',rate,seed+k*104729,0,[58,1,0,.2]))
+  assert(dealt>20)
+  const e=make('check',rate,seed,0,[22,1,0,.2])
+  e.beadAdd(0,0,11,.05,1,-1,0,0);assert(slimes(e)>0)
+  for(let i=0;i<10;i++){e.beadShape(i,0,.3,1,-1,0,0);slimes(e)}
+  e.beadShape(3,11,.05,1,-1,0,0);slimes(e)
+  console.log('Slimes in 20 bowls of 58',dealt)
+ }
  const seen=new Set(),palettes=new Set()
  for(let k=0;k<30;k++){
   const count=6+k%17, e=make('check',rate,seed+k*7919,0,[count,k%3===0?0:1,k%3,.20])
@@ -75,7 +92,9 @@ if(process.argv[3]==='materials-test'){
   const types=Array.from({length:count},(_,i)=>e.beadMaterial(i))
   types.forEach(x=>seen.add(x));palettes.add(types.join(','))
   const poses=new Float32Array(e.memory.buffer,e.floats(),e.poseLength())
-  if(k%3===0)assert(poses.every((r,i)=>i%5!==2||r===poses[2]))
+  const radii=types.map((_,i)=>poses[5*i+2]),others=radii.filter((_,i)=>types[i]!==11).sort((a,b)=>a-b)
+  if(k%3===0)assert(others.every(r=>r===others[0]))
+  slimes(e)
  }
  assert.equal(seen.size,12)
  assert(palettes.size>25)

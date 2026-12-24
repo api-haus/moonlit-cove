@@ -111,8 +111,8 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
 // Wood, polished balls, marbles, cut stones and slimes are drawn by programs of
-// their own. Deal the order out in layers, the five in turn, so that whatever overlaps
-// still goes from the back to the front. Returns how many each layer holds.
+// their own. Deal the order out in layers, the five in turn, so that whatever
+// overlaps still goes from the back to the front. Returns how many each layer holds.
 const sorts=[0,0,0,0,0,1,1,2,1,3,1,4],kindsApart=5;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
@@ -243,9 +243,9 @@ async function createBowlView(canvas){
    scene=frame.resize(w,h);params.resolution=[w,h];
    room('contacts',Math.ceil(w/3),Math.ceil(h/3));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
-   room('veil',Math.ceil(w/4),Math.ceil(h/4));
+   room('veil',Math.ceil(w/6),Math.ceil(h/6));
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
-   room('under',Math.ceil(w*.36),Math.ceil(h*.36),'RGBA16F',true)
+   room('under',Math.ceil(w*.3),Math.ceil(h*.3),'RGBA16F',true)
   }
   const old=params.bounds||bounds,extent=2.12*Math.max(...bounds);
   const reshaped=old.join()!==bounds.join();
@@ -356,7 +356,7 @@ async function createBowlView(canvas){
    paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
    const night=params.night;
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
-   shade[k+3]=kind===9?stoneOf(piece):-1;
+   shade[k+3]=kind===9?stoneOf(piece):marksOf(piece);
    if(kind===slimeKind){
     // It shines, so no lamp colours it. Its top hangs on a spring behind its
     // foot, and it ducks when it is hit.

@@ -18,5 +18,5 @@ static const BeadMaterial materials[MATERIAL_COUNT]={
  {1.70f,  .78f, 1.19f,  .98f, 1.32f,.50f}, // Obsidian
  {1.48f,  .92f, 1.57f,  .48f, 1.45f,.64f}, // Faceted glass
  {1.82f,  .73f, 1.22f,  .79f, 1.32f,.48f}, // Magnet
- { .80f,  .80f,  .52f, 2.40f,  .12f,.12f}, // Slime
+ { .80f,  .80f,  .88f, 2.40f,  .12f,.12f}, // Slime
 };

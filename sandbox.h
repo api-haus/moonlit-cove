@@ -34,9 +34,9 @@ void beadShape(int i,int material,float r,float weight,float bounce,int charge,i
  }
  if(still&&!b->still){b->homeX=poses[i].x;b->homeY=poses[i].y;}
  b->still=still;
+ settle();
  carve(i);voice(i);
  if(still)b->mass*=40;
- settle();
 }
 int beadAdd(float x,float y,int material,float r,float weight,float bounce,int charge,int still){
  if(beadCount>=PIECES)return -1;
@@ -91,7 +91,7 @@ void shakeBowl(float force){
 float *beadSpec(int i){
  static float spec[6];
  const Timber *b=wood+i;
- spec[0]=b->material;spec[1]=given[i];spec[2]=b->weight;
+ spec[0]=b->material;spec[1]=natural(i);spec[2]=b->weight;
  spec[3]=b->bounce;spec[4]=b->charge;spec[5]=b->still;
  return spec;
 }

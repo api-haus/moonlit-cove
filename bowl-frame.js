@@ -18,8 +18,8 @@ function framePrograms({pass}){
  // Diagonal rainbow crosses. A grating throws long wavelengths further, so
  // each arm runs from blue by the source to red at its tip, twice over.
  const star=pass(`
- uniform sampler2D glints;
- uniform float span;
+ uniform sampler2D glints,veil;
+ uniform float span,sparkle;
  vec3 band(float t){return exp(-24.*pow(vec3(t)-vec3(.78,.5,.24),vec3(2)));}
  void main(){
   vec2 t=1./vec2(textureSize(glints,0));
@@ -34,11 +34,12 @@ function framePrograms({pass}){
    float a=float(i)*2.4,r=sqrt(x)*span*.34;
    halo+=texture(glints,uv+t*r*vec2(cos(a),sin(a))).rgb*(1.-.8*x);
   }
-  color=vec4(sum*.075+halo*.03,1.);
+  vec4 air=texture(veil,uv);
+  color=vec4((sum*.075+halo*.03)*sparkle*(1.-air.a)+air.rgb,air.a);
  }`);
  const finish=pass(`
- uniform sampler2D frame,glamour,veil;
- uniform float exposure,sparkle;
+ uniform sampler2D frame,glamour;
+ uniform float exposure;
  // Rolls highlights off along their own hue. Below the knee it is almost
  // the identity, so the authored blues and violets stay where they were.
  vec3 neutral(vec3 c){
@@ -62,8 +63,8 @@ function framePrograms({pass}){
  }
  vec3 encode(vec3 c){return mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,step(c,vec3(.0031308)));}
  void main(){
-  vec4 air=texture(veil,uv);
-  vec3 c=(texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb+texture(glamour,uv).rgb*sparkle)*(1.-air.a)+air.rgb;
+  vec4 over=texture(glamour,uv);
+  vec3 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb*(1.-over.a)+over.rgb;
   c=encode(clamp(grade(c),0.,1.));
   // Half a step of ordered noise keeps the night gradients from banding.
   float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -84,9 +85,9 @@ function createFrame(g,{glisten,star,finish}){
   present(exposure,sparkle,fresh,veil){
    if(fresh){
     g.draw(glisten,small[0],{frame:scene});
-    g.draw(star,small[1],{glints:small[0],span:Math.min(small[0].w,small[0].h)*.13})
+    g.draw(star,small[1],{glints:small[0],veil,sparkle,span:Math.min(small[0].w,small[0].h)*.13})
    }
-   g.draw(finish,null,{frame:scene,glamour:small[1],veil,exposure,sparkle})
+   g.draw(finish,null,{frame:scene,glamour:small[1],exposure})
   }
  }
 }

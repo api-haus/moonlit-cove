@@ -186,16 +186,8 @@ function bowlShaders(g){
  vec3 dye(float h){
   return h<.34?vec3(.06,1.,.2):h<.52?vec3(1.,.3,.01):h<.6?vec3(1.,.05,.42):h<.82?vec3(.02,.8,1.):vec3(.8,1.,.04);
  }
- // Which pieces carry marks: most wood, all lacquer, some stone. 1 is painted
- // on, 2 is cut in. Stone is cut as often as not, wood seldom.
- float painted(int i){
-  float kind=finish(i).x;
-  float mark=look(i).y;
-  if(mark>-.5)return mark>9.5?2.:1.;
-  if(mark<-1.5)return 0.;
-  float share=kind<5.?.86:kind==8.?1.:kind==6.?.65:kind==5.?.4:0.;
-  return step(chance(float(i)*3.1+.5),share)*(1.+step(chance(float(i)*5.7+1.3),kind<5.?.2:.55));
- }
+ // 1 when marks are painted on a piece, 2 when they are cut in. See marksOf.
+ float painted(int i){return finish(i).x==9.?0.:texelFetch(pieces,ivec2(i,14),0).a;}
  // Discs of uneven size at uneven places, from a tile drawn once.
  float bubble(vec2 q){return texture(cells,q/32.).r;}
  // How high the lagoon stands over its mean, a wave of that height on it.
@@ -356,7 +348,7 @@ function bowlShaders(g){
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    // A slime is a lamp.
-   if(kind==11.)bounce=pow(texelFetch(pieces,ivec2(i,14),0).rgb,vec3(.4545))*look(i).w*mix(.8,1.25,night);
+   if(kind==11.)bounce=pow(texelFetch(pieces,ivec2(i,14),0).rgb,vec3(.4545))*look(i).w*mix(.7,.8,night);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));
@@ -1389,7 +1381,7 @@ function bowlShaders(g){
   // Thin edges let the light out.
   float facing=n.z;
   c+=(col*.7+hot*.12)*pow(1.-facing,2.5);
-  c*=wish.w*mix(.8,1.,night);
+  c*=(.42+.75*exp(-3.2*sq(t-.22)))*wish.w*mix(.85,.8,night);
   vec3 near=diffuse(b.xy);
   c+=col*(near*.4+key.rgb*.22*max(0.,dot(N,SUN)));
   // The face, wrapped about the body. It looks round, slowly.
@@ -1430,7 +1422,7 @@ function bowlShaders(g){
   vec3 eye=vec3(0.,camera.yz)/camera.w,ground1=vec3(plane(uv*2.-1.),0.);
   vec3 sum=vec3(0);
   float clear=1.;
-  vec3 room=mix(vec3(.24,.32,.36),vec3(.03,.028,.12),night);
+  vec3 room=mix(vec3(.17,.24,.28),vec3(.03,.028,.12),night);
   vec2 wind=vec2(.0061,-.0037)*clock;
   for(int i=0;i<5;i++){
    float z=.74-.15*float(i);
@@ -1454,7 +1446,7 @@ function bowlShaders(g){
   for(int i=0;i<lit;i++){
    vec3 way=normalize(ground1-eye),o=beacons[i].xyz-eye;
    float far=length(o-way*dot(o,way))/beacons[i].w;
-   sum+=beams[i]*thick*haze*(.34*exp(-.8*far*far)+.12/(1.+far*far));
+   sum+=beams[i]*thick*haze*(.17*exp(-.8*far*far)+.09/(1.+far*far));
   }
   color=vec4(sum,1.-clear);
  }`);

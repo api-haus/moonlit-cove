@@ -46,7 +46,7 @@ function place(t){
   const x=((c+.5+.13*Math.sin(s*3))/cols*2-1)*bx*.88,y=((r+.5+.13*Math.cos(s*5))/rows*2-1)*by*.86;
   const speed=i%5?1:3.4;
   poses.set([x+.055*speed*.5*Math.sin(t*.8*speed+s),y+.05*speed*.5*Math.cos(t*.63*speed+s*2),
-             N>22?.47*Math.min(2*bx/cols,2*by/rows)*(1+.08*Math.sin(s)):.085+.05*((i*37%19)/19),.35*Math.sin(t*.5+s)+s,.25+.2*Math.sin(t*2+s)],i*5);
+             (bowl.pieces[i].kind===11?1.9:.9)*(N>22?.47*Math.min(2*bx/cols,2*by/rows)*(1+.08*Math.sin(s)):.095+.055*((i*37%19)/19)),.35*Math.sin(t*.5+s)+s,.25+.2*Math.sin(t*2+s)],i*5);
   wet.set([.3*Math.sin(t*1.7+s),.3,i%2?1:-1,N>22&&i%5===0?.05+.04*Math.sin(t+s):0],i*4)
  }
 }

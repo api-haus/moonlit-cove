@@ -46,17 +46,40 @@ static float given[PIECES],lift[PIECES];
 static float packed,packedTarget;
 // Every radius is stretched to suit the water. The page can scale them all.
 static float stretch=1,girth=1,crowd;
+// The middle size of everything that is not a slime. No slime is less than
+// twice as large.
+static float middle;
+static void findMiddle(void){
+ int others=0;
+ for(int i=0;i<beadCount;i++)others+=wood[i].material!=SLIME;
+ middle=0;
+ for(int i=0;i<beadCount;i++){
+  if(wood[i].material==SLIME)continue;
+  int rank=0;
+  for(int j=0;j<beadCount;j++)
+   rank+=wood[j].material!=SLIME&&(given[j]<given[i]||(given[j]==given[i]&&j<i));
+  if(rank==others/2)middle=given[i];
+ }
+}
+static float natural(int i){
+ return wood[i].material==SLIME&&given[i]<2*middle?2*middle:given[i];
+}
+static float cover(void){
+ float sum=.0001f;
+ for(int i=0;i<beadCount;i++)sum+=3.14159f*natural(i)*natural(i);
+ return sum;
+}
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
 // where 64 pieces would cover 87% of the water side by side. They cannot, so
 // a few ride on top. Fewer pieces keep that size and leave water between them.
 static float crowding(float x,float y){
- float covered=.0001f;
- for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
+ findMiddle();
+ float covered=cover();
  float most=.87f*4*x*y/covered,least=crowd*4*x*y;
  least=(least>1?least:1)*girth*girth;
  return __builtin_sqrtf(most<least?most:least);
 }
-static float radius(int i){float r=given[i]*stretch;return r<.6f?r:.6f;}
+static float radius(int i){float r=natural(i)*stretch;return r<.6f?r:.6f;}
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
  stretch=crowding(x,y);
@@ -313,7 +336,7 @@ static int pickMaterial(U *rng){
 static void carve(int i){
  Timber *b=wood+i;
  const BeadMaterial *m=materials+b->material;
- float r=given[i],depth=s((r-.16f)/.06f),large=s((r-.22f)/.08f);
+ float r=natural(i),depth=s((r-.16f)/.06f),large=s((r-.22f)/.08f);
  // Sizes and finishes count for a quarter of their real weight, so that most
  // pieces are a fair match. `weight` makes the few that are not.
  b->mass=__builtin_sqrtf(__builtin_sqrtf(r*r*(1+.85f*depth)*m->mass/.0213f))*b->weight;
@@ -330,7 +353,7 @@ static void carve(int i){
 static void voice(int i){
  Timber *b=wood+i;
  b->bodyHz*=b->lowered;b->edgeHz*=b->lowered;b->grainHz*=b->lowered;
- float size=s((given[i]-.17f)/.055f);
+ float size=s((natural(i)-.17f)/.055f);
  b->bodyHz*=1-.32f*size;
  b->edgeHz*=1-.21f*size;
  b->grainHz*=1-.12f*size;
@@ -387,7 +410,7 @@ static void populate(U key){
    p->x=distance*sine(az);p->y=distance*sine(az+.25);
    b->material=pickMaterial(&materialSeed);
    if(b->material!=MAGNET&&rand1(&heftSeed)<.065f){
-    b->material=SLIME;p->r=bounded(1.35f*p->r,.16f,.24f);
+    b->material=SLIME;p->r=bounded(2.3f*p->r,.2f,.42f);
    }
    if(b->material==MAGNET){
     b->polarity=rand1(&materialSeed)<.5f?-1:1;b->charge=1;
@@ -400,12 +423,11 @@ static void populate(U key){
   for(int k=0;k<3;k++)b->draw[k]=poolRand();
   b->weight=populated?heft(&heftSeed):1;b->lowered=b->pitchTarget=1;b->bounce=materials[b->material].bounce;
   b->last=-1;
-  carve(i);
  }
+ findMiddle();
+ for(int i=0;i<beadCount;i++)carve(i);
  voiceBowl();
- float covered=.0001f;
- for(int i=0;i<beadCount;i++)covered+=3.14159f*given[i]*given[i];
- crowd=.87f*packed*beadCount/(64*covered);
+ crowd=.87f*packed*beadCount/(64*cover());
 }
 static void bowlInit(U key){
  waterSeed=(key^0x5415b23u)|1;
