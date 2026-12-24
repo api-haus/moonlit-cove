@@ -1810,6 +1810,15 @@ function bowlShaders(g){
   for(int i=0;i<settled;i++)h=mix(min(h,.032),h,smoothstep(.45,1.12,distance(p,bubbles[i].xy)/bubbles[i].w));
   color=vec4(under+h,puff,h,0.);
  }`);
+ // The skin of the suds: small bubbles sit on large ones, thin walls part them
+ // all, and each large one is clear in the middle. Slope, height, clearness.
+ const lace=g.pass(`
+ uniform sampler2D froth;
+ void main(){
+  vec4 a=texture(froth,uv*3.),large=texture(froth,uv);
+  float clear=smoothstep(.12,.62,large.b);
+  color=vec4(.5+.42*(a.rg-.5)+.95*(large.rg-.5),mix(a.b,.45+.55*a.b,clear),clear);
+ }`);
  // How high each piece stands along the line of sight. Past its outline the
  // height falls away steeply but without a break, so a small picture will do.
  const stand=g.pass(common+`
@@ -1846,8 +1855,9 @@ function bowlShaders(g){
   gl_Position=vec4(project(b.xyz+b.w*(uv.x*U+uv.y*V)),0.,1.);
  }`);
  // Then where each ray meets the heap, and the light there.
- const trace=g.pass(common+lighting+heaped+`
+ const trace=g.pass(common+lighting+heaped+oily+`
  layout(location=1) out vec4 lie;
+ layout(location=2) out vec4 place;
  uniform sampler2D heap,stand,lather;
  uniform float tall;
  float at(vec2 p){return textureLod(heap,field(p),0.).r;}
@@ -1857,8 +1867,9 @@ function bowlShaders(g){
   vec2 lean=(eye.xy-p)/eye.z;
   // No side is so steep that the ray, falling this share of its height over
   // the heap, could pass through it.
+  place=vec4(p,0.,0.);
   float z=tall,h=0.,share=1./(1.+2.6*length(lean));
-  for(int i=0;i<14;i++){
+  for(int i=0;i<11;i++){
    h=at(p+lean*z);
    float over=z-h;
    z-=over*share;
@@ -1884,53 +1895,49 @@ function bowlShaders(g){
   vec3 c=lamp()*mix(.7,.5,night)*lit+(around*mix(.36,.62,night)+room*1.25)*(.62+.62*crease);
   // Light that sinks in comes back from the hollows a little bluer.
   c+=mix(vec3(.05,.13,.15),vec3(.07,.05,.24),night)*(1.3-crease-.5*open)*skylight;
-  color=vec4(c,on.b);
+  // Broad bands of petrol drift over the whole of it.
+  c*=.9+.2*petrol(.5+1.3*texture(grain,q*.21+.01*clock).g);
+  color=vec4(c+ultra*night*skylight*vec3(.004,.01,.025),on.b);
   lie=vec4(z,z-texture(stand,uv).r,grade);
+  vec2 v=textureLod(lather,field(q),0.).ba;
+  place=vec4(q,v*min(1.,.25/(length(v)+1e-4)));
  }`);
  // Last, bubble by bubble at full size, over water and pieces alike.
- const suds=g.pass(common+lighting+heaped+oily+`
- uniform sampler2D suds1,lie,froth,lather;
+ const suds=g.pass(common+lighting+`
+ uniform sampler2D suds1,lie,place,lace;
  void main(){
   vec4 light=texture(suds1,uv);
   if(light.a<.0015){color=vec4(0);return;}
-  vec4 on=texture(lie,uv);
-  vec2 p=plane(uv*2.-1.);
-  vec3 eye=vec3(0.,camera.yz)/camera.w;
-  p+=(eye.xy-p)/eye.z*on.x;
-  vec2 v=texture(lather,field(p)).ba;v*=.5*min(1.,.25/(length(v)+1e-4));
-  float t=clock*.41,n1=floor(t),n2=floor(t+.5),fade=abs(2.*fract(t)-1.);
-  vec4 a=texture(froth,(p-v*(fract(t)-.5)*2.)*1.7+n1*vec2(.7549,.5698)),
-       a1=texture(froth,(p-v*(fract(t+.5)-.5)*2.)*1.7+n2*vec2(.7549,.5698)+.37);
-  a=mix(a,a1,smoothstep(.3,.7,fade));
-  vec4 large=mix(texture(froth,(p-v*(fract(t)-.5)*2.)*.63+n1*vec2(.569,.7549)+.11),texture(froth,(p-v*(fract(t+.5)-.5)*2.)*.63+n2*vec2(.569,.7549)+.47),smoothstep(.3,.7,fade));
+  vec4 on=texture(lie,uv),spot=texture(place,uv);
+  vec2 p=spot.xy,v=spot.zw;
+  float t=clock*.41,n1=floor(t),n2=floor(t+.5),fade=smoothstep(.3,.7,abs(2.*fract(t)-1.));
+  vec2 p1=p-v*(fract(t)-.5),p2=p-v*(fract(t+.5)-.5);
+  vec4 a=mix(texture(lace,p1*.6+n1*vec2(.7549,.5698)),texture(lace,p2*.6+n2*vec2(.7549,.5698)+.37),fade);
   // On a steep side the skin is laid on from the side, or it would smear.
-  vec3 face=abs(normalize(vec3(on.zw,1.)));face*=face;face*=face;face/=face.x+face.y+face.z;
-  a=a*face.z+texture(froth,vec2(p.y,on.x)*1.7+.21)*face.x+texture(froth,vec2(p.x,on.x)*1.7+.63)*face.y;
-  // Small bubbles sit on large ones, and thin walls part them all.
-  a.rg=.5+.42*(a.rg-.5)+.95*(large.rg-.5)*face.z;
-  float clear=smoothstep(.12,.62,large.b)*face.z;
-  a.b=mix(a.b,.45+.55*a.b,clear);
+  vec2 lean=on.zw*on.zw;
+  float slope=lean.x+lean.y,side=slope*slope/(1.+slope*slope),steep=1./(1.+slope);
+  float fine=log2(abs(dFdx(p.x))*614.);
+  if(side>.06)a=mix(a,mix(textureLod(lace,vec2(p.x,on.x)*.6+.63,fine),textureLod(lace,vec2(p.y,on.x)*.6+.21,fine),lean.x/slope),side);
+  float clear=a.a,h=a.b;
   // Thin suds come apart into single bubbles, and so does their edge
   // against a piece.
-  float cover=smoothstep(.0,.3,light.a*20.-1.1*(1.-a.b))*smoothstep(-.003,.006,on.y+.018*(a.b-.6));
+  float cover=clamp(67.*light.a-3.7*(1.-h),0.,1.)*clamp(.33+110.*on.y+2.*(h-.6),0.,1.);
   if(cover<=0.){color=vec4(0);return;}
-  float steep=1./(1.+dot(on.zw,on.zw));
-  vec3 n=normalize(vec3((a.rg*2.-1.)*.85*steep-.35*on.zw,1.));
-  float facing=max(0.,dot(n,normalize(eye-vec3(p,0.))));
-  vec3 c=light.rgb*(.5+.6*max(0.,dot(n,SUN)))*(.66+.42*smoothstep(0.,.5,a.b))*mix(1.14,.74,clear)*mix(.86,1.15,night);
-  // Each cap is a film: colour runs round its rim, and the lamp sits on top.
-  float skin=pow(1.-facing,1.5);
-  float drift1=texture(grain,p*.21+.01*clock).g;
-  c*=.9+.2*petrol(.5+1.1*drift1+.3*a.a);
-  c+=light.rgb*(petrol((.35+.7*a.a+.5*drift1)*(.45+.55*facing))-.3)*skin*1.2*steep;
-  vec3 h=normalize(SUN+normalize(eye-vec3(p,0.)));
-  c+=lamp()*.8*smoothstep(.985,.997,dot(n,h))*a.b;
-  c+=window(reflect(vec3(0.,0.,-1.),normalize(vec3((large.rg*2.-1.)*.8,1.))),.05)*.07*clear;
-  c*=.72+.28*smoothstep(0.,.05,on.y);
-  c+=ultra*night*skylight*vec3(.02,.05,.12)*skin;
+  vec3 n=normalize(vec3((a.rg-.5)*1.7*steep-.35*on.zw,1.));
+  float skin=1.-max(0.,dot(n.yz,camera.yz));
+  vec3 c=light.rgb*((.5+.6*max(0.,dot(n,SUN)))*(.66+.42*min(1.,2.*h))*(1.14-.4*clear)*mix(.86,1.15,night));
+  // Each cap is a film: colour runs round its rim, and the lamp's window is
+  // mirrored on the large ones.
+  vec3 round1=fract((.4+.75*a.r+.3*h)*(1.-.5*skin)*vec3(1.538,1.852,2.222))-.5;
+  c+=light.rgb*((.7-4.*round1*round1)*skin*1.3*steep);
+  vec3 r=vec3(2.*n.z*n.xy,2.*n.z*n.z-1.);
+  float ahead=dot(r,SUN);
+  vec2 box=clamp(vec2(6.,3.6)-20.*abs(vec2(dot(r,RIGHT),dot(r,UP)))/max(.05,ahead),0.,1.);
+  c+=lampHue*(.5*box.x*box.y*clear);
+  c*=.72+.28*min(1.,20.*max(0.,on.y));
   // What is just under the skin shows through it.
-  float thick=min(on.y,light.a);
-  color=vec4(stored(c),cover*(1.-(.5+.3*clear)*exp(-(24.-10.*clear)*thick)));
+  float thin=1./(1.+(14.-6.*clear)*max(0.,min(on.y,light.a)));
+  color=vec4(stored(c),cover*(1.-(.5+.3*clear)*thin*thin));
  }`);
  // Large bubbles, in the foam and in the air: a film that is clear in the
  // middle, mirrors the sky at the brink on both its faces, and runs through
@@ -2019,5 +2026,5 @@ function bowlShaders(g){
   }
   color=vec4(sum,1.-clear);
  }`);
- return {slimes,soaps,glows,wisp,bubble,froth,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

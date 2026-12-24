@@ -233,7 +233,7 @@ async function createBowlView(canvas){
   const scan=g.sheet(...picture);
   tile('wear',side,{scan});g.release(scan)
  }
- tile('cells',512);tile('foam',1024);tile('flakes',512);tile('froth',1024);scuff(1,new Uint8Array(1),1,1);
+ tile('cells',512);tile('foam',1024);tile('flakes',512);tile('froth',1024);tile('lace',1024);scuff(1,new Uint8Array(1),1,1);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
  params.rims=g.target(128,crowd);
@@ -287,7 +287,7 @@ async function createBowlView(canvas){
    room('veil',Math.ceil(w/6),Math.ceil(h/6));
    room('stand',Math.ceil(w/3),Math.ceil(h/3));
    if(params.suds1?.w!==Math.ceil(w/3)||params.suds1.h!==Math.ceil(h/3)){
-    g.release(params.suds1);g.release(params.lie);[params.suds1,params.lie]=g.layers(2,Math.ceil(w/3),Math.ceil(h/3))
+    g.release(params.suds1);g.release(params.lie);g.release(params.place);[params.suds1,params.lie,params.place]=g.layers(3,Math.ceil(w/3),Math.ceil(h/3))
    }
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
    room('under',Math.ceil(w*.27),Math.ceil(h*.27),'RGBA16F',true)
@@ -305,7 +305,7 @@ async function createBowlView(canvas){
    before=fluid.pixels.slice();between=fluid.pixels.slice();
    foam=createSuds(bounds,cells,foam);params.reach=foam.reach;
    params.bubbles=new Float32Array(4*foam.mostBubbles);params.moods=new Float32Array(4*foam.mostBubbles);
-   room('swirl',3*fluid.w,3*fluid.h);room('heap',3*foam.w,3*foam.h);
+   room('swirl',3*fluid.w,3*fluid.h);room('heap',2*foam.w,2*foam.h);
    if(params.flow?.w!==fluid.w||params.flow.h!==fluid.h){
     g.release(params.flow);params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F');
     g.release(params.lather);params.lather=g.texture(foam.w,foam.h,null,false,'RGBA16F')

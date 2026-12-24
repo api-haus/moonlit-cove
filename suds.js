@@ -102,7 +102,7 @@ function createSuds(bounds,cells,old){
   if(tallest>.05&&bubbles.length<mostBubbles&&settled<7&&Math.random()<.9*dt){
    for(let tries=0;tries<8;tries++){
     const x=(2*Math.random()-1)*.92*bx,y=(2*Math.random()-1)*.9*by,here=deep(x,y),r=.05+.11*Math.random()**1.6;
-    if(here<.04||here>.5||bubbles.some(b=>Math.hypot(b.x-x,b.y-y)<1.1*(b.full+r)))continue;
+    if(here<.04||here>.32||bubbles.some(b=>Math.hypot(b.x-x,b.y-y)<1.1*(b.full+r)))continue;
     bubbles.push({x,y,z:0,r:0,full:r,age:0,life:7+12*Math.random(),burst:0,aloft:false,own:Math.random(),shake:0});break
    }
   }

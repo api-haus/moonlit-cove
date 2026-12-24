@@ -35,7 +35,9 @@ Past 22 pieces the bowl packs, and pieces lean on each other all the time. The s
 
 Pieces past 22 also grow towards the size at which 64 would cover 87% of the water. Fewer pieces keep that size, so 58 cover 79% and leave water between them.
 
-Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change.
+Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change. Foam that fills the pool washes over the rim and dissolves in the lagoon.
+
+One piece in eleven is dealt as glow plastic and one in twenty as a nightlight.
 
 Slimes are dealt at least twice the middle size of the other pieces, by `fatten` in [`bowl.h`](../bowl.h). After that they take any size, like the rest.
 

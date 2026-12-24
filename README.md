@@ -17,7 +17,7 @@ An endless island nocturne. The browser plays a small C instrument as WebAssembl
 
 ### The bowl
 
-Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon, by day or under ultraviolet lamps at night. Everything in it is yours to touch.
+Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon, by day or under ultraviolet lamps at night. Sun and moon move, and when the moon is down only what glows lights the water. Everything in it is yours to touch.
 
 | Do this | To |
 | --- | --- |
