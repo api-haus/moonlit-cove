@@ -212,7 +212,7 @@ async function createBowlView(canvas){
  params.atlas=[1024,512];
  params.beacons=new Float32Array(32);params.beams=new Float32Array(24);
  [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
- const worn=[],dealt={key:''};let laid='',turn=0,slice=0,phase=2,lastSolve=0;
+ const worn=[],dealt={key:''};let laid='',turn=0,slice=0,phase=3,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
   // canvas pixels, light side, light Hz, fluid side, fluid Hz
@@ -247,6 +247,7 @@ async function createBowlView(canvas){
    canvas.width=w;canvas.height=h;
    scene=frame.resize(w,h);params.resolution=[w,h];
    room('contacts',Math.ceil(w/3),Math.ceil(h/3));
+   room('mirror',Math.ceil(w/6),Math.ceil(h/6));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
    room('veil',Math.ceil(w/6),Math.ceil(h/6));
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
@@ -258,7 +259,7 @@ async function createBowlView(canvas){
    const stretch=old.map((v,i)=>extent*v/(bounds[i]*(params.extent||extent)));
    carry('irradiance',n,stretch);carry('glow',1.5*n,stretch);
    if(n!==params.lightSize){hrc?.dispose();hrc=createRadiance(g,n,programs)}
-   phase=2
+   phase=3
   }
   if(!fluid||cells!==fluid.cells||reshaped){
    fluid=createBowlFlow(bounds,cells,fluid);
@@ -432,12 +433,12 @@ async function createBowlView(canvas){
   g.draw(shader.rim,params.rims,params);
   const hz=still?4:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
-   const cold=!lastLight||now-lastLight>=350,stage=hz<60||cold?undefined:phase=(phase+1)%3;
+   const cold=!lastLight||now-lastLight>=350,stage=hz<60||cold?undefined:phase=(phase+1)%4;
    if(!stage){params.feedbackAge=cold?0:(now-lastSolve)*.001;lastSolve=now}
    params.radiance=hrc.update(shader.medium,params,stage);
-   if(stage===undefined||stage===2)g.draw(shader.integrate,params.irradiance,params);
-   // A solve takes three frames. Blend towards each one, so light never steps.
-   if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,stage===undefined?1:.45)}
+   if(stage===undefined||stage===3)g.draw(shader.integrate,params.irradiance,params);
+   // A solve takes four frames. Blend towards each one, so light never steps.
+   if(!cold){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,stage===undefined?1:.36)}
    g.draw(shader.glow,params.glow,params);
    gl.disable(gl.BLEND);
    lastLight=now
@@ -449,6 +450,10 @@ async function createBowlView(canvas){
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.enable(gl.BLEND);
    g.draw(shader.contact,params.contacts,params,params.count);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.mirror.fb);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   g.draw(shader.mirror,params.mirror,params,params.count);
+   gl.blendFunc(gl.ONE,gl.ONE);
    gl.disable(gl.BLEND)
   }
   if(params.half1!==1){

@@ -488,6 +488,26 @@ function bowlShaders(g){
   gl_Position=vec4((b.xy+uv*b.w*2.4)/bounds,0.,1.);
  }`);
 
+ // The pieces as the water mirrors them, looked down on, at a sixth of the
+ // resolution. A wave picks its image out of this by where it looks.
+ const mirror=g.pass(common+lighting+`
+ flat in vec4 hue,at;
+ void main(){
+  float d=dot(uv,uv);
+  if(d>1.){color=vec4(0);return;}
+  vec3 n=vec3(uv,sqrt(1.-d));
+  float cover=smoothstep(1.,.6,d);
+  vec3 c=hue.rgb*(lamp()*1.7*max(0.,dot(n,SUN))+diffuse(at.xy+uv*at.w)*.8+.12+2.2*hue.a);
+  color=vec4(c,1.)*cover;
+ }`,common+`
+ out vec2 uv;
+ flat out vec4 hue,at;
+ void main(){
+  at=sphere(gl_InstanceID);
+  hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,step(10.5,finish(gl_InstanceID).x));
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  gl_Position=vec4((at.xy+uv*at.w)/bounds,0.,1.);
+ }`);
  // Light inside the water, at a quarter of the resolution. Each step looks back up along
  // the lamp to the surface, so a piece casts a shaft of shade through the
  // depth and the caustic net hangs from the surface in curtains.
@@ -599,7 +619,7 @@ function bowlShaders(g){
   color=vec4(c,1.);
  }`,g.behind);
  const water=g.pass(common+lighting+`
- uniform sampler2D contacts,under,skin,foam;
+ uniform sampler2D contacts,under,skin,foam,mirror;
  // Foam is carried by the flow, and swapped for a fresh patch before it
  // stretches. Each patch is turned and set down somewhere else. The flow has
  // to be read smoothly: a crease in it would draw its grid into the foam.
@@ -638,7 +658,15 @@ function bowlShaders(g){
   float fresnel=.03+.6*smoothstep(.1,.34,1.-max(0.,dot(eye,steep)));
   float toward=max(0.,dot(r,SUN));
   vec3 room=mix(vec3(.45,.95,1.15),vec3(.1,.22,1.05),night)*(.5+.5*r.y*r.y)+.5*lamp()*smoothstep(.84,1.,toward);
-  c=mix(c,room,fresnel*.75);
+  // The sky is not even, so a slope shows where it looks.
+  float veiled=.5+.3*sin(7.*r.x+2.*p.y+.2*clock)*sin(9.*r.y-1.7*p.x);
+  c=mix(c,room*(.35+1.3*smoothstep(.3,.72,veiled)),fresnel*.75);
+  // The pieces in the waves: follow the mirrored ray to half their height.
+  if(fresnel>.031){
+   vec4 image=textureLod(mirror,tank(p+r.xy/max(.35,r.z)*.2),0.);
+   float shown=min(.9,2.2*(fresnel-.03));
+   c=c*(1.-image.a*shown)+image.rgb*shown;
+  }
   c+=lamp()*(.05*pow(toward,14.)+1.9*smoothstep(.9905,.9945,toward)+.22*smoothstep(.955,.968,toward))*(1.-.6*min(1.,wet.r));
   // What comes along the water from where the wave looks.
   vec3 near=diffuse(p+tilt*.12+r.xy*.12),there=diffuse(p);
@@ -959,7 +987,7 @@ function bowlShaders(g){
  // Wood, polished balls, marbles and cut stones share what water does to them
  // and little else. Each gets a program of its own, as one would slow the
  // others: what a program holds costs every pixel, used or not.
- const outline=placed+`
+ const outline=(own='',more='')=>placed+own+`
  uniform float soft;
  uniform int first;
  void main(){
@@ -975,7 +1003,7 @@ function bowlShaders(g){
   // Where the line of sight through this corner passes the centre.
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
-  at=vec2(dot(o,U),dot(o,V));
+  at=vec2(dot(o,U),dot(o,V));${more}
  }`;
  const piece=sort=>g.pass(surface+`const bool WOOD=${sort===0},MARBLE=${sort===2},CUT=${sort===3};`+worn+`
  uniform vec2 atlas;
@@ -1382,7 +1410,7 @@ function bowlShaders(g){
   }
 
   color=vec4(stored(c),cover);
- }`.replaceAll('GELSIDE',gelSide).replaceAll('DYESIDE',dyeSide),outline);
+ }`.replaceAll('GELSIDE',gelSide).replaceAll('DYESIDE',dyeSide),outline());
  // A slime: a solid of revolution whose squared width is a cubic in its height,
  // so a ray meets it where a cubic is zero. The same few lines find where light
  // enters, and after it bends, where it leaves. Its space has the foot at the
@@ -1515,7 +1543,7 @@ function bowlShaders(g){
   c=mix(c,c*.4+near*.5+col*.12,smoothstep(line+.03,line-.05,p.y));
   c+=cool*exp(-sq((p.y-line)*32.))*(.35+.65*max(0.,.6-.4*n.x))*.6;
   color=vec4(stored(c),cover);
- }`,outline.replace(' void main(){',gelled.replaceAll('IO','out')+' void main(){').replace(/\}$/,`
+ }`,outline(gelled.replaceAll('IO','out'),`
   jelly=texelFetch(pieces,ivec2(bead,18),0);
   own=wish.x*2.399;
   // It leans back a little, so that the eye sees over its shoulders.
@@ -1524,8 +1552,7 @@ function bowlShaders(g){
   B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
   across=U*B*fit;down=V*B*fit;foot=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);
   lampward=normalize(SUN*B);
-  hot=pow(shade.rgb,vec3(.7));rind=-log(clamp(shade.rgb,.015,.93))*.55;
- }`));
+  hot=pow(shade.rgb,vec3(.7));rind=-log(clamp(shade.rgb,.015,.93))*.55;`));
  // Mist over the bowl, at a quarter of the resolution. It is five sheets that
  // hang at five heights and slide past each other as the eye would see them.
  // Billows are carved out of broad banks by finer ones, each sheet shades
@@ -1568,5 +1595,5 @@ function bowlShaders(g){
   }
   color=vec4(sum,1.-clear);
  }`);
- return {slimes,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
+ return {slimes,mist,...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }
