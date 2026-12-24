@@ -50,7 +50,7 @@ const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [ornamentKind]:['#c2101f','#d9a021','#0f7a3d','#1c3fb0','#c9ccd4','#8a1f8f','#e06a1c']};
 // What a slime wears when nobody has chosen: 0 nothing, 1 a top hat, 2 a
 // Santa hat.
-const hatOf=({kind,hat,look})=>kind!==slimeKind||hat===-2?0:hat>=1?hat:[1,2,0,2,1,0,2][look%7];
+const hatOf=({kind,hat,look})=>kind!==slimeKind||hat===-2?0:hat>=1?hat:[1,2,0,2,1,0,0][look%7];
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
 // chosen, most wood, all lacquer and some stone is, and its number decides.
 // Stone is cut as often as not, wood seldom.

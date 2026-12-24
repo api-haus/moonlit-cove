@@ -42,7 +42,7 @@ function createSandbox({host,water,toys,controls,playing}){
  }
  // One in three stands out, half of those light and half heavy.
  const heft=(kind=Math.random(),much=Math.random())=>kind<.16?.32+.25*much:kind>.84?1.9+1.3*much:.86+.3*much;
- const newcomer=(kind,x,y)=>({kind,x,y,r:(kind===slimeKind?2.6:1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
+ const newcomer=(kind,x,y)=>({kind,x,y,r:(kind===slimeKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
  function anywhere(){
   const [w,h]=water.size();
   return newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85))
