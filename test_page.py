@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p.mouse.click(120,round(790*.70))
     p.wait_for_function("mode==='live'||id('error').textContent")
     assert run("mode==='live'"),p.inner_text('#error')
-    assert run("world.level===21 && Math.abs(session.output.gain.value-Math.pow(.21,1.28))<1e-6")
+    assert run("world.level===67 && Math.abs(session.output.gain.value-Math.pow(.67,1.28))<1e-6")
     assert run("seconds()===0 && surf()===.19 && session.node.channelCount===2")
     first=run("session.seed")
     run("""()=>{
