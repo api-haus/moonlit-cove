@@ -16,8 +16,8 @@ instrument = """
 window.stats={draw:[],poses:[],tiers:[],strokes:[],grabs:[]};
 const draw=WebGL2RenderingContext.prototype.drawArraysInstanced;
 WebGL2RenderingContext.prototype.drawArraysInstanced=function(...args){
- // The shore, 24 corners of it, is laid over the pool once in a frame.
- if(this.canvas.id==='lagoon' && args[2]===24 && this.isEnabled(this.BLEND) && this.getParameter(this.BLEND_SRC_RGB)===this.SRC_ALPHA){
+ // The shore, 24 corners of it, is laid over the pool once in a frame, behind the pieces.
+ if(this.canvas.id==='lagoon' && args[2]===24 && this.isEnabled(this.BLEND) && this.isEnabled(this.DEPTH_TEST) && this.getParameter(this.BLEND_SRC_RGB)===this.SRC_ALPHA){
   stats.draw.push(performance.now());stats.tiers.push(this.canvas.dataset.quality);
  }
  return draw.apply(this,args)

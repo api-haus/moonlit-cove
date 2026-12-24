@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 FILL = int(os.environ.get('FILL', 4))
 MARK = os.environ.get('MARK', '-1')  # MARK=6+i%6 gives each ball a carved mark
-KIND = os.environ.get('KIND', 'i%16==7?11:i%16==3?13:i%32==21?14:i%11')  # KIND=9 fills the bowl with every gem in turn
+KIND = os.environ.get('KIND', 'i%16==7?11:i%16==3?13:i%32==21?14:i%16==12?15:i%8==1?16:i%11')  # KIND=9 fills the bowl with every gem in turn
 PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
 const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,snow:1,fairy:1,sparkle:1,hour:HOUR,zoom:ZOOM};
