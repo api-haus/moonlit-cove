@@ -506,7 +506,7 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  b->release=(.004f+.013f*p->r/(.07f+tangent))*sr;
  foam+=.045f*power;
  // A slime squelches.
- if(b->material==SLIME)detach(screenPan(p->x,p->y),2.4f+6*p->r,1.1f*power,.1f,0);
+ if(b->material==SLIME)detach(screenPan(p->x,p->y),2.4f+6*p->r,.45f*power,.1f,0);
  if(wall){lip+=soft;lipPan=screenPan(p->x,p->y);lipDepth=p->y/halfY;}
 }
 #ifdef CHECK

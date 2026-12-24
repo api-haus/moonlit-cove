@@ -96,7 +96,7 @@ void beadNudge(int i,float x,float y,int gulp){
  if(i<0||i>=beadCount)return;
  Timber *b=wood+i;
  if(!b->still&&i!=grabbed){b->dx+=x/b->mass;b->dy+=y/b->mass;}
- if(gulp)say(i,MLEM,.34f,.95f+.15f*slimeRand(),.9f);
+ if(gulp)say(i,NUM,.24f);
  else knock(i,.12f+.9f*__builtin_sqrtf(x*x+y*y),0,0,0);
 }
 void shakeBowl(float force){

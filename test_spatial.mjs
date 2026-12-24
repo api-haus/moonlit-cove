@@ -88,7 +88,8 @@ for(let tick=0;tick<3600;tick++){
 }
 assert(different&&flips>0&&flat.magnetContacts()===switched.magnetContacts());
 console.log('Identical positions and magnet timing across view switches',flips,'flips');
-// A slime flung over the rim yeets, a gently pushed one does not, and one that swallows says mlem.
+// A slime flung over the rim sighs, a gently pushed one coos, and one that swallows hums.
+// They lull to sleep: no sound is sudden, bright, or louder for a harder throw.
 {
  const said=act=>{
   const e=new WebAssembly.Instance(kernel).exports;
@@ -98,10 +99,28 @@ console.log('Identical positions and magnet timing across view switches',flips,'
   for(let n=0;n<48000*3;n+=128){e.render(128);if(e.saying())words.add(e.saidWord())}
   return [...words]
  };
- const [YEET,WHEE,MLEM]=[0,1,2];
- assert.deepEqual(said(e=>e.probeCry(0,4,-1)),[YEET]);
- assert([WHEE,MLEM].includes(said(e=>e.probeCry(0,.5,-1))[0]));
- assert.deepEqual(said(e=>e.beadNudge(0,.1,0,1)),[MLEM]);
+ const [PURR,COO,SIGH,NUM]=[0,1,2,3];
+ assert.deepEqual(said(e=>e.probeCry(0,4,-1)),[SIGH]);
+ assert.deepEqual(said(e=>e.probeCry(0,.5,-1)),[COO]);
+ assert.deepEqual(said(e=>e.beadNudge(0,.1,0,1)),[NUM]);
  assert.deepEqual(said(e=>e.beadNudge(0,.1,0,0)),[]);
+ const calm=(speed,word)=>{
+  const e=new WebAssembly.Instance(kernel).exports,rate=48000,part=480,loud=[];
+  e.bowlPopulation(1,1,0,0);e.init(rate,82487,.6,0);e.bounds(1,1);e.bowl(1);e.beadShape(0,11,.3,1,-1,0,0);e.probeCry(0,speed,word);
+  let peak=0,low=0,bright=0,all=0;
+  while(e.saying()&&loud.length<800){
+   e.utterProbe(part);
+   let power=0;
+   for(const v of new Float32Array(e.memory.buffer,e.buffer(),part)){peak=Math.max(peak,Math.abs(v));low+=.23*(v-low);bright+=(v-low)**2;all+=v*v;power+=v*v}
+   loud.push(power)
+  }
+  // Four parts hold one beat of the purr.
+  const swell=loud.slice(4).map((_,i)=>Math.sqrt(loud[i]+loud[i+1]+loud[i+2]+loud[i+3])),top=Math.max(...swell);
+  const rise=(swell.findIndex(v=>v>.9*top)-swell.findIndex(v=>v>.1*top))*part/rate;
+  assert(rise>.25,`word ${word} swells in ${rise} s`);assert(bright/all<.05,`word ${word} is bright: ${bright/all}`);
+  return peak
+ };
+ for(const word of [PURR,COO,SIGH,NUM])calm(0,word);
+ assert(calm(9,-1)<=1.1*calm(1.3,-1));assert(calm(9,-1)<=1.1*calm(.3,-1));
  console.log('PASS slime voices')
 }
