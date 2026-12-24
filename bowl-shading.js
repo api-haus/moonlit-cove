@@ -511,7 +511,7 @@ function bowlShaders(g){
   color=vec4(rise+.06*f.rg+calm*wave.xy,.5+1.6*wave.z+1.4*f.b,f.a);
  }`,g.behind);
 
- // All that lies below, at two fifths of the resolution: the refraction softens it anyway.
+ // All that lies below, at about a third of the resolution: the refraction softens it anyway.
  const under=g.pass(common+lighting+`
  uniform sampler2D contacts,volume,skin,coast;
  uniform int half1;
@@ -917,6 +917,14 @@ function bowlShaders(g){
   bool rest=style.x==9.||(half1>=0&&(bead&1)!=half1);
   gl_Position=rest?vec4(2.,2.,2.,1.):vec4((card.xy+card.z*(corner*.5+.5))/atlas*2.-1.,0.,1.);
  }`);
+ // Wear on a surface, from one map of heights: how much there is, and which
+ // way it falls. Everything the wear does follows from these three numbers.
+ const worn=`
+ uniform sampler2D wear;
+ vec3 worn(vec2 q){
+  float h=texture(wear,q).r;
+  return vec3(h,texture(wear,q+vec2(.003,0.)).r-h,texture(wear,q+vec2(0.,.003)).r-h);
+ }`;
  // The loop over the facets, written out: a direction, how far A and B reach
  // along it, and the depth of its cut.
  const ways=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1],[-1,1,1],[1,-1,1],[-1,-1,1]];
@@ -924,9 +932,10 @@ function bowlShaders(g){
   const size=1/Math.hypot(...way),along=v=>'('+way.map((x,k)=>x?(x>0?'+':'-')+v+'.'+'xyz'[k]:'').join('')+')*'+size.toFixed(5);
   return body(`vec3(${way.map(x=>(x*size).toFixed(5))})`,along('A'),along('B'),`W${i>>2}.${'xyzw'[i&3]}`)
  }).join('\n  ');
- // Balls and cut stones share all that water does to them and nothing else.
- // Each gets a program of its own, as the one would slow the other.
- const piece=stone=>g.pass(surface+`const bool CUT=${stone};`+`
+ // Wood, polished balls, marbles and cut stones share what water does to them
+ // and little else. Each gets a program of its own, as one would slow the
+ // others: what a program holds costs every pixel, used or not.
+ const piece=sort=>g.pass(surface+`const bool WOOD=${sort===0},MARBLE=${sort===2},CUT=${sort===3};`+worn+`
  uniform vec2 atlas;
  uniform sampler2D gels,dyes,glaze,shine,image;
  // Wisps of a twisted ribbon of colour cast into a marble, and how much of
@@ -1047,8 +1056,11 @@ function bowlShaders(g){
   vec4 heart=stoneRow(4),band=stoneRow(5),rind=stoneRow(6),milk=stoneRow(7);
   vec3 d=-cross(Lu,Lv),back,inner;
   float mine=own(n),unused,pixel=fwidth(near);
+  // Scratches and prints on this face.
+  vec3 flat1=abs(n),mar=flat1.z>max(flat1.x,flat1.y)?worn(o.xy*.45+mine):flat1.x>flat1.y?worn(o.yz*.45+mine):worn(o.zx*.45+mine);
+  vec3 fall=flat1.z>max(flat1.x,flat1.y)?vec3(mar.yz,0.):flat1.x>flat1.y?vec3(0.,mar.yz):vec3(mar.z,0.,mar.y);
   // Each face swells a little, so that lamps slide over it.
-  vec3 m=normalize(n+rind.w*sin(o*vec3(9.,8.,7.)+6.28*vec3(mine,fract(mine*7.),fract(mine*31.))));
+  vec3 m=normalize(n-.5*fall+rind.w*sin(o*vec3(9.,8.,7.)+6.28*vec3(mine,fract(mine*7.),fract(mine*31.))));
   vec3 way=refract(d,m,bend);
   float run=through(o,way,back);
   // The heart is the same crystal, smaller and set another way.
@@ -1073,14 +1085,15 @@ function bowlShaders(g){
   float across=.15*far-dot(back,lampward),crescent=smoothstep(.15,.75,across)*(1.-smoothstep(.85,1.05,across));
   vec3 clear=tint*(beyond(home,room*leave)*(.14+.9*far*far+1.3*smoothstep(.45,.95,gather))+.3*crescent*lit)*mix(1.,.45+1.1*its,held)*1.15;
   vec3 wandered=pow(tint,vec3(.55))*milk.rgb*(lit*(.05+.24*sq(max(0.,.45+.55*dot(m,lampward))))+glow1*.35);
-  vec3 c=mix(clear,wandered,1.-exp(-milk.w*run));
+  // Where the skin is worn, more of the light is scattered.
+  vec3 c=mix(clear,wandered,1.-exp(-milk.w*run-.5*mar.x));
   c+=blush*(lit*.38+glow1*.3)*fed*pow(tint,vec3(.45))*(.28+1.6*pow(max(0.,dot(reflect(way,inner),lampward)),12.));
   // The violet lamp wakes a glow of the stone's own colour.
   c+=night*ultra*wish.w*(.1*key.b+.3*dot(glow1,vec3(.1,.2,.7)))*pow(tint,vec3(.7))*milk.rgb*(.05+.8*far*far+.9*held*face*its);
   float facing=max(0.,-dot(d,m)),fresnel=.06+.94*pow(1.-facing,5.);
   vec3 mirror=reflect(d,m);
   // Faces turned from the lamp stand darker, and give the stone its form.
-  c=c*(1.-fresnel)*(.5+.75*max(0.,dot(m,lampward)))*(1.+.25*exp(-10.*near))+beyond(home,room*mirror)*fresnel*1.6;
+  c=c*(1.-fresnel)*(.5+.75*max(0.,dot(m,lampward)))*(1.+.25*exp(-10.*near))+beyond(home,room*mirror)*fresnel*(1.6-mar.x)+lit*mar.x*(.02+.6*smoothstep(.97,1.,dot(normalize(mirror-3.*fall),lampward)));
   c+=lit*step(mine,.25)*.5*smoothstep(.9,.985,dot(mirror,lampward));
   // A hair of light along each edge.
   float hair=(1.-smoothstep(0.,.006+1.2*pixel,near))*min(1.,.016/(.016+pixel));
@@ -1103,7 +1116,7 @@ function bowlShaders(g){
   return film*light*shut;
  }
  void main(){
-  int kind=int(style.x);
+  int kind=MARBLE?7:CUT?9:int(style.x);
   float seat=key.a;
   vec3 E=cross(U,V),Le=cross(Lu,Lv),ball,c;
   float dist=dot(at,at),cover;
@@ -1133,15 +1146,23 @@ function bowlShaders(g){
   vec3 stand=standing(ball,ragged);
   float level=stand.x,high=stand.y,froth=stand.z,lap=level-ball.z;
   if(!CUT){
-   vec3 n=ball,local=at.x*Lu+at.y*Lv+sqrt(1.-dist)*Le,base=shade.rgb,deep=vec3(0);
-   vec2 spot=(card.xy+card.z*.5+at*(card.z*.5-2.))/atlas;
+   vec3 local=at.x*Lu+at.y*Lv+sqrt(1.-dist)*Le,base=shade.rgb,deep=vec3(0);
+   float soaked=smoothstep(-.03,.09,high-ball.z);
+   // Water fills the scratches.
+   vec3 mar=worn(local.xy/(1.+abs(local.z))*.42+wish.x*vec2(.37,.61))*(1.-.75*soaked);
+   vec3 fall=vec3(mar.yz,0.);fall-=local*dot(fall,local);
+   vec2 lean=vec2(dot(fall,Lu),dot(fall,Lv));
+   vec3 n=normalize(ball-.05*(lean.x*U+lean.y*V));
+   // Mirror images break where the skin does.
+   vec2 seen=at-.12*lean;seen*=min(1.,inversesqrt(max(.01,dot(seen,seen))));
+   vec2 spot=(card.xy+card.z*.5+seen*(card.z*.5-2.))/atlas;
    vec4 K=textureLod(glaze,spot,0.),S,I=textureLod(image,spot,0.);
    vec4 around=tent(spot,atlas);
    S=.5*(textureLod(shine,around.xy,0.)+textureLod(shine,around.zw,0.));
    vec3 key=key.rgb;
    vec4 fleck=flecks(local);
-   float soaked=smoothstep(-.03,.09,high-ball.z),plain=max(0.,dot(local,sun))*S.a,lit=plain,open=S.a,whole=1.,gloss=1.,shone=0.;
-   if(kind<5){
+   float plain=max(0.,dot(local,sun))*S.a,lit=plain,open=S.a,whole=1.,gloss=1.,shone=0.;
+   if(WOOD){
     // Growth rings about a pith that runs off centre through the ball.
     vec2 pith=local.xz+vec2(.42,.23)+.16*(fleck.rg-.5)+.05*sin(2.*local.y);
     float ring=length(pith)*(kind==3?7.5:6.)+1.1*fleck.g,late=fract(ring);
@@ -1160,7 +1181,7 @@ function bowlShaders(g){
     deep+=pole*mark*(.12+.5*night);
     }else base*=kind==6?.4:.1;
    // Bored through. Look down the hole to the wall the ray would meet.
-   if(kind<5&&int(wish.x)%3!=1){
+   if(WOOD&&int(wish.x)%3!=1){
     vec3 axis=normalize(vec3(.29+.18*sin(wish.x*4.),.2*cos(wish.x),1.));
     float bore=length(cross(local,axis)),hole=1.-smoothstep(.15,.17,bore);
     if(hole>0.){
@@ -1180,7 +1201,7 @@ function bowlShaders(g){
    // Pores and droplets, on a map of the piece folded at its equator.
    vec2 skin1=local.xy/(1.+abs(local.z));
    vec2 shift=sun.xy*.012;
-   float porous=kind<5?1.:kind==5||kind==6?.55:0.;
+   float porous=WOOD?1.:kind==5||kind==6?.55:0.;
    skin1+=.11*(fleck.rg-.5);
    float open1=smoothstep(.4,.62,fleck.g),open2=smoothstep(.62,.42,fleck.r);
    float pit=bubble(skin1*8.)*.8*open1,fine=bubble(skin1*19.+.4)*.55*open2;
@@ -1216,23 +1237,30 @@ function bowlShaders(g){
     deep=mix(deep,vec3(0),edge)+edge*(hue*glow+.12*sq(glow));
     deep+=(1.-edge)*whole*hue*pow(max(0.,1.+3.7*min(0.,d)),2.5)*violet*.3*night*ultra*wish.w;
     // Gel is glossier than what it lies on, and hides the light inside.
-    S.rgb*=kind<5?1.+edge*(1.-soaked):1.-.6*edge*float(kind<8);
+    S.rgb*=WOOD?1.+edge*(1.-soaked):1.-.6*edge*float(kind<8);
     }
    }
    // Neighbours in the mirror. Dull skins blur their outline, wet ones do not.
-   float blurred=max(.75*fwidth(I.a),(kind<7?.5:.04)*(1.-.9*soaked));
+   float blurred=max(.75*fwidth(I.a),(kind<7?.5:.04)*(1.-.9*soaked)+.3*mar.x);
    S.rgb+=I.rgb*smoothstep(-blurred,blurred,I.a);
-   if(kind==7){
+   if(MARBLE){
     float grazing=pow(1.-dot(n,E),3.);
     vec3 clear,R=ribbon(local,refract(-Le,local,.68),diffuse(b.xy+ball.xy*b.w)*.25+.01,clear);
     S.rgb=S.rgb*mix(clear,vec3(1.),grazing)+R*(1.-grazing);
    }
    // The lamp's own reflection is drawn here, where its corners stay sharp.
-   if(dot(n,shiny)>.95){
+   if(dot(ball,shiny)>.94){
     vec3 skin=coating(kind,soaked);
     float facing=dot(n,E);
-    S.rgb+=window(2.*facing*n-E,skin.y)*open*(skin.x+(1.-skin.x)*pow(1.-facing,5.))*skin.z;
+    S.rgb+=window(2.*facing*n-E,skin.y+.12*mar.x)*open*(skin.x+(1.-skin.x)*pow(1.-facing,5.))*skin.z*(1.-.65*mar.x);
+    // Hairs that happen to face the lamp shine in rings about it.
+    float hair=dot(normalize(ball-1.6*(lean.x*U+lean.y*V)),shiny);
+    S.rgb+=key*open*mar.x*sq(smoothstep(.93,1.,hair))*(kind<7?.05:.16);
    }
+   // Worn metal and glaze lose their mirror to a dull bloom.
+   S.rgb*=1.-(kind==10?.45:.25)*mar.x;
+   base+=mar.x*(kind==10?.16:.03)*(1.-coat.a*.5);
+   deep+=night*ultra*mar.x*K.a*vec3(.004,.03,.05);
    c=base*max(vec3(0),K.rgb+key*(lit-plain))+deep+S.rgb*gloss+shone*lit*key*.35;
   }
   vec3 near1=vec3(0),dir=-E;
@@ -1288,5 +1316,5 @@ function bowlShaders(g){
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
  }`);
- return {...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,beads:piece(false),gems:piece(true),contact,medium,integrate}
+ return {...shoreShaders(g,common,lighting),carry,under,cards,ground,cells,foam,swirl,rim,glow,gel,water,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,medium,integrate}
 }

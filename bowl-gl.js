@@ -65,6 +65,16 @@ function bowlGL(gl){
   if(repeat)gl.generateMipmap(gl.TEXTURE_2D);
   return {tex,w,h}
  }
+ // One channel, repeating, with its smaller sizes: pixels, or a decoded picture.
+ function sheet(image,w=image.width,h=image.height){
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,w,h,0,gl.RED,gl.UNSIGNED_BYTE,image);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  return {tex,w,h}
+ }
  function target(w,h,format='RGBA16F',depth=false,repeat=false){
   const t=texture(w,h,null,repeat,format);
   t.fb=gl.createFramebuffer();
@@ -120,5 +130,5 @@ function bowlGL(gl){
   else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,behind,layers,target,texture,draw,release,ready}
+ return {pass,behind,layers,target,texture,sheet,draw,release,ready}
 }

@@ -110,20 +110,23 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
-// Balls and cut stones are drawn by programs of their own. Deal the order out
-// in layers, balls and stones in turn, so that whatever overlaps still goes from
-// the back to the front. Returns how many each layer holds.
-function layPieces(sphere,shade,order,count,[,s,c]){
+// Wood, polished balls, marbles and cut stones are drawn by programs of their
+// own. Deal the order out in layers, the four in turn, so that whatever overlaps
+// still goes from the back to the front. Returns how many each layer holds.
+const sorts=[0,0,0,0,0,1,1,2,1,3,1];
+function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
-  const i=order[4*k],a=4*i,cut=+(shade[a+3]>=0),x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c;
-  let level=cut;
-  for(const p of placed)if(Math.hypot(p.x-x,p.y-y)<1.2*(p.r+sphere[a+3]))level=Math.max(level,p.level+(p.cut!==cut));
-  placed.push({x,y,r:sphere[a+3],cut,level});
+  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3];
+  let level=0;
+  for(const p of placed)if(p.level>=level&&Math.hypot(p.x-x,p.y-y)<1.2*(p.r+r))level=p.level;
+  while(level%4!==sort)level++;
+  placed.push({x,y,r,level});
   (layers[level]||=[]).push(i)
  }
- Array.from(layers,l=>l||[]).flat().forEach((i,k)=>order[4*k]=i);
- return Array.from(layers,l=>l?.length||0)
+ const all=Array.from(layers,l=>l||[]);
+ all.flat().forEach((i,k)=>order[4*k]=i);
+ return all.map(l=>l.length)
 }
 // A card for the soft light of each piece, sized by how large it looks, laid out
 // in rows. Returns whether anything moved, as then every card is out of date.
@@ -187,7 +190,7 @@ async function createBowlView(canvas){
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, and the place of its card.
  const rows=26,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
- const params={grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const params={wear:g.sheet(new Uint8Array(1),1,1),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -240,7 +243,7 @@ async function createBowlView(canvas){
    room('contacts',Math.ceil(w/3),Math.ceil(h/3));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
-   room('under',Math.ceil(w*.4),Math.ceil(h*.4),'RGBA16F',true)
+   room('under',Math.ceil(w*.36),Math.ceil(h*.36),'RGBA16F',true)
   }
   const old=params.bounds||bounds,extent=2.12*Math.max(...bounds);
   const reshaped=old.join()!==bounds.join();
@@ -360,9 +363,9 @@ async function createBowlView(canvas){
   memory.fresh.fill(0,0,params.count);
   nearestPieces(sphere,row(4,2),params.count);
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera);
-  const runs=layPieces(sphere,shade,row(16),params.count,params.camera);
+  const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
   const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
-  for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.3*across*sphere[4*i+3]+4)/8)));
+  for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.275*across*sphere[4*i+3]+4)/8)));
   // Half of the cards each frame, or all of them when they have moved.
   params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||resized||!(elapsed<100)?-1:turn^=1;
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
@@ -431,7 +434,8 @@ async function createBowlView(canvas){
   g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
   params.first=0;
-  runs.forEach((n,i)=>{if(n)g.draw(i&1?shader.gems:shader.beads,scene,params,n,30);params.first+=n});
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems];
+  runs.forEach((n,i)=>{if(n)g.draw(by[i%4],scene,params,n,30);params.first+=n});
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
   frame.present(1.1*light.brightness,light.sparkle,params.half1!==0)
  }
@@ -462,7 +466,18 @@ async function createBowlView(canvas){
   memory.follow([]);config='';lastDraw=lastLight=lastWater=undefined;nextDraw=0;params.clock=0;
   return all
  }
- return {render,locate,portraits,
+ // Pictures follow once the bowl stands. Until then, and where they cannot be
+ // had, nothing is worn.
+ async function dress(){
+  const answer=await fetch('./textures/wear.avif');
+  if(!answer.ok)return;
+  const image=await createImageBitmap(await answer.blob());
+  if(gl.isContextLost())return;
+  g.release(params.wear);params.wear=g.sheet(image);image.close();
+  sunlit=-1;lastDraw=undefined;nextDraw=0
+ }
+ const dressed=dress().catch(()=>{});
+ return {render,locate,portraits,dressed,
   touch(...args){fluid?.touch(...args)},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},
   pick(x,y){

@@ -187,6 +187,7 @@ function shoreShaders(g,common,lighting){
  // above a half what its openings let out over the lagoon, below it its shade
  // on the pool.
  const timbered=g.pass(common+lighting+carved+day+`
+ uniform sampler2D wear;
  layout(location=1) out vec4 warm;
  void main(){
   vec2 p=plane(uv*2.-1.);
@@ -215,6 +216,12 @@ function shoreShaders(g,common,lighting){
     vec2 on=vec2(-out1.y,out1.x)*sign(p.x*p.y);
     vec3 n=vec3(on*m.x+out1*m.y,m.z),dir=normalize(vec3(-rise1,-1.)),r=reflect(dir,n);
     vec3 sun1=vec3(dot(SUN.xy,on),dot(SUN.xy,out1),SUN.z);
+    // Years of hands and ropes: scratches in the oil, dull where it is gone.
+    vec2 rubbed=vec2(low.x*span*.9,v.y*2.4+v.z*2.);
+    float mar=texture(wear,rubbed).r;
+    vec2 fall=on*(texture(wear,rubbed+vec2(.004,0.)).r-mar)+out1*(texture(wear,rubbed+vec2(0.,.004)).r-mar);
+    n=normalize(n-vec3(.3*fall,0.));
+    r=reflect(dir,n);
     float open=clamp(timber(v+m*.016,span)/.016,0.,1.),clear=1.;
     for(int i=1;i<5;i++){float t=.008*float(i);clear=min(clear,.5+timber(v+m*.002+sun1*t,span)/(.5*t));}
     clear=clamp(clear,0.,1.);
@@ -230,10 +237,11 @@ function shoreShaders(g,common,lighting){
     vec3 above=mix(vec3(.36,.45,.52),vec3(.045,.05,.17),night),key=moon();
     float facing=max(0.,-dot(n,dir)),fresnel=(.04+.22*pow(1.-facing,4.))*(.3+.7*max(0.,n.z));
     float inward1=.35+.65*max(0.,-m.y);
+    w+=mar*vec3(.05,.03,.018);
     wood=w*(key*max(0.,dot(n,SUN))*clear+above*(.35+.65*n.z)*open);
     wood+=fresnel*open*sky(r,.14)*mix(.8,1.3,night);
     warm1=(w*(.4+.6*open)+fresnel*open)*inward1*mix(.4,1.15,night);
-    wood+=key*clear*(.9*pow(max(0.,dot(r,SUN)),90.)+.09*pow(max(0.,dot(r,SUN)),9.));
+    wood+=key*clear*(.9*(1.-.7*mar)*pow(max(0.,dot(r,SUN)),mix(90.,30.,mar))+.09*pow(max(0.,dot(r,SUN)),9.));
     // Wet to a hand above the water.
     float dry=mix(.6,1.,smoothstep(.0,.03,v.z));wood*=dry;warm1*=dry;
    }

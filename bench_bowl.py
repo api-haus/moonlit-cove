@@ -50,7 +50,7 @@ function place(t){
  }
 }
 let view,index=0;
-async function start(){view=await createBowlView(document.querySelector('canvas'))}
+async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed}
 function frame(quality){
  const t=index/60,[bx,by]=waterSize();place(t);
  if(index%6===0)view.touch(.7*bx*Math.sin(t*2.1),.62*by*Math.cos(t*1.7));
@@ -122,6 +122,9 @@ function paced(ms,quality){
 def page_html(src, look, count=22):
     parts = [(src/f'{n}.js').read_text() for n in ('bead-art','flip','bowl-gl','radiance','shore-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
+    for image in (src/'textures').glob('*.avif'):
+        data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()
+        parts = [part.replace(f'./textures/{image.name}', data) for part in parts]
     script = '\n'.join([*parts, PAGE.replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND)]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
