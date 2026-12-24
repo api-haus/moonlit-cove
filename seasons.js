@@ -8,17 +8,17 @@ const feasts=[
  {id:'christmas',name:'Christmas',span:[[12,1],[12,20],[1,2],[1,20]],with:'winter',
   pieces:[['Gift',.07],['Ornament',.12]],hats:[1,2],lamps:['#ff1a0d','#ff850f','#14d924','#1240ff','#ff218c']},
  {id:'newyear',name:'New Year',span:[[12,28],[12,31],[1,1],[1,6]],with:'winter',
-  pieces:[['Ornament',.08],['Drink',.1]],hats:[1],lamps:['#ffc45c','#fff0c8','#ffc45c','#9fc4ff','#fff0c8']},
+  pieces:[['Ornament',.08],['Drink',.12]],hats:[1],lamps:['#ffc45c','#fff0c8','#ffc45c','#9fc4ff','#fff0c8']},
  {id:'valentine',name:'Valentine',span:[[2,1],[2,12],[2,15],[2,21]],with:'winter',
   pieces:[['Gift',.05]],hats:[],lamps:['#ff1030','#ff4f8a','#ff1030','#ff9fc0','#ff2a5c']},
  {id:'patrick',name:'St Patrick',span:[[3,1],[3,14],[3,18],[3,26]],with:'spring',
-  pieces:[['Drink',.11]],hats:[3],lamps:['#12d92a','#ffc21f','#12d92a','#d8ffd0','#ffc21f']},
+  pieces:[['Drink',.16]],hats:[3],lamps:['#12d92a','#ffc21f','#12d92a','#d8ffd0','#ffc21f']},
  {id:'easter',name:'Easter',span:[-24,-7,1,10],with:'spring',
-  pieces:[['Egg',.13],['Moai',.06],['Tiki',.03]],hats:[5],lamps:['#ff9ecf','#ffe27a','#9fe8c0','#a9b8ff','#ffc09a']},
+  pieces:[['Egg',.18],['Moai',.08],['Tiki',.04]],hats:[5],lamps:['#ff9ecf','#ffe27a','#9fe8c0','#a9b8ff','#ffc09a']},
  {id:'tiki',name:'Tiki summer',span:[[6,10],[7,5],[8,10],[9,5]],
-  pieces:[['Drink',.1],['Tiki',.06],['Moai',.02]],hats:[5],lamps:['#ff8a1a','#ff4a10','#ffc23a','#12c8b0','#ff8a1a']},
+  pieces:[['Drink',.15],['Tiki',.08],['Moai',.03]],hats:[5],lamps:['#ff8a1a','#ff4a10','#ffc23a','#12c8b0','#ff8a1a']},
  {id:'halloween',name:'Halloween',span:[[10,1],[10,24],[11,1],[11,9]],with:'autumn',
-  pieces:[['Pumpkin',.13],['Tombstone',.05]],hats:[4],lamps:['#ff5a05','#8a1cff','#ff5a05','#3fe01a','#ff7a0a']},
+  pieces:[['Pumpkin',.18],['Tombstone',.07]],hats:[4],lamps:['#ff5a05','#8a1cff','#ff5a05','#3fe01a','#ff7a0a']},
  {id:'winter',name:'Winter',span:[[11,25],[12,20],[2,10],[3,8]]},
  {id:'spring',name:'Spring',span:[[3,5],[4,1],[5,1],[5,31]]},
  {id:'autumn',name:'Autumn',span:[[9,10],[10,10],[11,8],[12,3]]}
@@ -77,7 +77,7 @@ function guise(look,felt){
    from+=share
   }
  }
- return chance>.955?'Specimen':null
+ return chance>.93?'Specimen':null
 }
 // The hat a slime puts on by itself: about four in seven do, at the height.
 function festiveHat(look,felt){

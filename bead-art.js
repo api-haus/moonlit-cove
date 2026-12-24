@@ -66,7 +66,7 @@ const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
 // How a block of ice holds a piece: 0 not at all, 1 until it melts, 2 for good.
 // When nobody has chosen, most is around what once lived, more of it in the cold.
 const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||ice===-2?0:ice>0?2:
- +((look*.5698403+.37)%1<(kind===specimenKind?1:[pumpkinKind,eggKind,drinkKind].includes(kind)?.16:.035)*(1+cold));
+ +((look*.5698403+.37)%1<(kind===specimenKind?1:[pumpkinKind,eggKind,drinkKind].includes(kind)?.2:.05)*(1+cold));
 // What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
 // 4 a witch's, 5 a straw hat with a hibiscus. When nobody has chosen, the season does.
 const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt);
