@@ -37,7 +37,7 @@ Pieces past 22 also grow towards the size at which 64 would cover 87% of the wat
 
 Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change.
 
-A slime is never less than twice the middle size of the other pieces. `natural` in [`bowl.h`](../bowl.h) holds that rule for dealt, added, resized and changed pieces alike.
+Slimes are dealt at least twice the middle size of the other pieces, by `fatten` in [`bowl.h`](../bowl.h). After that they take any size, like the rest.
 
 | Water alone, sea and drone off | Level, dB | Air pockets per second | Audible drips per second | Spectral centroid, Hz |
 | --- | ---: | ---: | ---: | ---: |

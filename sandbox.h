@@ -91,7 +91,7 @@ void shakeBowl(float force){
 float *beadSpec(int i){
  static float spec[6];
  const Timber *b=wood+i;
- spec[0]=b->material;spec[1]=natural(i);spec[2]=b->weight;
+ spec[0]=b->material;spec[1]=given[i];spec[2]=b->weight;
  spec[3]=b->bounce;spec[4]=b->charge;spec[5]=b->still;
  return spec;
 }

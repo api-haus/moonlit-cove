@@ -217,7 +217,7 @@ function createSandbox({host,water,toys,controls,playing}){
  });
  parts.scope=createChips({id:'scope',name:'What to change',value:scope,options:[['one','This ball'],['kind','All like it'],['all','Every ball']],change:v=>{scope=v}});
  const kinds=make('div',{class:'tiles kinds'},...beadKinds.map((k,kind)=>{
-  const b=tile('',k.name,p=>p.kind===kind,()=>edit(p=>({kind,charge:kind===magnetKind?p.charge||1:p.kind===magnetKind?0:p.charge}),'kind'));
+  const b=tile('',k.name,p=>p.kind===kind,()=>edit(p=>({kind,r:kind===slimeKind&&p.kind!==slimeKind?Math.max(p.r,.26):p.r,charge:kind===magnetKind?p.charge||1:p.kind===magnetKind?0:p.charge}),'kind'));
   b.append(face(kind));return b
  }));
  const stones=make('div',{class:'tiles dots'},tile('','Any stone',p=>p.stone<0,()=>edit({stone:-1},'stone'),'--dot:conic-gradient('+[...gemstones,gemstones[0]].map(s=>s.colour)+')'),

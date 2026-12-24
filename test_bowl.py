@@ -105,9 +105,14 @@ def desktop(b,url):
     # Soap piles its foam up while it is there, and the foam goes once it is not.
     k=size();p.click('[aria-label="Add Soap"]');p.mouse.click(620,380);p.wait_for_timeout(1500);p.keyboard.press('Escape')
     check('soap goes in',size()==k+1 and p.evaluate("toys.all().some(id=>toys.get(id).kind===soapKind)"),size())
-    high=p.evaluate("""()=>{const f=createBowlFlow([1.6,1],96),p=new Float32Array([0,0,.13,0,.1]),last=p.slice(),run=(s,soaps)=>{for(let i=0;i<30*s;i++)f.step(p,last,1/30,1,soaps);return f.tallest()};
-     return [run(5,[]),run(20,[0]),f.read('suds',0,0),run(280,[])]}""")
-    check('foam stacks up and goes',high[0]==0 and .5<high[1]<=1.3 and high[2]<.12 and high[3]==0,[round(v,2) for v in high])
+    high=p.evaluate("""()=>{const f=createBowlFlow([1.6,1],96),s=createSuds([1.6,1],96),p=new Float32Array([0,0,.13,0,.1]),last=p.slice();
+     const run=(t,soaps)=>{for(let i=0;i<30*t;i++){f.step(p,last,1/30,1);s.step(p,soaps,f,1/30);s.wander(f,1/30)}return s.tallest()};
+     const outside=()=>Math.max(...[-1.6,0,1.6].flatMap(x=>[s.depth(x,1.2),s.depth(x,-1.2)]),s.depth(1.85,0),s.depth(-1.85,0));
+     const out=[run(3,[]),run(20,[0]),outside()];p.set([0,.8],0);last.set(p);run(25,[0]);out.push(outside(),s.bubbles.length);
+     let burst=0;for(let k=0;k<9&&s.tallest();k++)burst=run(30,[]);out.push(burst,outside());run(30,[]);return [...out,s.bubbles.length]}""")
+    check('foam stacks up, washes over the rim and dissolves',high[0]==0 and .4<high[1]<=1.4 and high[2]==0 and high[3]>.02 and high[4]>0 and high[5]==0 and high[6]==0 and high[7]==0,[round(v,3) for v in high])
+    p.evaluate("()=>{window.jelly=toys.add([{kind:slimeKind,x:0,y:0,r:.3,weight:1,charge:0}])[0]}")
+    sizes=[p.evaluate("r=>{toys.change([jelly],{r});return toys.get(jelly).r}",r) for r in (.06,.45)];check('slimes take any size',[round(r,2) for r in sizes]==[.06,.45],sizes)
     check('desktop picture',p.evaluate("lagoon.getContext('webgl2').getError()")==0 and not e,e[:3])
     c.close()
 
