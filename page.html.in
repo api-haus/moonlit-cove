@@ -70,11 +70,19 @@ svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:
 .ui h3{margin:14px 2px 7px;font-size:13px;font-weight:600;color:#a9b4dc}
 #rail,#tray,#panel,#card{position:absolute;background:#0b1030f2;border:1px solid #8c9cff2e;border-radius:24px;box-shadow:0 12px 50px #0009}
 /* While a hand is in the water, the tools step aside. */
-.playing.handling :is(#rail,#tray,#panel,#card,#action){opacity:.16;pointer-events:none}
+.playing.handling :is(#rail,#quick,#tray,#panel,#card,#action){opacity:.16;pointer-events:none}
 #rail{z-index:3;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:grid;gap:4px;padding:6px}
 #rail button{width:62px;height:58px;align-content:center;gap:3px}
 #rail span,#tray span{font-size:12px;line-height:1.1;font-weight:550}
 body:not(.playing) #rail{opacity:.72}body:not(.playing) #rail:is(:hover,:focus-within),body:not(.playing) #rail:has([aria-expanded=true]){opacity:1}
+#quick{position:absolute;z-index:3;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 72px);width:58px;padding:6px;display:grid;gap:4px;background:#0b1030f2;border:1px solid #8c9cff2e;border-radius:20px}
+#quick button{width:44px;height:44px}#quick svg{width:24px;height:24px}
+body:not(.playing) #quick{display:none}
+.bare .slash,.bare #lights{display:none}
+/* Bare water. What brought the tools down stays, faintly, to bring them back. */
+.playing.bare main>:not(#quick,#error){opacity:0;pointer-events:none}
+.bare #quick{background:none;border-color:transparent}.bare:not(.quiet,.dim) #quick:not(:hover,:focus-within){opacity:.45}
+.asleep #sea,.asleep main{transition:opacity .9s!important}
 #panel{z-index:4;right:calc(max(14px,env(safe-area-inset-right)) + 86px);top:max(14px,env(safe-area-inset-top));width:348px}
 #card{z-index:5;width:348px;transition:opacity .35s,left .22s ease-out;box-shadow:0 18px 70px #000c}
 :is(#panel,#card){display:flex;flex-direction:column;max-height:calc(100dvh - 28px)}
@@ -170,6 +178,10 @@ body:not(.playing) #tray{display:none}
 </svg>
 <span id="tap" role="status">Tap anywhere to listen</span>
 </button>
+<div id="quick" class="ui" role="group" aria-label="View">
+<button id="peek" aria-label="Hide controls" title="Hide controls"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 20 20 4"/></svg></button>
+<button id="lights" aria-label="Lights out" title="Lights out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17c0-2.5-3-3.800-3-7.5a6 6 0 0 1 12 0c0 3.700-3 5-3 7.5Z"/><path d="M9.5 20.5h5"/><path d="M4 21 20 3"/></svg></button>
+</div>
 <nav id="rail" class="ui" aria-label="Settings"></nav>
 <aside id="panel" class="ui" hidden aria-label="Settings"></aside>
 <nav id="tray" class="ui" aria-label="Balls and tools"></nav>

@@ -38,6 +38,29 @@ function darken(immediate){
  if(immediate||calm.matches)picture(false);
  else blackTimer=setTimeout(()=>picture(false),4100)
 }
+// Asked for by hand, the dark holds until a press or a key, and that press does
+// nothing else.
+let lightsOut=false;
+function sleep(){
+ lightsOut=true;document.activeElement?.blur();sandbox.release();
+ document.body.classList.add('asleep');darken()
+}
+function rouse(e){
+ if(!lightsOut)return;
+ e.preventDefault();e.stopPropagation();
+ lightsOut=false;document.body.classList.remove('asleep');reveal()
+}
+for(const event of ['pointerdown','keydown'])window.addEventListener(event,rouse,true);
+// Only the water, and the button that brings the tools back.
+const peek=id('peek');
+function bare(on){
+ if(on){controls.show(null);while(sandbox.back());}
+ document.body.classList.toggle('bare',on);
+ peek.title=on?'Show controls':'Hide controls';peek.setAttribute('aria-label',peek.title);
+ reveal()
+}
+peek.onclick=()=>bare(!document.body.classList.contains('bare'));
+id('lights').onclick=sleep;
 id('sea').addEventListener('transitionend',e=>{
  if(e.target===id('sea')&&e.propertyName==='opacity'&&document.body.classList.contains('dark'))picture(false)
 });
@@ -76,7 +99,7 @@ function state(next){
  if(visualsOn)reveal()
 }
 function reveal(){
- if(document.hidden)return;
+ if(document.hidden||lightsOut)return;
  picture(true);
  clearTimeout(hush);clearTimeout(hideControls);document.body.classList.remove('dim','dark','quiet');
  if(mode==='live'&&!busy()){
@@ -234,7 +257,7 @@ action.onclick=e=>{if(!e.detail||!consumed)play()};
 document.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(['ArrowUp','ArrowDown'].includes(e.code)&&canStart()){e.preventDefault();play();return}
- if(e.key==='Escape'){if(controls.open)controls.show(null);else if(!sandbox.back())end()}
+ if(e.key==='Escape'){if(document.body.classList.contains('bare'))bare(false);else if(controls.open)controls.show(null);else if(!sandbox.back())end()}
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();play()}
 });
 for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,reveal,{passive:true});
