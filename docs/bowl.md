@@ -35,6 +35,8 @@ Past 22 pieces the bowl packs, and pieces lean on each other all the time. The s
 
 Pieces past 22 also grow towards the size at which 64 would cover 87% of the water. Fewer pieces keep that size, so 58 cover 79% and leave water between them.
 
+Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change.
+
 A slime is never less than twice the middle size of the other pieces. `natural` in [`bowl.h`](../bowl.h) holds that rule for dealt, added, resized and changed pieces alike.
 
 | Water alone, sea and drone off | Level, dB | Air pockets per second | Audible drips per second | Spectral centroid, Hz |

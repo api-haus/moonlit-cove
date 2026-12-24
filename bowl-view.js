@@ -110,10 +110,10 @@ function sortPieces(sphere,near,over,order,count,[,s,c]){
  const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
-// Wood, polished balls, marbles, cut stones and slimes are drawn by programs of
-// their own. Deal the order out in layers, the five in turn, so that whatever
+// Wood, polished balls, marbles, cut stones, slimes and soap are drawn by programs of
+// their own. Deal the order out in layers, the six in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4],kindsApart=5;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5],kindsApart=6;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -204,7 +204,7 @@ async function createBowlView(canvas){
   const scan=g.sheet(...picture);
   tile('wear',side,{scan});g.release(scan)
  }
- tile('cells',512);tile('foam',1024);tile('flakes',512);scuff(1,new Uint8Array(1),1,1);
+ tile('cells',512);tile('foam',1024);tile('flakes',512);tile('froth',1024);scuff(1,new Uint8Array(1),1,1);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
  params.ground=g.target(384,240);
  params.rims=g.target(128,crowd);
@@ -250,6 +250,10 @@ async function createBowlView(canvas){
    room('mirror',Math.ceil(w/6),Math.ceil(h/6));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
    room('veil',Math.ceil(w/6),Math.ceil(h/6));
+   room('stand',Math.ceil(w/3),Math.ceil(h/3));
+   if(params.suds1?.w!==Math.ceil(w/3)||params.suds1.h!==Math.ceil(h/3)){
+    g.release(params.suds1);g.release(params.lie);[params.suds1,params.lie]=g.layers(2,Math.ceil(w/3),Math.ceil(h/3))
+   }
    room('skin',Math.ceil(w/3),Math.ceil(h/3));
    room('under',Math.ceil(w*.27),Math.ceil(h*.27),'RGBA16F',true)
   }
@@ -264,9 +268,10 @@ async function createBowlView(canvas){
   if(!fluid||cells!==fluid.cells||reshaped){
    fluid=createBowlFlow(bounds,cells,fluid);
    before=fluid.pixels.slice();between=fluid.pixels.slice();
-   room('swirl',3*fluid.w,3*fluid.h);
+   room('swirl',3*fluid.w,3*fluid.h);room('heap',3*fluid.w,3*fluid.h);
    if(params.flow?.w!==fluid.w||params.flow.h!==fluid.h){
-    g.release(params.flow);params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F')
+    g.release(params.flow);params.flow=g.texture(fluid.w,fluid.h,null,false,'RGBA16F');
+    g.release(params.lather);params.lather=g.texture(fluid.w,fluid.h,null,false,'R16F')
    }
   }
   coast=false;
@@ -335,7 +340,11 @@ async function createBowlView(canvas){
   if(!lastWater||now-lastWater>=1000/waterHz-1){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
    before.set(fluid.pixels);
-   fluid.step(poses,swept,dt,light.thickness*session.palette.flow);
+   fluid.step(poses,swept,dt,light.thickness*session.palette.flow,pieces.flatMap((p,i)=>p.kind===soapKind?i:[]));
+   if(fluid.tallest()){
+    gl.bindTexture(gl.TEXTURE_2D,params.lather.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,fluid.w,fluid.h,gl.RED,gl.FLOAT,fluid.suds())
+   }
    lastWater=now;waterStep=dt*1000
   }
   // The solver runs slower than the display. Glide from one step to the next.
@@ -353,7 +362,9 @@ async function createBowlView(canvas){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
-   sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];sphere[k+3]=r;
+   sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];
+   // Pieces ride up in the suds, light ones on top and heavy ones deep.
+   sphere[k+2]+=fluid.read('suds',.5+.5*x/bounds[0],.5+.5*y/bounds[1])*(kind===soapKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r;
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
    finish[k+3]=surface[m+2];
    pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
@@ -399,6 +410,12 @@ async function createBowlView(canvas){
      for(let c=0;c<3;c++)params.beams[3*params.lit+c]=shade[k+c]*piece.glow;
      params.lit++
     }
+   }
+   if(kind===soapKind){
+    // It lies flat and rocks with the water.
+    const e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
+    finish[k+1]=poses[j+3];
+    stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
    }
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
@@ -463,6 +480,16 @@ async function createBowlView(canvas){
    g.draw(shader.rainbow,params.volume,{...params,resolution:[params.volume.w,params.volume.h]},params.count);
    gl.disable(gl.BLEND)
   }
+  // Suds are traced every other frame, against the pieces that stand in them.
+  params.tall=1.35*fluid.tallest();
+  if(params.tall&&params.half1!==0){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
+   g.draw(shader.stand,params.stand,params,params.count);
+   gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
+   g.draw(shader.heap,params.heap,params);
+   g.draw(shader.trace,params.suds1,params)
+  }
   // Nothing under a piece is shaded: first where they stand, then the water.
   const dot=2*bounds[0]/scene.w,solid=(dest,shrink)=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,dest.fb);
@@ -487,9 +514,17 @@ async function createBowlView(canvas){
   g.draw(shader.shore,scene,params,1,24);
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes];
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps];
   runs.forEach((n,i)=>{if(n)g.draw(by[i%kindsApart],scene,params,n,30);params.first+=n});
-  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.DEPTH_TEST);
+  if(params.tall){
+   // A tower leans up the screen and past the sides of the pool.
+   const [px,py,pw,ph]=params.pool,side=Math.ceil(.12*params.tall*scene.w/bounds[0]),up=Math.ceil(.3*params.tall*scene.h/bounds[1]);
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.max(0,px-side),py,pw+2*side,ph+up);
+   g.draw(shader.suds,scene,params);
+   gl.disable(gl.SCISSOR_TEST)
+  }
+  gl.disable(gl.BLEND);
   frame.present(1.1*light.brightness,light.sparkle,params.half1!==0,params.veil)
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius

@@ -47,6 +47,7 @@ function createSandbox({host,water,toys,controls,playing}){
  function place(kind,x,y,key){
   const [id]=toys.add([newcomer(kind,x,y)],key);
   if(id===undefined)tell('The bowl is full. Scoop a few out first.');
+  else if(kind===soapKind)tell('Soap foams by itself. Stir it to whip up more.');
   return id
  }
  // Tools share one contract. down, move and up get {x, y, event, hit}, where

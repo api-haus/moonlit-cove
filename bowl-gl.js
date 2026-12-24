@@ -57,7 +57,7 @@ function bowlGL(gl){
  function texture(w,h,data=null,repeat=false,format='RGBA8'){
   const tex=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,format[1]==='1'?gl.RGB:gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl[format],w,h,0,format==='R16F'?gl.RED:format[1]==='1'?gl.RGB:gl.RGBA,format==='RGBA8'?gl.UNSIGNED_BYTE:gl.FLOAT,data);
   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
    gl.texParameteri(gl.TEXTURE_2D,key,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:format==='RGBA32F'?gl.NEAREST:gl.LINEAR);

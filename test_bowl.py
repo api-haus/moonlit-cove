@@ -102,6 +102,12 @@ def desktop(b,url):
     p.click('#close');p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
     before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
     p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',41<=size()<=58 and p.evaluate('session.seed')!=before[1],size())
+    # Soap piles its foam up while it is there, and the foam goes once it is not.
+    k=size();p.click('[aria-label="Add Soap"]');p.mouse.click(620,380);p.wait_for_timeout(1500);p.keyboard.press('Escape')
+    check('soap goes in',size()==k+1 and p.evaluate("toys.all().some(id=>toys.get(id).kind===soapKind)"),size())
+    high=p.evaluate("""()=>{const f=createBowlFlow([1.6,1],96),p=new Float32Array([0,0,.13,0,.1]),last=p.slice(),run=(s,soaps)=>{for(let i=0;i<30*s;i++)f.step(p,last,1/30,1,soaps);return f.tallest()};
+     return [run(5,[]),run(20,[0]),f.read('suds',0,0),run(280,[])]}""")
+    check('foam stacks up and goes',high[0]==0 and .5<high[1]<=1.3 and high[2]<.12 and high[3]==0,[round(v,2) for v in high])
     check('desktop picture',p.evaluate("lagoon.getContext('webgl2').getError()")==0 and not e,e[:3])
     c.close()
 

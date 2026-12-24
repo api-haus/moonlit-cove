@@ -8,7 +8,7 @@ function createBowlFlow(bounds,longSide,old){
  const grid=()=>new Float32Array(size);
  const u=grid(),v=grid(),du=grid(),dv=grid(),massU=grid(),massV=grid();
  const height=grid(),rate=grid(),pressure=grid(),density=grid();
- let foam=grid(),drift=grid(),time=old?.time()??0;
+ let foam=grid(),drift=grid(),suds=grid(),spread=grid(),loose=grid(),tallest=old?.tallest()??0,time=old?.time()??0;
  const pixels=new Float32Array(size*4);
  const count=2*nx*ny, particles=()=>new Float32Array(count);
  const x=particles(),y=particles(),vx=particles(),vy=particles();
@@ -21,7 +21,7 @@ function createBowlFlow(bounds,longSide,old){
  if(old){
   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
    const X=(i-.5)/nx,Y=(j-.5)/ny;
-   u[k]=old.read('u',X,Y);v[k]=old.read('v',X,Y);height[k]=old.read('height',X,Y);rate[k]=old.read('rate',X,Y);foam[k]=old.read('foam',X,Y)
+   u[k]=old.read('u',X,Y);v[k]=old.read('v',X,Y);height[k]=old.read('height',X,Y);rate[k]=old.read('rate',X,Y);foam[k]=old.read('foam',X,Y);suds[k]=old.read('suds',X,Y)
   }
   show()
  }
@@ -73,8 +73,50 @@ function createBowlFlow(bounds,longSide,old){
   }
   hand=[X,Y]
  }
- // last holds the poses of the previous step, piece for piece.
- function step(poses,last,dt,viscosity){
+ // Suds: how high soap foam stands on the water. A bar gives it off, faster
+ // when it moves. The heap rides the flow, stirring whips it up, and it slowly
+ // bursts. It stands like whipped cream: only what is steeper than it can
+ // hold slides down, so it piles into towers. The fence holds back a hand's
+ // breadth, and the rest goes over it.
+ function lather(poses,soaps,dt){
+  for(const s of soaps){
+   const X=(poses[5*s]+bx)*scale+.5,Y=(poses[5*s+1]+by)*scale+.5,R=Math.max(2,poses[5*s+2]*1.3*scale);
+   const pace=Math.min(1,2.5*Math.hypot(sample(u,Math.min(nx,Math.max(1,X)),Math.min(ny,Math.max(1,Y))),sample(v,Math.min(nx,Math.max(1,X)),Math.min(ny,Math.max(1,Y))))+poses[5*s+4]);
+   for(let j=Math.max(1,Math.ceil(Y-R));j<=Math.min(ny,Y+R);j++)for(let i=Math.max(1,Math.ceil(X-R));i<=Math.min(nx,X+R);i++){
+    const q=1-((i-X)**2+(j-Y)**2)/(R*R);
+    if(q>0)suds[j*w+i]+=dt*q*(.3+.6*pace)
+   }
+  }
+  const keep=Math.exp(-dt/70),travel=.35*dt*scale;
+  for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
+   const a=u[k]+u[k+1],b=v[k]+v[k+w],X=i-travel*a,Y=j-travel*b;
+   const was=sample(suds,X<1?1:X>nx?nx:X,Y<1?1:Y>ny?ny:Y);
+   const now=was*(keep+dt*.12*Math.min(1,Math.hypot(a,b)))-dt*.0015;
+   spread[k]=now>0?Math.min(1.3,now):0
+  }
+  [suds,spread]=[spread,suds];
+  for(let pass=0;pass<3;pass++){
+   for(let j=1;j<=ny;j++){suds[j*w]=Math.min(.1,suds[j*w+1]);suds[j*w+nx+1]=Math.min(.1,suds[j*w+nx])}
+   for(let i=0;i<w;i++){suds[i]=Math.min(.1,suds[i+w]);suds[(ny+1)*w+i]=Math.min(.1,suds[ny*w+i])}
+   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
+    const steep=.5*scale*Math.hypot(suds[k+1]-suds[k-1],suds[k+w]-suds[k-w]),hold=1.05+.4*Math.sin(i*.31+j*.12)*Math.sin(j*.27-i*.08);
+    loose[k]=.004+.24*Math.max(0,1-hold/Math.max(steep,1e-6))
+   }
+   for(let j=1;j<=ny;j++){loose[j*w]=loose[j*w+1];loose[j*w+nx+1]=loose[j*w+nx]}
+   loose.copyWithin(0,w,2*w);loose.copyWithin((ny+1)*w,ny*w,(ny+1)*w);
+   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
+    const h=suds[k],m=loose[k];
+    spread[k]=h+.5*((m+loose[k-1])*(suds[k-1]-h)+(m+loose[k+1])*(suds[k+1]-h)+(m+loose[k-w])*(suds[k-w]-h)+(m+loose[k+w])*(suds[k+w]-h))
+   }
+   [suds,spread]=[spread,suds]
+  }
+  tallest=0;
+  for(let j=1;j<=ny;j++)for(let k=j*w+1;k<=j*w+nx;k++)if(suds[k]>tallest)tallest=suds[k];
+  if(tallest<.002){suds.fill(0);tallest=0}
+ }
+ // last holds the poses of the previous step, piece for piece. soaps lists
+ // the pieces that are bars of soap.
+ function step(poses,last,dt,viscosity,soaps=[]){
   // Staggered grid. The first interior cell is centred at (1,1).
   u.fill(0);v.fill(0);massU.fill(0);massV.fill(0);density.fill(0);
   scatter(u,massU,vx,.5,0);
@@ -137,15 +179,16 @@ function createBowlFlow(bounds,longSide,old){
    drift[k]=Math.min(.6,old*fade+dt*7*Math.max(0,Math.abs(rate[k])-.02))
   }
   [foam,drift]=[drift,foam];
+  if(tallest||soaps.length)lather(poses,soaps,dt);
   for(let k=w;k<size-w;k++){
    height[k]=limit(height[k]+rate[k],1)
   }
   show()
  }
- return {w,h,cells:longSide,time:()=>time,pixels,step,touch,
+ return {w,h,cells:longSide,time:()=>time,tallest:()=>tallest,suds:()=>suds,pixels,step,touch,
   // One of its fields, by the share of the way across and down.
   read(field,across,down){
-   const a={u,v,height,rate,foam}[field];
+   const a={u,v,height,rate,foam,suds}[field];
    return sample(a,Math.max(.5,Math.min(nx+.5,across*nx+.5+.5*(field==='u'))),Math.max(.5,Math.min(ny+.5,down*ny+.5+.5*(field==='v'))))
   },
   elevation:(X,Y)=>sample(height,Math.max(.5,Math.min(nx+.5,(X+bx)*nx/(2*bx)+.5)),Math.max(.5,Math.min(ny+.5,(Y+by)*ny/(2*by)+.5)))}
