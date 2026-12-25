@@ -68,6 +68,7 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`album.js`](../album.js) | The pieces changed by hand, with their pictures, newest first |
 | [`dresser.js`](../dresser.js) | The layers of the chosen ball on its card |
 | [`sweets.js`](../sweets.js) | Milks, chocolates and ice creams: colour, chips and ripple of each |
+| [`ascend.js`](../ascend.js) | A bird that ascends: when, for how long, the words and the lines |
 | [`merging.js`](../merging.js) | What a merge does to two surfaces: a small fluid stirs one into the other |
 | [`mixing.js`](../mixing.js) | Any kind's surface on any other, and who leads when two become one |
 | [`stickers.js`](../stickers.js) | The drawer of stickers: search, names, labels, own ones, and sticking them on |

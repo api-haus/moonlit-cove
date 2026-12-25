@@ -158,12 +158,13 @@ function createFrame(g,{glisten,star,finish,smooth,enlarge}){
    return scene
   },
   // The stars are soft enough to keep for a second frame.
-  present(exposure,sparkle,fresh,veil,last=finish,deck,stand){
+  present(exposure,sparkle,fresh,veil,over,last=finish,deck,stand){
    if(fresh){
     g.draw(glisten,small[0],{frame:scene});
     g.draw(star,small[1],{glints:small[0],veil,sparkle,span:Math.min(small[0].w,small[0].h)*.13})
    }
    g.draw(last,plain[0],{frame:scene,glamour:small[1],exposure,deck,stand});
+   over?.(plain[0]);
    g.draw(smooth,plain[1]??null,{picture:plain[0]});
    if(plain[1])g.draw(enlarge,null,{picture:plain[1]})
   }

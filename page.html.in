@@ -89,6 +89,10 @@ body:not(.playing) :is(#quick,#way){display:none}
 #way .edge{top:calc(16px + var(--span)*var(--far));width:16px;height:16px;border:2px solid #cfc6ff;background:#0a0f2c99;box-shadow:0 0 14px #a99cff}
 #way b{top:calc(16px + var(--span)*var(--at));width:22px;height:22px;background:var(--gold);border:3px solid #0a0f2c;box-shadow:0 0 12px #ffcf8a66;transition:scale .15s}
 #way:is(:hover,.held) b{scale:1.2}#way:focus-visible b{outline:2px solid var(--gold);outline-offset:2px}
+#ascent{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30}#ascent[hidden]{display:none}.ascending :is(.ui,#quick,#action,#coffee,#say){opacity:0!important;transition:opacity .2s}#ascent canvas{position:absolute;inset:0;width:100%;height:100%}
+#ascent p{position:absolute;left:4%;right:4%;top:56%;margin:0;transform:rotate(-6deg) skewX(-9deg);font:900 clamp(20px,4.6vw,84px)/1.02 Impact,'Haettenschweiler','Arial Narrow','Helvetica Neue',sans-serif;color:#fff8ea;-webkit-text-stroke:.13em #150b26;paint-order:stroke fill;text-transform:uppercase;letter-spacing:.01em}
+#ascent p>*{display:block;animation:land .32s .55s cubic-bezier(.2,1.5,.4,1) both}#ascent em{font-style:normal;font-size:.8em;color:#ffd84a;animation-delay:.3s}#ascent span:last-child{font-size:.62em;margin-top:.1em;animation-delay:.95s}#ascent b{font-size:1.7em;line-height:.9;background:linear-gradient(90deg,#ff7a6e,#ffb63d,#fff06a,#6ff0a0,#6cc6ff,#c79bff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;filter:drop-shadow(0 0 1px #150b26) drop-shadow(.05em .05em 0 #150b26)}
+#ascent.off p{transform:translateX(110%) rotate(-6deg) skewX(-9deg);transition:transform .4s cubic-bezier(.6,0,.9,.4)}@keyframes land{from{opacity:0;transform:scale(2.2)}}
 #way output{position:absolute;left:32px;top:50%;translate:0 -50%;white-space:nowrap;font-size:14px;font-weight:600;color:#fff8ea;text-shadow:0 1px 2px #050a1ce6,0 0 12px #050a1cb3;opacity:0;transition:opacity .25s;pointer-events:none}
 #way:is(:hover,.held,:focus-visible) output{opacity:1}
 .bare .slash,.bare #lights,.bare #coffee[aria-pressed=false]{display:none}

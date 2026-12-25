@@ -2773,7 +2773,7 @@ function bowlShaders(g){
   float puff=mix(puffs(p,t,v,0.),puffs(p,t+.5,v,.37),fade);
   float loose=texture(grain,p*.33).r,billow=texture(froth,p*.15+.02*vec2(sin(clock*.07),cos(clock*.06))).b;
   // Puffs on billows. They stay in proportion to a low heap, and no taller on a high one.
-  float m=min(h,.24);
+  float m=min(h,.2+.3*h);
   h=h<=.0005?0.:max(0.,h+m*(.62*puff*(.55+.9*loose)-.3+1.5*min(1.,h*3.)*(billow-.45)));
   for(int i=0;i<settled;i++)h=mix(min(h,.032),h,smoothstep(.45,1.12,distance(p,bubbles[i].xy)/bubbles[i].w));
   color=vec4(under+h,puff,h,0.);

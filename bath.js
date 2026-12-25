@@ -48,7 +48,8 @@ function bathShaders(g,{common,surface,worn,outline}){
   int i=gl_InstanceID;which=i;
   vec4 b=sphere(i);
   own=look(i).x;
-  rate=texelFetch(pieces,ivec2(i,30),0).x*(1.-smoothstep(.3,.9,b.z/b.w-.15));
+  // A bomb up on its own foam goes on dyeing it.
+  rate=texelFetch(pieces,ivec2(i,30),0).x*(finish(i).x==${bombKind}.?1.:1.-smoothstep(.3,.9,b.z/b.w-.15));
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   gl_Position=rate>0.?vec4((b.xy+uv*b.w*1.9)/(2.5*bounds),0.,1.):vec4(2.);
  }`);

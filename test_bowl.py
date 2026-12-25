@@ -233,6 +233,12 @@ def stickers(b,url):
     p.evaluate("()=>{toys.drop(toys.all());window.pair=toys.add([{kind:0,x:-.45,y:0,r:.44,ice:-2,mix:0},{kind:1,x:.45,y:0,r:.4,ice:-2,mix:0},{kind:2,x:0,y:.85,r:.1,ice:-2,mix:0}]);window.wide=controls.way.far}");p.wait_for_timeout(500)
     p.mouse.move(*p.evaluate("(()=>{const [a,b]=pair.map(id=>water.locate(id));return [(a[0]+b[0])/2,(a[1]+b[1])/2]})()"));p.mouse.down();p.wait_for_function("toys.size===2",timeout=6000);p.mouse.up();p.wait_for_timeout(2300)
     all1=p.evaluate("[toys.get(pair[0]).r,toys.get(pair[0]).r/toys.get(pair[2]).r,controls.way.far-wide]");both=(.44**3+.4**3)**(1/3)/.1;check('two large ones keep all they were, and the world shrinks about them',all1[0]>.47 and abs(all1[1]/both-1)<.03 and all1[2]>0,(all1,both))
+    # All the way out a bird may ascend, but no loved one.
+    p.evaluate("()=>{toys.drop(toys.all());window.pair=toys.add([1,0].map(loved=>({kind:26,x:.4-.8*loved,y:0,r:.4,name:loved?'Bao':'Pip',loved})));window.dice=Math.random;Math.random=()=>.5;controls.way.know(210);controls.set('scale',210)}")
+    p.wait_for_function("ascent.state",timeout=9000);said=p.evaluate("[document.querySelector('#ascent p').innerText.replace(/\\s+/g,' ').toLowerCase(),ascent.state.id===pair[1]]")
+    p.evaluate("()=>{Math.random=dice;const real=performance.now.bind(performance);performance.now=()=>real()+13500}");p.wait_for_function("!toys.get(pair[1])",timeout=6000)
+    check('a bird ascends for good, a loved one stays',said==['attention! 67 bird pip has decided to be ascending!',True] and p.evaluate("[!!toys.get(pair[0]),shelf.get('ascended').at(-1),document.querySelector('#ascent').hidden]")==[True,'Pip',True],said)
+    p.evaluate("()=>{controls.set('scale',0)}");p.mouse.move(500,300);p.mouse.move(520,310);p.wait_for_timeout(600)
     p.click('#tray [title=Stickers]')
     for size in [(390,844),(844,390),(640,900)]:
         p.set_viewport_size(dict(width=size[0],height=size[1]));p.wait_for_timeout(500)

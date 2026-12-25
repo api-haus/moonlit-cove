@@ -25,6 +25,10 @@ const birdActs=[
  {name:'stare',long:3.4,pose(t){return {hy:-.05,squash:.97,open:0,grin:1.1,brow:1.1,lids:.42,aura:.8,beam:.0}}},
  {name:'gathered',long:4.6,pose(t){const s=Math.sin(9*t)*.012;return {lx:-.2+s,rx:.2+s,ly:-.34,ry:-.34,la:1.32,ra:1.82,hy:.05,nod:.8,open:.95,tongue:.3,grin:.4,lids:.6,brow:-.6,aura:1,bolt:1,spread:.3}}}
 ];
+// Wings open, eyes to the sky, and a ring of light about it.
+const birdAscent={name:'ascend',long:1e9,pose(all){
+ if(all<ascendsAt)return {squash:.98,open:.12,grin:1.2,brow:1.15,lids:.16,beam:1,aura:1,bolt:.6,yaw:.1*Math.sin(2*all),lx:-.9,rx:.9,ly:-.1,ry:-.1,grip:1};
+ const t=all-ascendsAt,on=Math.min(1,t/2.4),s=Math.sin(1.4*t),left=1-dustOf(all);return {lx:-1.08,rx:1.08,ly:-.3+.62*on+.03*s,ry:-.3+.62*on-.03*s,la:2.7,ra:.44,fan:1,spread:1,nod:-.5*on,open:.28*on,grin:1,brow:-.5,lids:.3+.5*on,arc:on*left,aura:left,beam:0,squash:1+.05*on}}};
 const birdKeys=Object.keys(birdRest);
 // How stiff each is: the head leads, the belly follows, and what hangs swings.
 const birdStiff={hx:62,hy:62,tilt:55,yaw:44,nod:50,body:22,squash:30,lx:46,ly:46,rx:46,ry:46,earL:58,earR:58,fan:26,beam:14,arc:40,aura:7,bolt:10,step:60,tongue:26,open:80,lids:90};
@@ -32,7 +36,7 @@ const birdStiff={hx:62,hy:62,tilt:55,yaw:44,nod:50,body:22,squash:30,lx:46,ly:46
 const birdLimits={hx:.3,hy:.14,tilt:.5,body:.22,yaw:.95,nod:.95,brow:1.3,grin:1.25},eased=(v,most)=>most*Math.tanh(v/most);
 const flock=new Map();
 // Writes eight rows of four for one bird. See posed.
-function birdPose(piece,clock,dt,grown,still){
+function birdPose(piece,clock,dt,grown,rising){
  let it=flock.get(piece.id);
  if(!it||it.look!==piece.look){
   if(flock.size>200)flock.clear();
@@ -40,6 +44,8 @@ function birdPose(piece,clock,dt,grown,still){
  }
  const roll=n=>{const v=Math.sin(piece.look*12.9898+clock*7.1+n*78.233)*43758.5453;return v-Math.floor(v)};
  it.since+=dt;
+ if(rising&&it.act!==birdAscent){it.act=birdAscent;it.since=0;it.flip=false}
+ if(!rising&&it.act===birdAscent)it.act=null;
  if(it.act?it.since>it.act.long:it.since>it.rest){
   // Between two acts it hardly rests.
   it.act=it.act?null:birdActs[piece.act??Math.floor(roll(1)*birdActs.length)];
@@ -70,14 +76,14 @@ function birdPose(piece,clock,dt,grown,still){
 }
 // Where everything on it is, from the rows of its pose. v has y up, in radii.
 const posed=`
- vec4 hand2,face2,ears2,bent2,step2,mood2,palm2;vec2 head2;float big2,duck2,lean2,swell2,grip2,gape,tongue1,wide2;vec2 yaw2,nod2;vec3 long2;
+ vec4 hand2,face2,ears2,bent2,step2,mood2,palm2;vec2 head2;float dust2,big2,duck2,lean2,swell2,grip2,gape,tongue1,wide2;vec2 yaw2,nod2;vec3 long2;
  vec2 spun(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
  void posed(int i){
   vec4 a=texelFetch(pieces,ivec2(i,18),0);
   hand2=texelFetch(pieces,ivec2(i,19),0);face2=texelFetch(pieces,ivec2(i,20),0);ears2=texelFetch(pieces,ivec2(i,21),0);
   bent2=texelFetch(pieces,ivec2(i,22),0);step2=texelFetch(pieces,ivec2(i,23),0);mood2=texelFetch(pieces,ivec2(i,24),0);palm2=texelFetch(pieces,ivec2(i,25),0);
   grip2=floor(mood2.z)/63.;mood2.z=fract(mood2.z)/.99;
-  lean2=a.x;big2=mood2.x;swell2=mix(1.,1.14,smoothstep(.3,1.,big2));duck2=1.-big2;
+  lean2=a.x;dust2=a.y;big2=mood2.x;swell2=mix(1.,1.14,smoothstep(.3,1.,big2));duck2=1.-big2;
   float w=palm2.w,y=floor(w)/200.*mix(.5,1.,big2),n=(fract(w)-.5)*5.;yaw2=vec2(sin(y),cos(y));nod2=vec2(sin(n),cos(n));
   head2=mix(vec2(.4*a.z,.3+.5*a.w),vec2(a.z,.63+a.w),big2);
   // The jaw drops, the mouth widens with the grin, and the head stretches along.
@@ -690,6 +696,12 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
   c+=back1*behind*behind*(.9+1.8*mood2.y)*mix(.25,1.,night)*(tone2*1.6+.22)*(.4+.6*open);
   c+=tone2*edge*diffuse(b.xy+N.xy*b.w*1.7)*.55*soft1*within+light;
   cover*=seen1;
+  // It comes apart from the feet up, and burns where it does.
+  if(dust2>0.){
+   float last1=.62*clamp(.5+.42*p.y,0.,1.)+.38*texture(grain,p.xy*.21+p.z*vec2(.13,-.09)).r+.16*(texture(grain,p.xy*.9+p.z*.4).g-.5)-dust2*1.08+.02;
+   cover*=smoothstep(-.012,.012,last1);
+   c+=vec3(2.6,1.7,.7)*exp(-max(0.,last1)*34.);
+  }
   c=immersed(c,home,B,-.8,cover);
   outward1=N;color=shown(c,cover);
  }`,stands(.12,'texelFetch(pieces,ivec2(bead,24),0).x>.2?1.78:0.'));
@@ -804,5 +816,83 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
   which=gl_InstanceID;uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   gl_Position=vec4(nests[which].xy+uv*3.*nests[which].zw,0.,1.);
  }`);
- return {birds1,titans,kindle,flames}
+ // The dust. A grain leaves from where the picture of the bird has it, is
+ // blown about, and finds a place of its own somewhere in the sky. Of those
+ // who went before a few grains each are left.
+ const dust=()=>g.pass(`
+ in vec4 tint;
+ void main(){float d=dot(uv,uv);if(d>1.)discard;color=vec4(tint.rgb*(exp(-5.*d)+.25*max(0.,1.-d)),0.);}`,common+`
+ uniform sampler2D portrait;
+ // Where it left from in the picture, how large it was, and how long ago.
+ uniform vec4 leaving;
+ // Where the bird has got to since.
+ uniform vec2 whither;
+ uniform float fine;
+ out vec2 uv;
+ out vec4 tint;
+ vec3 wheel(float t){return pow(.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))),vec3(1.4));}
+ float chance(float v,float n){return fract(sin(v*12.9898+n*78.233)*43758.5453);}
+ void main(){
+  float i=float(gl_InstanceID),h0=chance(i,1.),h1=chance(i,2.),h2=chance(i,3.),h3=chance(i,4.);
+  vec2 at1=vec2(h0,h1),goal=vec2(chance(i,5.),chance(i,6.))*2.3-1.15,ratio=vec2(bounds.y/bounds.x,1.),p;
+  vec3 hue=mix(vec3(1.,.72,.34),wheel(h2+.02*clock),.45);
+  float age,on;
+  if(leaving.w<0.){
+   // Long gone.
+   p=goal;age=1e3;on=.4;
+  }else{
+   vec4 was=textureLod(portrait,at1,0.);
+   float high=clamp(at1.y*1.25-.12,0.,1.);
+   const float whole=${(ascended-ascendsAt-1).toFixed(1)};
+   float born=(.62*high+.38*h2)*whole;age=leaving.w-born;
+   if(was.a<.5||age<0.){gl_Position=vec4(2.);return;}
+   p=mix(leaving.xy,whither,min(1.,(1.-exp(-.35*born))/(1.-exp(-.35*clamp(leaving.w,.1,whole)))))+(at1*2.-1.)*1.9*leaving.z*ratio;
+   vec2 way=normalize(at1-.5+.3*(vec2(h2,h3)-.5)+vec2(0.,.12));
+   p+=way*ratio*leaving.z*(.5+4.*h3*h3)*(1.-exp(-.4*age));
+   for(int k=0;k<3;k++){
+    vec2 s=p*.23+.013*age+.11*float(k);const float e=.03;float n0=texture(grain,s).r;
+    p+=vec2(texture(grain,s+vec2(0.,e)).r-n0,n0-texture(grain,s+vec2(e,0.)).r)*ratio*(1.5+2.2*h2)*(1.-exp(-.25*age));
+   }
+   p=mix(p,goal,1.-exp(-.055*age*(.4+h3)));
+   hue=mix(was.rgb*1.4+.05,hue,smoothstep(0.,2.5,age));
+   // One in thirty stays for good.
+   on=(.9+1.3*exp(-.8*age))*(h3<.033?max(.4,exp(-.08*age)):exp(-age*(.045+.08*h2)));
+  }
+  p+=.02*vec2(sin(clock*.07+6.28*h2),cos(clock*.05+6.28*h3));
+  float blink=.35+.65*sq(sin(clock*(.35+.9*h2)+6.28*h3)),size=(1.5+2.6*h3*h3+1.2*exp(-age))*fine;
+  tint=vec4(hue*on*blink*smoothstep(10.,14.,zoom),1.);
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  gl_Position=vec4(p+uv*size*ratio,0.,1.);
+ }`);
+ // A band across the screen with its face from close by, edged in all colours.
+ const cutin=()=>g.pass(`
+ uniform sampler2D closeup;
+ // Which share of that picture is in use, and seconds since it decided.
+ uniform vec2 shown2;
+ uniform float beat;
+ vec3 wheel(float t){return pow(.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))),vec3(1.4));}
+ float chance(float v,float n){return fract(sin(v*12.9898+n*78.233)*43758.5453);}
+ void main(){
+  float y=2.*uv.y-1.,rim=1.-abs(y);
+  // It shakes a little, and comes closer.
+  vec2 q=vec2(uv.x-.5+.012*sin(beat*2.1)-.02*(beat-1.6),(uv.y-.5))*(1.-.045*beat)+.5+vec2(0.,.004*sin(beat*41.)*exp(-4.*max(0.,beat-.6)));
+  vec4 it=textureLod(closeup,clamp(q,.002,.998)*shown2,0.);
+  vec3 c=mix(vec3(.05,.02,.12),wheel(.62+.25*uv.x+.1*beat)*.55,smoothstep(.9,.1,abs(y))*.7);
+  // Speed runs past behind it, and thinly before it.
+  for(int k=0;k<2;k++){
+   float rows=k==0?26.:60.,row=floor(uv.y*rows),run=fract(uv.x*(.6+.5*chance(row,3.))+beat*(2.2+2.*chance(row,5.))+chance(row,7.)),line=smoothstep(.55,1.,run)*step(.55,chance(row,9.+float(k)))*smoothstep(.5,.1,abs(fract(uv.y*rows)-.5));
+   if(k==0)c=mix(c+line*vec3(.9,.8,1.),it.rgb/max(it.a,.01),smoothstep(.3,.7,it.a));
+   else c+=.35*line;
+  }
+  vec3 edge=wheel(uv.x*.9-.35*beat)*2.2;
+  c=mix(edge,c,smoothstep(.05,.062,rim));c+=edge*.25*exp(-rim*14.);
+  color=vec4(pow(1.-exp(-1.7*c),vec3(1./2.2)),1.);
+ }`,`
+ uniform vec4 band;
+ out vec2 uv;
+ void main(){
+  uv=vec2(gl_VertexID&1,gl_VertexID>>1);
+  gl_Position=vec4(2.*(band.x+uv.x)-1.,1.-2.*(band.y+.5*band.z*(1.-2.*uv.y)+band.w*(1.-2.*uv.x)),0.,1.);
+ }`);
+ return {birds1,titans,kindle,flames,dust,cutin}
 }

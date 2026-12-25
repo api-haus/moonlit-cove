@@ -234,7 +234,7 @@ function turnBack(q,k,x,y,z){
 // Boats that find their way between the pieces: rowing boats, sails and two
 // sizes of ship. Each keeps its true length, so it comes and goes with the
 // width of the picture.
-const lengths=[7,22,100,420];
+const lengths=[7,22,100,420],portraitSide=256;
 function createFleet(count){
  const boats=Array.from({length:count},(_,i)=>({kind:i%4,x:0,y:0,way:2.4*i,own:(i*.618)%1}));
  const at=new Float32Array(4*count),crews=new Float32Array(4*count);
@@ -479,7 +479,7 @@ async function createBowlView(canvas){
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
  // Gives a promise if something was not built yet, for when it is.
- function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,gone=0}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -574,7 +574,7 @@ async function createBowlView(canvas){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
    before.set(fluid.pixels);
    fluid.step(poses,swept,dt*tempo,light.thickness*session.palette.flow);
-   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?[[i,1]]:p.kind===bombKind?[[i,.08]]:[]),fluid,dt*tempo);
+   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?[[i,1]]:p.kind===bombKind?[[i,1.3,1.8]]:[]),fluid,dt*tempo);
    if(foam.tallest())pour();
    lastWater=now;waterStep=dt*1000;flows=dt*tempo
   }
@@ -618,7 +618,9 @@ async function createBowlView(canvas){
    const heave=still?0:.011*fluid.elevation(x,y)+.014*Math.tanh(6*surface[m]);
    sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];
    // Pieces ride up in the suds, light ones on top and heavy ones deep.
-   sphere[k+2]+=foam.depth(x,y)*(kind===soapKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r*(1-.24*ice1);
+   sphere[k+2]+=foam.depth(x,y)*(kind===soapKind||kind===bombKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r*(1-.24*ice1);
+   const rises=!!ascent&&ascent.id===piece.id;
+   if(rises){const up=1-Math.exp(-.35*Math.max(0,ascent.since-ascendsAt));sphere[k+1]-=.3*up;sphere[k+2]+=.5*up}
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
    finish[k+3]=surface[m+2];
    pigment[k]=(base>>16)/255;pigment[k+1]=((base>>8)&255)/255;pigment[k+2]=(base&255)/255;
@@ -731,9 +733,9 @@ async function createBowlView(canvas){
     if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
    }
    if(kind===birdKind){
-    const own=[...stones.subarray(k,k+2)],pose=birdPose(piece,params.clock,moving,birdGrown(params.zoom));
+    const own=[...stones.subarray(k,k+2)],pose=birdPose(piece,params.clock,moving,birdGrown(params.zoom),rises);
     for(let n=0;n<8;n++)stones.set(pose.subarray(4*n,4*n+4),crowd*4*n+k);
-    stones.set([.6*own[0],0],k);
+    stones.set([.6*own[0],rises?dustOf(ascent.since):0],k);
     if(nested<4)birdRow.set([i,r],4*nested++)
    }
    if(kind===giftKind){
@@ -1029,8 +1031,35 @@ async function createBowlView(canvas){
   if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
+  // Over everything, clouds too: the cut-in, and the dust.
+  const going=ascent?drawn.indexOf(ascent.id):-1,over1=!far||params.zoom<10?null:to=>{
+   if(going>=0){
+    const [x,y,r]=locate(ascent.id),since=ascent.since-ascendsAt-1,short=Math.min(scene.w,scene.h);
+    if(ascent.since<cutIn){
+     const {from,mid,tall,lean}=bandAt(ascent.since);
+     params.closeup??=g.target(768,3*768>>3);
+     params.shown2=portray(going,params.closeup,x,y-.6*r*short/scene.h,2.3*r);
+     params.band=[from,mid,tall,lean];params.beat=ascent.since;
+     g.draw(far.cutin,to,params,1)
+    }
+    // Its picture is taken once, as it begins to go.
+    if(since>0&&params.leaving?.id!==ascent.id){
+     params.portrait??=g.target(portraitSide,portraitSide);portray(going,params.portrait,x,y,3.8*r);
+     params.leaving=Object.assign([2*x-1,1-2*y,2*r*short/scene.h,since],{id:ascent.id,from:now-1000*since})
+    }
+    if(params.leaving?.id===ascent.id)params.whither=[2*x-1,1-2*y]
+   }
+   params.fine=2/scene.h*Math.max(1,scene.h/900);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+   if(params.leaving){
+    params.leaving[3]=(now-params.leaving.from)/1000;
+    if(params.leaving[3]<90)g.draw(far.dust,to,params,20000)
+   }
+   if(gone)g.draw(far.dust,to,{...params,portrait:params.grain,whither:[0,0],leaving:[0,0,0,-1]},Math.min(4800,120*gone));
+   gl.disable(gl.BLEND)
+  };
   // The eye opens a little in the dark.
-  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
+  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,over1,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
   meter.end();
   return g.lacked()
  }
@@ -1062,6 +1091,15 @@ async function createBowlView(canvas){
   const i=drawn.indexOf(id);
   return i<0?null:turnBack(params.spin,4*i,...way).map(v=>+v.toFixed(3))
  }
+ // One bird by itself, so wide a share of the shorter side about a spot. Leaves
+ // which part of the target that took.
+ function portray(seat,to,x,y,share){
+  let first=0;while(row(16)[4*first]!==seat)first++;
+  const side=share*Math.min(scene.w,scene.h),most=gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0],by=Math.min(to.w/side,.9*most/scene.w,.9*most/scene.h),w=side*by,h=w*to.h/to.w;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);
+  g.draw(far.titans,{fb:to.fb,x:Math.round(w/2-x*scene.w*by),y:Math.round(h/2-(1-y)*scene.h*by),w:Math.round(scene.w*by),h:Math.round(scene.h*by)},{...params,first},1,30);
+  return [w/to.w,h/to.h]
+ }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
  function locate(id){
@@ -1074,7 +1112,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function reach(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0
  }
  async function dress(){

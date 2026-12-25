@@ -6,7 +6,7 @@ function createSuds(bounds,cells,old){
  const [bx,by]=bounds,reach=[1.34*bx,1.38*by],scale=cells/(2*Math.max(bx,by));
  const nx=Math.round(2*reach[0]*scale),ny=Math.round(2*reach[1]*scale),w=nx+2,h=ny+2,size=w*h;
  const grid=()=>new Float32Array(size);
- const floor=grid(),out=grid(),brink=grid(),top=grid(),loose=grid(),moved=grid(),pixels=new Float32Array(4*size);
+ const floor=grid(),out=grid(),brink=grid(),top=grid(),loose=grid(),moved=grid(),holds=grid().fill(1.05),pixels=new Float32Array(4*size);
  let depth=grid(),was=grid(),tallest=0,time=old?.time()??0,box;
  const bubbles=old?.bubbles??[],mostBubbles=14;
  const ease=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
@@ -27,15 +27,18 @@ function createSuds(bounds,cells,old){
  }
  const deep=(x,y)=>sample(depth,I(x),J(y));
  // A bar gives foam off, faster when it moves, and stirring whips it up. Each
- // is a place in poses and how much it gives.
+ // is a place in poses, how much it gives, and how much steeper the foam about
+ // it can stand.
  function feed(poses,soaps,flow,dt){
-  for(const [s,much] of soaps){
+  holds.fill(1.05);
+  for(const [s,much,stiff=0] of soaps){
    const x=poses[5*s],y=poses[5*s+1],ci=I(x),cj=J(y),R=Math.max(2,poses[5*s+2]*1.3*scale);
    const pace=Math.min(1,2.5*Math.hypot(...flow.velocity(x,y))+poses[5*s+4]);
    for(let j=Math.max(1,Math.ceil(cj-R));j<=Math.min(ny,cj+R);j++)for(let i=Math.max(1,Math.ceil(ci-R));i<=Math.min(nx,ci+R);i++){
     const q=1-((i-ci)**2+(j-cj)**2)/(R*R);
     if(q>0)depth[j*w+i]+=dt*q*much*(.3+.6*pace)
    }
+   if(stiff)for(let j=1,k=w+1;j<=ny;j++,k+=2)for(let i=1;i<=nx;i++,k++)holds[k]+=stiff*Math.exp(-((i-ci)**2+(j-cj)**2)/(6*R*R))
   }
  }
  // What a hose, a dryer or a vacuum takes away round a place in a moment.
@@ -66,7 +69,7 @@ function createSuds(bounds,cells,old){
   for(let k=0;k<size;k++)top[k]=floor[k]+depth[k];
   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
    const steep=.5*scale*Math.hypot(top[k+1]-top[k-1],top[k+w]-top[k-w]);
-   loose[k]=.016+(floor[k]>.01?0:.09*out[k])+.24*Math.max(0,1-1.05/Math.max(steep,1e-6))
+   loose[k]=.016+(floor[k]>.01?0:.09*out[k])+.24*Math.max(0,1-holds[k]/Math.max(steep,1e-6))
   }
   moved.fill(0);
   const trade=(k,n,share)=>{

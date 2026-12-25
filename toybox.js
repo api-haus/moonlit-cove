@@ -105,6 +105,8 @@ function createToybox({send,changed,day=()=>today}){
    record('away',()=>put([{...piece,x:bounds[0]*(Math.random()-.5),y:bounds[1]*(Math.random()-.5)}]));
    changed()
   },
+  // One has gone for good, by its own wish: no step to take back.
+  release(id){if(known.has(id)){take([id]);changed()}},
   // Pieces the kernel dealt by itself, as [kind, r, weight, bounce, charge].
   adopt({from,beads}){
    beads.forEach(([kind,r,,,charge],i)=>{

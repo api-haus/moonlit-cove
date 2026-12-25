@@ -405,6 +405,11 @@ for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key
 const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...whole(piece),x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
 const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell,deal:()=>toys.deal()});
 
+const ascended1=()=>shelf.get('ascended')??[];
+const ascent=createAscent({host:document.body,toys,water,ready:()=>world.scale>=209.5,left(piece){
+ shelf.set('ascended',[...ascended1(),piece.name||titleOf(piece)||'Pip'].slice(-40));toys.release(piece.id)
+}});
+
 // ---- Drawing
 function lost(error){
  console.warn('Bowl',error);
@@ -442,7 +447,8 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way})});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,gone:ascended1().length});
+  if(!calm.matches)ascent.follow();
   const show=()=>{scene?.wake();wakeBowl()};
   // The first picture waits until it is whole.
   if(lacks&&document.body.classList.contains('opening')){lacks.then(show,lost);return}
