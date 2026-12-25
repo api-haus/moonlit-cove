@@ -10,6 +10,31 @@ const again=(hold,id,wait)=>{
  if(now<(hold.due.get(id)??0))return false;
  hold.due.set(id,now+wait);return true
 };
+// As large as a thing can be, it outgrows the world: the view widens and all
+// the rest dwindles.
+const mostR=.479,outgrown=by=>82*Math.log(by);
+const dwindle=(id,by,{toys,key})=>{
+ const rest=toys.all().filter(other=>other!==id&&toys.get(other).r>.0201);
+ if(rest.length)toys.change(rest,q=>({r:q.r/by,born:q.born&&{...q.born,r:q.born.r/by}}),key,true)
+};
+// What has just merged swells to the size of both while they mix, past the
+// largest size too. How many times larger each has yet to get, by id.
+const swelling=new Map();
+function swell(id,by,hold){
+ const {toys,key,widen}=hold,ticks=54;
+ const its={left:by};let n=0,owed=1;
+ swelling.set(id,its);
+ const timer=setInterval(()=>{
+  const p=toys.get(id);
+  if(!p||swelling.get(id)!==its||n===ticks){clearInterval(timer);if(swelling.get(id)===its)swelling.delete(id);return}
+  // In three breaths, each deeper than the last one was let out.
+  const rise=t=>t+Math.sin(6*Math.PI*t)/(6*Math.PI)*.95,k=by**(rise(++n/ticks)-rise((n-1)/ticks)),size=p.full||p.r,own=Math.min(k,Math.max(1,mostR/size)),over=k/own;
+  its.left/=k;owed*=over;
+  if(own>1)toys.change([id],{r:p.r*own},key,true);
+  if(over>1)widen(outgrown(over));
+  if(owed>1&&(n%4===0||n===ticks)){dwindle(id,owed,hold);owed=1}
+ },33)
+}
 const sprinkled=['#ff5fa8','#ffd84a','#4ad8ff'];
 const gadgets={
  freeze:{name:'Freeze ray',label:'Freeze',tip:'Hold it over anything to freeze it.',reach:.3,
@@ -26,14 +51,10 @@ const gadgets={
    const p=near.find(q=>q.id===this.one)??near[0];
    if(!p)return;
    this.one=p.id;
-   if((p.full||p.r)<.479)return toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true);
-   // As large as a thing can be, it outgrows the world: the view widens and
-   // all the rest dwindles.
-   widen(14*dt);this.owed=(this.owed??0)+dt;
+   if((p.full||p.r)<mostR)return toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true);
+   widen(outgrown(Math.exp(.17*dt)));this.owed=(this.owed??0)+dt;
    if(!again(this,'rest',110))return;
-   const k=Math.exp(-.17*this.owed),rest=toys.all().filter(id=>id!==p.id&&toys.get(id).r>.0201);
-   this.owed=0;
-   if(rest.length)toys.change(rest,q=>({r:q.r*k,born:q.born&&{...q.born,r:q.born.r*k}}),key,true)
+   dwindle(p.id,Math.exp(.17*this.owed),{toys,key});this.owed=0
   }},
  shrink:{name:'Shrink ray',label:'Shrink',tip:'Hold it over anything to make it shrink.',reach:.26,
   icon:'<path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/>',
@@ -50,12 +71,18 @@ const gadgets={
  merge:{name:'Merge ray',label:'Merge',tip:'Hold it between two things to make them one.',reach:.62,
   icon:'<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/><path d="M12 9v6"/>',
   touch(p,dt,[x,y],far,{nudge}){nudge(p.id,-1.9*dt*x*(1-.5*far),-1.9*dt*y*(1-.5*far))},
-  sweep(near,{toys,key,at}){
+  sweep(near,hold){
+   const {toys,key,turned}=hold;
    if(near.length<2||!again(this,'pair',420))return;
    const [a,b]=near.slice(0,2),[x,y]=toys.where(a.id),[u,v]=toys.where(b.id);
    if(Math.hypot(x-u,y-v)>1.25*(a.r+b.r)*this.stretch(toys))return;
    const [who,other]=leading(a,b);
-   toys.change([who.id],married(who,other),key,true);toys.drop([other.id],key)
+   const side=[who,other].map(p=>toys.where(p.id)),far=Math.hypot(side[1][0]-side[0][0],side[1][1]-side[0][1])||1,to=[(side[1][0]-side[0][0])/far,(side[1][1]-side[0][1])/far,0];
+   const [way,came]=[who,other].map(p=>[...turned(p.id,[0,0,1])??[0,0,1],...turned(p.id,to)??[1,0,0]]);
+   // All that both had, and what they have yet to grow by.
+   const [one,two]=[who,other].map(p=>({...p,r:p.r*(swelling.get(p.id)?.left??1)}));
+   toys.change([who.id],{...married(one,two,{way,came}),r:who.r},key,true);toys.drop([other.id],key);
+   swell(who.id,Math.cbrt(one.r**3+two.r**3)/who.r,hold)
   }},
  split:{name:'Split ray',label:'Split',tip:'Hold it over anything to make two of it.',reach:.2,
   icon:'<path d="M12 3l-2 4 4 4-4 4 2 6"/><path d="M8 6a6 6 0 0 0 0 12M16 6a6 6 0 0 1 0 12"/>',
@@ -120,7 +147,7 @@ function createGadgets({toys,water,tell,anyKind,widen}){
  const tool=name=>({
   down(at){
    const gadget={...gadgets[name],due:new Map(),stretch};
-   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,nudge:water.nudge};
+   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,nudge:water.nudge,turned:water.turned};
    water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
    hold.timer=setInterval(work,33)
   },

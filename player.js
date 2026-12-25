@@ -314,6 +314,7 @@ const water={
  },
  pick:(x,y)=>scene?.pick(x,y)??null,
  // Which piece, which part of it, and where on it, is seen at a spot of the page.
+ turned:(id,way)=>scene?.turned(id,way)??null,
  spot:async(x,y)=>scene?.spot(x/innerWidth,y/innerHeight)??null,
  // The nearest place in the pool.
  within:at=>waterSize().map((w,i)=>Math.max(-w,Math.min(w,at[i]))),

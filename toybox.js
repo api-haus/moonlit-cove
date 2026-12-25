@@ -7,11 +7,12 @@
 //  stone, bounce, mark, dye, scheme and way below zero mean "as the material has
 // it", and a null tint keeps the material's own colour. Null layers are the ones
 // it was dealt, see stencils.js, and a null mix likewise, see mixing.js. loved is a mark of its own for each loved one,
-// or 0.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,full:0,born:null};
+// or 0. flown is how many merges the flag has been through, see since in
+// merging.js, and four more if the other one brought it.
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,flown:0,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,full:0,born:null};
 const nameOf=p=>p.name||kindName(p);
 const kindName=p=>titleOf(p)||materialName(p);
-const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return !mix?own:p.kind===sweetBody&&mix.kind>=sweetFrom&&coated1(mix)?stuffOf(mix).name:stuffOf(mix).name+' '+own.toLowerCase()};
+const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return !mix?own:mix.kind===p.kind?own:p.kind===sweetBody&&mix.kind>=sweetFrom&&coated1(mix)?stuffOf(mix).name:stuffOf(mix).name+' '+own.toLowerCase()};
 // What makes a piece itself, wherever it lies and whatever its number.
 // One saved before there was all that there is now.
 const whole=piece=>({...plainPiece,...piece,...(piece.hat>5?{hat:-1,hair:piece.hat}:{})});

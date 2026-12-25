@@ -40,7 +40,7 @@ createMeter=()=>({begin(){},end(){},dots:()=>DOTS});
 const N=COUNT,poses=new Float32Array(N*5),wet=new Float32Array(N*4);
 const session={seed:82487,palette:makeBowlPalette(82487)};
 const bowl={ids:Array.from({length:N},(_,i)=>i),poses,surface:wet,
- pieces:Array.from({length:N},(_,i)=>({look:i,kind:KIND,stone:KIND===9?i%8:-1,tint:null,day:20813,scheme:-1,way:-1,hat:-1,hair:HAIR,layers:null,ice:ICED,mark:MARK,dye:-1,glow:1}))};
+ pieces:Array.from({length:N},(_,i)=>({look:i,kind:KIND,stone:KIND===9?i%8:-1,tint:null,day:20813,scheme:-1,flown:0,mix:MIXED,way:-1,hat:-1,hair:HAIR,layers:null,ice:ICED,mark:MARK,dye:-1,glow:1}))};
 function place(t){
  const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
  for(let i=0;i<N;i++){
@@ -125,12 +125,12 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','stencils','characters','sweets','mixing','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','bird','festive-shading','air','bath','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
+    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','merging','stencils','characters','sweets','mixing','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','bird','festive-shading','air','bath','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
     for image in (src/'textures').glob('*.avif'):
         data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()
         parts = [part.replace(f'./textures/{image.name}', data) for part in parts]
-    script = '\n'.join([*parts, PAGE.replace('HAIR', os.environ.get('HAIR','-1')).replace('DOTS', os.environ.get('DOTS','1100000')).replace('ZOOM', os.environ.get('ZOOM','0')).replace('TOOL', os.environ.get('TOOL','-1')).replace('SEASON', os.environ.get('SEASON','christmas')).replace('HOUR', os.environ.get('HOUR','undefined')).replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('ICED', os.environ.get('ICED','-2')).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('MIXED', os.environ.get('MIXED','null')).replace('HAIR', os.environ.get('HAIR','-1')).replace('DOTS', os.environ.get('DOTS','1100000')).replace('ZOOM', os.environ.get('ZOOM','0')).replace('TOOL', os.environ.get('TOOL','-1')).replace('SEASON', os.environ.get('SEASON','christmas')).replace('HOUR', os.environ.get('HOUR','undefined')).replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('ICED', os.environ.get('ICED','-2')).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
 def show(passes):

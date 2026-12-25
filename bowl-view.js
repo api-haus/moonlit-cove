@@ -306,7 +306,7 @@ async function createBowlView(canvas){
  const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after),meter=createMeter(gl,1100000);
  const [{n,grain}]=await Promise.all([prepareBowlMaps(),
   // What is drawn once and kept, and the last step of every frame.
-  g.ready([...['cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish,after.smooth,after.enlarge])]);
+  g.ready([...['knead','cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish,after.smooth,after.enlarge])]);
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
@@ -317,7 +317,7 @@ async function createBowlView(canvas){
  const rows=32,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
- const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[];
+ const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[],noded=[];
  const params={zoom:0,asked:0,pull:0,laid1:1,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
@@ -339,6 +339,7 @@ async function createBowlView(canvas){
  }
  tile('froth',1024);tile('lace',1024);scuff(1,new Uint8Array(1),1,1);
  params.gels=g.target(12*gelSide,8*gelSide);params.dyes=g.target(12*dyeSide,8*dyeSide,'RGBA8');
+ const mingler=createMingler(gl,g,shader.knead,coats,crowd,2*mostLayers+2);params.mingle=mingler.mingle;
  params.ground=g.target(384,240);
  params.rims=g.target(128,crowd);
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
@@ -595,6 +596,7 @@ async function createBowlView(canvas){
   // The age of the light on screen, on average: its solve, its stay and its blend.
   const late1=(profile[2]<60?1:6.3)*interval*.001;
   let nested=0;
+  mingler.begin();
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
@@ -748,9 +750,9 @@ async function createBowlView(canvas){
    }
    // What it wears lights the water about it too.
    const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||upright(kind));
-   const over=layersOf(piece),other=mixOf(piece);
+   const over=layersOf(piece),other=mixOf(piece),node=mingler.node(other,piece.look);
    badge.set([scheme,way,stood,over.length+(other?.5:0)],k);
-   if(coated[i]!==over||mixed[i]!==other){coated[i]=over;mixed[i]=other;packLayers(over,other,coats,i,crowd);recoat=true}
+   if(coated[i]!==over||mixed[i]!==other||noded[i]!==node+128*piece.flown){coated[i]=over;mixed[i]=other;noded[i]=node+128*piece.flown;packLayers(over,other,node,piece.flown,coats,i,crowd);recoat=true}
    if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    // Fresh paint runs for a few seconds, and so does some of what has just
    // come in. A bath bomb never stops. From far off none of it can be seen.
@@ -782,7 +784,7 @@ async function createBowlView(canvas){
   // the cards have moved.
   params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||resized||!(elapsed<100)?-1:turn^=1;
   params.third=params.half1<0?-1:slice=(slice+1)%3;
-  if(recoat){
+  if(recoat||mingler.fresh){
    gl.bindTexture(gl.TEXTURE_2D,params.layers.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,layerRows,gl.RGBA,gl.FLOAT,coats);recoat=false
   }
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
@@ -832,6 +834,7 @@ async function createBowlView(canvas){
    for(const [sheet,side,dyed] of [[params.gels,gelSide,0],[params.dyes,dyeSide,1]])
     g.draw(shader.gel,{fb:sheet.fb,x:i%12*side,y:(i/12|0)*side,w:side,h:side},{...params,bead:i,side,dyed})
   }
+  mingler.knead(params,still);
   g.draw(shader.swirl,params.swirl,params);
   if(params.bath&&flows){
    const spare=stains.find(s=>s!==params.stain),step={...params,beat:flows};
@@ -1054,6 +1057,11 @@ async function createBowlView(canvas){
   gl.readPixels(0,0,wide1,wide1,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
   due={done:ask.done,ids:[...drawn],kinds:pieces.map(p=>p.kind),sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)};gl.flush()
  }
+ // A way in the world, in the axes of a piece.
+ function turned(id,way){
+  const i=drawn.indexOf(id);
+  return i<0?null:turnBack(params.spin,4*i,...way).map(v=>+v.toFixed(3))
+ }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
  function locate(id){
@@ -1079,7 +1087,7 @@ async function createBowlView(canvas){
  }
 
  const dressed=Promise.all([reach(),dress()].map(p=>p.catch(e=>console.warn('Far or worn',e.message))));
- return {render,locate,dressed,
+ return {render,locate,turned,dressed,
   spot:(x,y)=>new Promise(done=>asks.push({x,y,done})),
   touch(...args){fluid?.touch(...args)},
   get camera(){return params.camera},

@@ -1193,13 +1193,15 @@ function bowlShaders(g){
  }
  vec4 over(vec4 below,vec3 c,float a){float all=a+below.a*(1.-a);return vec4((c*a+below.rgb*below.a*(1.-a))/max(all,1e-4),all);}
  // Every layer that lies on this part, from the lowest up.
- vec4 layered(vec4 w,vec3 L){
+ vec4 layered(vec4 w,vec3 L0){
   glued=vec4(0);ridge=0.;
   float wide=max(fwidth(at.x),1e-4)*1.2;
   for(int j=0;j<int(livery.w);j++){
    vec4 inks=texelFetch(layers,ivec2(bead,2*j),0),set1=texelFetch(layers,ivec2(bead,2*j+1),0);
    int code=int(inks.w),part=code/${partBit}&3,which=code%${partBit};
    if(part!=0&&part!=zone)continue;
+   vec3 L=L0;float keep=1.;
+   if(code>=${pastBit}&&zone==1){keep=since(L,code/${pastBit}&3,code>=${borneBit},wide);if(keep<=0.)continue;}
    float c1=cos(set1.y),s1=sin(set1.y),by=1.;
    vec3 mask;float back=0.,round1=0.;
    if(which<${firstEmblem}){
@@ -1212,7 +1214,7 @@ function bowlShaders(g){
     // One in front, or seven spread over the ball.
     float yaw=set1.z*3.1416,lift=set1.w*1.5708,best=-1.,tip=0.;
     vec3 seat=vec3(sin(yaw)*cos(lift),sin(lift),cos(yaw)*cos(lift)),l1=normalize(L);
-    if(code>=${spreadBit})for(int n=0;n<7;n++){
+    if((code&${spreadBit})>0)for(int n=0;n<7;n++){
      float t=float(n),z=1.-(2.*t+1.)/7.,a=t*2.39996+yaw+float(j)*1.3;
      vec3 c=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
      if(livery.z>0.)c=c.xzy;
@@ -1235,6 +1237,7 @@ function bowlShaders(g){
     mask=s.rgb;back=(code&${stuckBit})>0?s.a:max(mask.x,max(mask.y,mask.z));
     round1=textureLod(stencils,at1+vec2(0.,-.004),lod+3.).a;
    }
+   back*=keep;round1*=keep;
    vec3 c=(code&${stuckBit})>0?vec3(.9):inkOf(inks.x);
    c=mix(mix(mix(c,inkOf(inks.x),mask.x),inkOf(inks.y),mask.y),inkOf(inks.z),mask.z);
    if((code&${stuckBit})>0){glued=over(glued,c,back);ridge=max(ridge*(1.-back),round1);}
@@ -1242,7 +1245,11 @@ function bowlShaders(g){
   }
   return w;
  }
- vec4 worn2(vec3 L){spotted=L;spottedOn=zone;vec4 w=pennant(L);if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
+ vec4 worn2(vec3 L){
+  spotted=L;spottedOn=zone;
+  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,int(mixed.y)&3,mixed.y>3.5,fwidth(at.x)):1.;
+  vec4 w=pennant(keep<1.?l:L);w.a*=keep;
+  if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
  // Another part of a piece, whose own colour is c.
  vec3 dyed(vec3 c,vec3 L,int part){
@@ -2083,7 +2090,7 @@ function bowlShaders(g){
   // Mist laps over its foot.
   float off=low/max(length(vec2(dFdx(low),dFdy(low))),1e-4);
   // Its fur stands out past it.
-  if(int(mixed.x)==${fluffKind}&&mixed.y>.97)off-=.19/fwidth(at.x);
+  if(int(mixed.x)==${fluffKind}&&mixed.w<=0.)off-=.19/fwidth(at.x);
   // Its face is held up to the eye.
   color=y>2.1?vec4(-1):vec4(b.z+b.w*max(.8,1.4-.6*dot(at,at))-3.*max(0.,off-.2),-1.,.5-.25*off,mix(.4,1.,smoothstep(.05,.8,y)));
  }`,upright);

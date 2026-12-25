@@ -155,14 +155,15 @@ function stencilSheet(){
  return [w,h,data]
 }
 // Two texels a layer, then the colour they throw on what is near.
-const layerRows=2*mostLayers+2,partBit=128,stuckBit=512,spreadBit=1024;
+const layerRows=2*mostLayers+2+mingleRows,partBit=128,stuckBit=512,spreadBit=1024,pastBit=2048,borneBit=8192;
 const packed=hex=>parseInt(hex.slice(1),16);
-function packLayers(list,mix,table,i,across){
+function packLayers(list,mix,node,flown,table,i,across){
+ const fur=node?furIn(mix):null;
  const at=(row,...v)=>table.set(v,4*(row*across+i)),light=mix?[...[1,3,5].map(c=>(parseInt(mix.ink.slice(c,c+2),16)/255)**2.2),mix.much]:[0,0,0,0];
- at(2*mostLayers+1,mix?mix.kind:-1,mix?.much??0,mix?packed(mix.ink):0,mix?.stone??0);
- list.forEach(({stencil,colours,part,stuck,spread,size,turn,across:x,up},j)=>{
+ at(2*mostLayers+1,mix?(fur??mix).kind:-1,node?flown:mix?.much??0,mix?packed((fur??mix).ink):0,node);
+ list.forEach(({stencil,colours,part,stuck,spread,size,turn,across:x,up,past=0,borne=0},j)=>{
   const inks=stencils[stencil].art.length;
-  at(2*j,...colours.map((_,n)=>packed(colours[n<inks?n:0])),stencil+partBit*part+stuckBit*stuck+spreadBit*spread);
+  at(2*j,...colours.map((_,n)=>packed(colours[n<inks?n:0])),stencil+partBit*part+stuckBit*stuck+spreadBit*spread+pastBit*past+borneBit*borne);
   at(2*j+1,size,turn*Math.PI/180,x,up);
   // How much of the piece it covers, about.
   const share=(part===2?.3:1)*(stencil===0?1:stencil<firstEmblem?.55:spread?.35:.15);

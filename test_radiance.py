@@ -40,6 +40,7 @@ with sync_playwright() as p:
  page.add_script_tag(path="seasons.js")
  page.add_script_tag(path="tides.js")
  page.add_script_tag(path="bead-art.js")
+ page.add_script_tag(path="merging.js")
  page.add_script_tag(path="stencils.js")
  page.add_script_tag(path="sweets.js")
  page.add_script_tag(path="mixing.js")

@@ -3,7 +3,7 @@
 // the tide takes it and it thins. The field holds colour times amount, and the
 // amount.
 function bathShaders(g,{common,surface,worn,outline}){
- const seep=g.pass(common+`
+ const seep=g.pass(common+carrying+`
  uniform float beat;
  uniform vec4 ray;
  void main(){
@@ -13,17 +13,13 @@ function bathShaders(g,{common,surface,worn,outline}){
   // It runs out through the holes on every side, and slows as it gets away.
   vec2 off=sign(p)*max(abs(p)-bounds+.36,0.);
   tideway+=.17*off/max(length(off),.06)*exp(-1.3*max(d,0.));
-  // Small eddies that neither gather nor thin what they carry.
-  const float e=.05;
-  float here=texture(grain,q).r;
-  vec2 curl=vec2(texture(grain,q+vec2(0.,e)).r-here,here-texture(grain,q+vec2(e,0.)).r);
-  vec2 v=fluid(p).rg*(1.-past)+tideway*past+.45*curl;
+  vec2 v=fluid(p).rg*(1.-past)+tideway*past+.45*eddies(q);
   // Strong colour spreads fast and thin colour hardly, so its edge stays soft
   // for a while and then holds.
   vec2 from=uv-beat*v/(5.*bounds),o=mix(.3,1.15,1.-exp(-texture(stain,from).a))/vec2(textureSize(stain,0));
   // A hose takes it out.
   float taken=ray.w==7.?ray.z*6.*exp(-9.*dot(p-ray.xy,p-ray.xy)):0.;
-  color=.25*(texture(stain,from+o)+texture(stain,from-o)+texture(stain,from+vec2(o.x,-o.y))+texture(stain,from-vec2(o.x,-o.y)))*exp(-beat*(mix(.05,.022,past)+3.*smoothstep(.42,.5,brink)+taken));
+  color=carried(stain,from,o)*exp(-beat*(mix(.05,.022,past)+3.*smoothstep(.42,.5,brink)+taken));
  }`);
  // What leaves a piece: each colour on it by itself, in streaks that wander
  // round it.
@@ -90,5 +86,5 @@ function bathShaders(g,{common,surface,worn,outline}){
   c=mix(c,(key.rgb*.5+near+room)*mix(vec3(.95),col,.3),fizz*exp(-sq((lap+.02)*6.)));
   outward1=m;color=shown(c,cover);
  }`,outline('','','1.05'));
- return {seep,bleed,bombs}
+ return {knead:g.pass(kneading),seep,bleed,bombs}
 }

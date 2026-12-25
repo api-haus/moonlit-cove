@@ -43,6 +43,21 @@ ${grown?' const vec3 size=vec3(1.);':' const vec3 size=vec3(.72,.7,.64);'}
  const vec3 pile=${grown?'vec3(.21,.6,.7)':'vec3(.28,.5,.66)'};
  // Which way each ear hangs, left and right.
  vec2 lobes[2];
+ // Its ears, on a body so many times the size of a cushion.
+ void listen1(vec3 p,float by,int pair,inout float d,inout vec3 n,inout vec3 root,inout float ear){
+  vec4 e=earsAt[pair];
+  if(e.z<=0.)return;
+  float side=p.x<0.?-1.:1.;
+  vec2 way=lobes[p.x<0.?0:1],far=p.xy*vec2(side,1.)-e.xy-way*e.w*.8;
+  vec3 q=vec3(dot(far,vec2(way.y,-way.x))/e.z,dot(far,way)/e.w,p.z/(.6*e.z));
+  float l=length(q);
+  vec3 m=q/(l*vec3(e.z,e.w,.6*e.z));
+  float flat1=1./length(m),d1=(l-1.)*flat1*by;
+  if(d1<d){
+   d=d1;m*=flat1;root=q/l;ear=1.;
+   n=vec3((m.x*way.y+m.y*way.x)*side,m.y*way.y-m.x*way.x,m.z);
+  }
+ }
  // Below zero inside the body. Leaves the way out of it, and the root of the
  // hair that would stand here, on a ball of radius one; an ear has its own.
  float hide(vec3 p,int sort,out vec3 n,out vec3 root,out float ear){
@@ -52,6 +67,7 @@ ${grown?`
   // See body: its squared width is a cubic in its height.
   float t=clamp(.5*p.y,-.3,1.35),q=t*(5.4+t*(-8.6+t*3.2)),slope=.25*(5.4+t*(-17.2+9.6*t)),d=(dot(p.xz,p.xz)-q)/(2.*sqrt(dot(p.xz,p.xz)+slope*slope+.02));
   n=normalize(vec3(p.x,-slope,p.z));root=normalize(p-vec3(0.,.9,0.));
+  listen1((p-vec3(0.,.9,0.))/1.35,1.35,sort,d,n,root,ear);
   return d;
  }
  float unused1(vec3 p,int sort,out vec3 n,out vec3 root,out float ear){
@@ -61,26 +77,14 @@ ${grown?`
   n=w/(f*size);
   float steep=1./length(n),d=(f-1.)*steep;
   n*=steep;root=v/f;ear=0.;
-  vec4 e=earsAt[sort];
-  if(e.z>0.){
-   float side=p.x<0.?-1.:1.;
-   vec2 way=lobes[p.x<0.?0:1],far=p.xy*vec2(side,1.)-e.xy-way*e.w*.8;
-   vec3 q=vec3(dot(far,vec2(way.y,-way.x))/e.z,dot(far,way)/e.w,p.z/(.6*e.z));
-   float l=length(q);
-   vec3 m=q/(l*vec3(e.z,e.w,.6*e.z));
-   float flat1=1./length(m),d1=(l-1.)*flat1;
-   if(d1<d){
-    d=d1;m*=flat1;root=q/l;ear=1.;
-    n=vec3((m.x*way.y+m.y*way.x)*side,m.y*way.y-m.x*way.x,m.z);
-   }
-  }
+  listen1(p,1.,sort,d,n,root,ear);
   return d;
  }
 ${grown?`
  // How far from the middle of a slime's face: one at the rim of its hood.
  float bare1(vec3 p){return tall1>.5&&p.z>0.?length(vec2((atan(p.x,p.z)-.2*sin(clock*.31+own1)+.5*jelly.x)/.76,(p.y-.96-.05*sin(clock*.23+own1))/.43)):9.;}
  float taken1(vec3 r){return furry(r);}
- vec3 furred(vec3 r){vec4 w=worn2(r);return mix(inkOf(mixed.z),w.rgb,.55*w.a);}`:''}
+ vec3 furred(vec3 r){vec4 w=worn2(r);return mix(inkOf(mixed.z),w.rgb,(mixed.w>0.?.92:.55)*w.a);}`:''}
  // Where a root lies in the picture of the pelt: on one of six sides.
  vec2 parting(vec3 r){
   vec3 a=abs(r);
@@ -90,7 +94,8 @@ ${grown?`
  // Where the plate of the face ends is one, on the front.
  float plate(vec3 root){return root.z>0.?length(vec2(root.x*size.x/.48,(root.y*size.y+.03)/.38)):9.;}
  void main(){
-  int sort=${grown?'0':'int(shade.a+.5)'};
+  // A slime takes the ears along with the fur.
+  int sort=${grown?'tall1>.5?1+int(fract(wish.x*.53)*3.):0':'int(shade.a+.5)'};
   vec3 o=at.x*across+at.y*down+start;
   // Its hair stands on end when it is knocked.
   vec4 middle=texelFetch(pieces,ivec2(bead,19),0),tips=texelFetch(pieces,ivec2(bead,20),0);
@@ -101,7 +106,7 @@ ${grown?'  // A slime leaves its hair behind as it does its top. A ball rolls in
    a+=(a>1.5?-loose*(.95+.14*sin(clock*.7+wish.x+float(i)))-.42*(side*whip.x+whip.y):.16*side*whip.x);
    lobes[i]=vec2(sin(a),cos(a));
   }
-  float px=max(.002,fwidth(at.x)*1.2),reach=${grown?'1.72':'earsAt[sort].z>0.?2.4:1.72'},m1=dot(${grown?'o-core':'o'},ahead),room1=m1*m1-${grown?'dot(o-core,o-core)':'dot(o,o)'}+reach;
+  float px=max(.002,fwidth(at.x)*1.2),reach=${grown?'tall1>.5?3.7:1.72':'earsAt[sort].z>0.?2.4:1.72'},m1=dot(${grown?'o-core':'o'},ahead),room1=m1*m1-${grown?'dot(o-core,o-core)':'dot(o,o)'}+reach;
   if(room1<0.){color=vec4(0);return;}
   room1=sqrt(room1);
   float L=pile.x*(1.+.22*style.z+.12*loose),s=-m1-room1,last1=room1-m1,own=wish.x,ear;
@@ -138,7 +143,7 @@ ${grown?'  // A slime leaves its hair behind as it does its top. A ball rolls in
     zone=ear>.5?2:1;
     vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=${grown?'furred(r)':'hued(r)'};
     // Cropped about the face.
-    ${grown?'crop*=smoothstep(.3,.85,smoothstep(1.,1.5,bare1(p))*taken1(root));':'if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));'}
+    ${grown?'if(ear<.5)crop*=smoothstep(.3,.85,smoothstep(1.,1.5,bare1(p))*taken1(root));':'if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));'}
     // One step slices through hairs. It sees them drawn out along the slice, or
     // the slices would show.
     vec2 u=parting(r),slid=u-last2;last2=u;
@@ -212,7 +217,10 @@ ${grown?'  // A slime leaves its hair behind as it does its top. A ball rolls in
    c+=one*glow1*by*(.55+.45*sin(clock*.8+5.*r.y+3.*r.x+own))*look(bead).w*mix(2.2,4.2,night);
    sum=c*gone;
   }
-${grown?'':`  if(met1){
+${grown?`  if(met1&&ear>.5){
+   sum+=left*one*.6*(lamp1*smoothstep(-.3,1.,dot(n,lampward))*1.05+near*1.15+room);left=0.;
+  }
+`:`  if(met1){
    // The hide itself, and the plate of felt: eyes, cheeks and mouth as slimes have.
    float felt1=ear<.5?smoothstep(1.1,.95,plate(root)):0.;
    vec3 light=lamp1*smoothstep(-.3,1.,dot(n,lampward))*1.05+near*1.15+room,skin=mix(vec3(.97,.84,.8),mix(one,vec3(1.),.5),.35);
@@ -258,6 +266,6 @@ ${grown?'':`  if(met1){
    B=mat3(U,V,E)*transpose(mat3(Lu,Lv,cross(Lu,Lv)));
    across=Lu;down=Lv;ahead=-cross(Lu,Lv);lampward=sun;jelly=vec4(0);
   }
-  start=core;`,`mixed.x==${fluffKind}.?tall?1.82:1.36:0.`));
+  start=core;`,`mixed.x==${fluffKind}.?tall?2.1:1.36:0.`));
  return {pelt,fluffs,pelted}
 }

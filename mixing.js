@@ -9,7 +9,7 @@ const alive=p=>living.includes(p.kind);
 const lively=p=>alive(p)?2:+(p.kind===specimenKind);
 const leading=(a,b)=>(lively(a)-lively(b)||a.r-b.r)>=0?[a,b]:[b,a];
 const hexOf=n=>'#'+n.toString(16).padStart(6,'0');
-const inkFor=p=>{const own=coloursOf(p);return p.tint!=null?hexOf(p.tint):p.kind===9?gemstones[stoneOf(p)].colour:own?own[Math.floor(p.look*.618034%1*own.length)]:beadKinds[p.kind].colour};
+const inkFor=p=>p.tint!=null?hexOf(p.tint):colourOf(p);
 const coated1=mix=>mix?.much>.97;
 // The stuff a mix is of, and what a piece shows most of.
 const stuffOf=mix=>mix.kind>=sweetFrom?sweets[mix.kind-sweetFrom]:mix.kind===9&&mix.stone?gemstones[mix.stone]:beadKinds[mix.kind];
@@ -27,18 +27,22 @@ function mixOf(p){
  dealtMixes.set(key,mix);
  return mix
 }
-// Two pieces become one: as much stuff as both, the shape of who leads, the
-// surface of the other for as much of it as there was, and what each wore.
-function married(who,other){
- const layers=[...layersOf(other).slice(-mostLayers/2),...layersOf(who).slice(-mostLayers/2)],scheme=[who,other].map(schemeOf).find(s=>s>=0)??-2;
- const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all,before=mixOf(who);
- // Of its own kind there is nothing new to take on, but what that was mixed with.
- const worn=mixOf(other),much=Math.max(.12,share**.6);
- const next=coated1(worn)?{...worn,much}:other.kind===who.kind?worn:mixFrom(other,much);
- return {r:Math.min(.48,Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,
-  mix:(next&&(!before||next.much>=before.much)?next:before)||0,
+// Two pieces become one: as much stuff as both, and the shape of who leads. The
+// other one flows into its surface, with all that it wore. way is how both lay
+// when they met, see merging.js.
+function married(who,other,{way,came}={}){
+ // What is worn has one more merge behind it, as one of who stayed or not.
+ const layers=[...layersOf(other).slice(-mostLayers/2).map(l=>({...l,past:1,borne:1})),...layersOf(who).slice(-mostLayers/2).map(l=>({...l,past:Math.min(3,(l.past??0)+1)}))];
+ const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?Math.min(3,(who.flown&3)+1)+(who.flown&4):5;
+ const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all;
+ const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),much:Math.min(.88,Math.max(.12,share)),way,came,
+  seed:Math.random()*997|0,under:mixOf(who),within:coated1(worn)?null:worn});
+ impacts.add(mix);
+ return {r:Math.min(.48,Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
   hat:who.hat>=1?who.hat:other.hat,hair:who.hair>=6?who.hair:other.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
 }
+// Any fur in a mix, for who is drawn with a coat.
+const furIn=mix=>!mix?null:mix.kind===fluffKind?mix:furIn(mix.within)??furIn(mix.under);
 // How each kind takes the light: gloss, metal, its own light, softness.
 const surfaces=[[.3,0,0,0],[.35,0,0,0],[.35,0,0,0],[.4,0,0,0],[.3,0,0,0],[.8,0,.05,.3],[.5,0,0,.3],[.9,0,0,.1],[1,.25,0,0],[1.2,0,.2,0],[1,1,0,0],[1.3,0,.1,.5],[.5,0,.03,.6],[.4,0,.9,.2],[.5,0,.8,.2],[.35,0,0,0],[1,.75,0,0],[.35,0,0,.1],[.35,0,0,.2],[.08,0,0,0],[.05,0,0,0],[.1,0,.12,.1],[1.1,0,.12,.4],[.9,.5,0,.1],[0,0,0,1],[.05,0,0,.4],
  [.3,0,0,.3],...sweets.map(({sort})=>[[.8,0,0,1],[1.05,0,0,.5],[.2,0,0,.8]][sort])];
@@ -52,9 +56,11 @@ const mixing=`
  const vec3 treats[${sweets.length}]=vec3[${sweets.length}](${sweets.map(s=>`vec3(${s.sort}.,${s.chips.toFixed(2)},${s.ripple.toFixed(2)})`).join()});
  const vec3 chipInks[${sweets.length}]=vec3[${sweets.length}](${sweets.map(s=>inkOf1(s.chip)).join()});
  const vec3 rippleInks[${sweets.length}]=vec3[${sweets.length}](${sweets.map(s=>inkOf1(s.rippled)).join()});
+${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
  // Poured over from the top, it runs down in fingers with round ends. Above
  // nothing is where it has got to.
  float poured(vec3 p,int sort){
+  if(mixed.w>0.)return brink1+dot(lean1,p-spot1);
   vec3 l=normalize(p);
   float many=sort==0?11.:sort==1?9.:6.,f=(atan(l.x,l.z)/6.2832+.5)*many,id=mod(floor(f),many),u=fract(f)-.5;
   float far1=(sort==2?.3:.62)*((.25+.75*iceChance(id+wish.x,17.))*smoothstep(.46,.14,abs(u))-1.8*u*u);
@@ -93,30 +99,34 @@ const mixing=`
  }
  // How much of a hair rooted this way there is: one where all of it is fur.
  float furry(vec3 l){
-  if(mixed.y>.97)return 1.;
-  vec3 pole=normalize(sin(wish.x*vec3(1.3,2.1,3.7)+vec3(0.,2.,4.))+vec3(0.,.35,.2));
-  return smoothstep(-.06,.06,mixed.y-(.5+.42*dot(l,pole)+.9*(texture(grain,l.xy*.15+l.z*vec2(.08,-.13)+wish.x*.29).r-.5)));
+  if(mixed.w<=0.)return 1.;
+  mingled(l,.02);
+  return made==${fluffKind}?part1:0.;
  }
- // Where a slime's face looks out of its hood.
- vec2 hood=vec2(0);
  // This spot as the other kind has it, lit anew.
  vec3 remade(vec3 c){
-  int k=int(mixed.x),treat=k-${sweetFrom};
+  vec3 L=spotted;
+  int k=int(mixed.x);
+  if(mixed.w>0.){
+   mingled(L,max(1e-4,fwidth(at.x)));
+   if(made<0)return c;
+   k=made;L=spot1;
+  }
+  int treat=k-${sweetFrom};
   bool sweet=treat>=0;
   if(sweet)k=treat+${beadKinds.length};
-  vec3 L=spotted,Lx=dFdx(L)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),Ly=dFdy(L)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),E=cross(U,V),n=dot(outward1,outward1)>0.?normalize(outward1):at.x*U+at.y*V+sqrt(max(0.,1.-dot(at,at)))*E;
+  vec3 Lx=dFdx(L)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),Ly=dFdy(L)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),E=cross(U,V),n=dot(outward1,outward1)>0.?normalize(outward1):at.x*U+at.y*V+sqrt(max(0.,1.-dot(at,at)))*E;
   vec4 cloud=texture(grain,L.xy*.21+L.z*vec2(.13,-.17)+wish.x*.41),fine=texture(grain,L.xy*.83+L.z*vec2(.41,.57)+wish.x*.17);
-  // In splashes when there is less of it: how far round a pole of its own.
-  vec3 pole=normalize(sin(wish.x*vec3(1.3,2.1,3.7)+vec3(0.,2.,4.))+vec3(0.,.35,.2));
-  float patch2=.5+.42*dot(normalize(L),pole)+1.1*(texture(grain,L.xy*.15+L.z*vec2(.08,-.13)+wish.x*.29).r-.5)+.18*(cloud.g-.5),wide=max(.02,min(.2,2.2*fwidth(at.x))),part=mixed.y>.97?1.:smoothstep(-wide,wide,mixed.y-patch2);
-  if(sweet){float run=poured(L,int(treats[treat].x)),thin=max(.006,min(.1,1.2*fwidth(run)));part=smoothstep(-thin,thin,run);}
+  float part=mixed.w>0.?part1:1.;
+  if(mixed.w>0.)lean1=Lx*clamp(dFdx(brink1)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),-4.,4.)/max(.1,dot(Lx,Lx))+Ly*clamp(dFdy(brink1)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),-4.,4.)/max(.1,dot(Ly,Ly));
+  else if(sweet){float run=poured(L,int(treats[treat].x)),thin=max(.006,min(.1,1.2*fwidth(run)));part=smoothstep(-thin,thin,run);}
   // Under a coat of hair lies its hide. See pelted.
-  if(k==24){part=smoothstep(.35,.65,furry(style.x==11.?normalize(L-vec3(0.,-.05,0.)):L));if(style.x==11.)part*=smoothstep(.95,1.2,length(vec2((atan(L.x,L.z)-hood.x)/.76,(L.y-.01-hood.y)/.43))+step(L.z,0.)*9.);}
+  if(k==24&&mixed.w<=0.){if(style.x==11.)part*=smoothstep(.95,1.2,length(vec2((atan(spotted.x,spotted.z)-hood.x)/.76,(spotted.y-.01-hood.y)/.43))+step(spotted.z,0.)*9.);}
   part*=1.-smoothstep(.55,.95,faced);
   if(part<=0.)return c;
   vec4 way=ways[k];
-  vec3 pig=inkOf(mixed.z),bump=vec3(0);
-  pig=mix(pig,dressed.rgb,.55*dressed.a);
+  vec3 pig=mixed.w>0.?pig2:inkOf(mixed.z),bump=vec3(0);
+  pig=mix(pig,dressed.rgb,(mixed.w>0.?.92:.55)*dressed.a);
   vec3 rub=vec3(fine.rg-.5,cloud.g-.5),shine=vec3(0),more=vec3(0);
   float sparkle=fract(sin(dot(floor(L*34.),vec3(12.99,78.23,37.72)))*43758.5);
   if(k<5){
@@ -193,7 +203,7 @@ const mixing=`
   if(style.x==${fluffKind}.){vec3 old1=mix(shade.rgb,dressed.rgb,dressed.a)*lit;fresh*=clamp(dot(c,vec3(.4))/(dot(old1,vec3(.4))+.02),.3,1.7);}
   // A shade lies under the edge of what was poured.
   if(sweet)c*=1.-.38*smoothstep(-.07,0.,poured(L,int(treats[treat].x)))*(1.-smoothstep(.55,.95,faced));
-  float seam=sweet?0.:part*(1.-part)*4.;
+  float seam=sweet?0.:part*(1.-part)*(mixed.w>0.?2.:4.);
   return mix(c,fresh,part)*(1.-.35*seam);
  }
 `;

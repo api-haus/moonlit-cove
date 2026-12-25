@@ -309,8 +309,8 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   b.append(face(sweetFrom+n));return b
  }));
  const liveries=make('div',{class:'tiles dots'},
-  tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
-  tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2,layers:[]},'scheme'),'--dot:#8b929c'),
+  tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,flown:0,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
+  tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2,flown:0,layers:[]},'scheme'),'--dot:#8b929c'),
   ...schemes.map((s,scheme)=>tile('',s.name,p=>schemeOf(p)===scheme,()=>edit(p=>({scheme,way:wayOf(p)}),'scheme'),'--dot:'+stripesOf(s))));
  const ways=make('div',{class:'tiles words'},...schemeWays.map((name,way)=>tile(name,name,p=>wayOf(p)===way,()=>edit(p=>({way,scheme:schemeOf(p)}),'way'))));
  const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));

@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const read=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
-const {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}=new Function(['seasons','tides','bead-art','stencils','characters','occasions','calendar'].map(name=>read(name+'.js')).join('\n')+'\nreturn {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}')();
+const {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}=new Function(['seasons','tides','bead-art','merging','stencils','characters','occasions','calendar'].map(name=>read(name+'.js')).join('\n')+'\nreturn {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}')();
 const on=(y,m,d)=>almanac(new Date(y,m-1,d,12));
 for(const [y,m,d] of [[2024,3,31],[2025,4,20],[2026,4,5],[2027,3,28],[2030,4,21]])assert.equal(easterOf(y),Date.UTC(y,m-1,d));
 for(const [id,m,d] of [['christmas',12,24],['christmas',1,1],['newyear',12,31],['valentine',2,14],['patrick',3,17],['halloween',10,31],['winter',1,15],['autumn',10,20]])
@@ -51,7 +51,7 @@ assert.equal(on(2027,5,2).easter,1);assert(on(2027,3,28).easter<.2);
 assert.equal(+upcoming(new Date(2027,3,1),days).find(e=>e.id==='easter').at,+new Date(2027,4,2));
 for(const code of map.countries)for(const rows of Object.values(JSON.parse(read(`days/${code}.json`))))assert(rows.length&&rows.every(([d,own])=>/^\d\d-\d\d$/.test(d)&&own),code);
 // Themes come and go over the days. A flag is never rare, and nothing takes over.
-const dealt=new Function(['seasons','tides','bead-art','stencils','characters','occasions','toybox'].map(name=>read(name+'.js')).join('\n')+'\nreturn {plainPiece,schemeOf,flagNames,schemeNames,layersOf,stencils,personOf,tombKind,today}')();
+const dealt=new Function(['seasons','tides','bead-art','merging','stencils','characters','occasions','toybox'].map(name=>read(name+'.js')).join('\n')+'\nreturn {plainPiece,schemeOf,flagNames,schemeNames,layersOf,stencils,personOf,tombKind,today}')();
 const flagged=[];
 for(let day=Math.max(dealt.today,20813),end=day+120;day<end;day+=6){
  const seen={};let flags=0,all=0,motifs=0;

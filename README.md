@@ -26,7 +26,7 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 | Pull a ball out of the tray at the bottom | Drop it wherever you let go |
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |
-| **Tools**, **Merge** | Anything goes into anything: maple slimes, slimy amethyst, fluffy marble. A little of it shows in splashes, much covers all. Whoever is alive stays so, with face, name and ways, however small. **Mixed with** on a card does it by hand |
+| **Tools**, **Merge** | Anything goes into anything: maple slimes, slimy amethyst, fluffy marble. A little of it shows in swirls, much covers all. Whoever is alive stays so, with face, name and ways, however small. **Mixed with** on a card does it by hand |
 | **Milk**, **Chocolate**, **Ice cream** | A ball of one of 26 sweets, with chips and ripples. **Made of sweets** on a card turns any piece into one, or dips it: less than all of it runs down from the top in drips |
 | **Tools** | Slide the drawer out of the tray, pick a tool and hold it over the water. Push the drawer in to put the tool away |
 | **Stickers** | Find one by name or label and drag it onto anything: it stays where you let go, on hair, hats and ribbons too. The wheel sizes it on the way, with Shift it turns. Tap one to rename it, label it, and stick it with taps. **Keep in the sticker drawer** on a card's layer saves your own |
@@ -81,7 +81,7 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | **Grow** | Makes one thing larger, without end: once it is as large as a thing can be, the view zooms out and everything else shrinks |
 | **Shrink** | Makes things smaller |
 | **Mutate** | Turns them into who knows what |
-| **Merge** | Draws things together and makes one of two, wearing what both wore |
+| **Merge** | Draws things together and makes one of two. The smaller is stirred into the larger like ink, marks and all, and stays the way it settles. Nothing is lost: it swells to the size of both, and past the largest size the world shrinks instead. A slime that takes in a fluff gets its ears |
 | **Split** | Makes two of one |
 | **Dryer** | Blows things about, dries fresh paint, melts ice and snow |
 | **Vacuum** | Takes in balls, foam and coloured water |
