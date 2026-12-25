@@ -297,6 +297,11 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16),scheme:-2},'tint'),'--dot:'+c)));
  // Flags and other colours to wear, and how.
  const stripesOf=({stripes,chevrons=[],ring,wedge})=>'linear-gradient('+[...(chevrons.length||wedge||ring?[...chevrons,wedge,ring].filter(Boolean):[]),...stripes].flatMap((c,i,all)=>[c+' '+100*i/all.length+'%',c+' '+100*(i+1)/all.length+'%'])+')';
+ // What else it is made of.
+ const mixes=make('div',{class:'tiles kinds mixes'},tile(drawn('<path d="M6 6l12 12M18 6L6 18"/>'),'Nothing else',p=>!mixOf(p),()=>edit({mix:0},'mix')),...beadKinds.map((k,kind)=>{
+  const b=tile('',k.name,p=>mixOf(p)?.kind===kind,()=>edit(p=>({mix:p.kind===kind?0:mixFrom({...plainPiece,kind,look:p.look},mixOf(p)?.much??1)}),'mix'));
+  b.append(face(kind));return b
+ }));
  const liveries=make('div',{class:'tiles dots'},
   tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
   tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2,layers:[]},'scheme'),'--dot:#8b929c'),
@@ -314,7 +319,9 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
-   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Layers'),...dresser.row,make('h3',{},'Flags and colours'),liveries,ways,
+   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Mixed with'),mixes,
+   bar('much',{name:'How much of it',min:5,max:100,show:share,change:v=>edit(p=>{const mix=mixOf(p);return mix?{mix:{...mix,much:v/100}}:{}},'much')}),
+   make('h3',{},'Layers'),...dresser.row,make('h3',{},'Flags and colours'),liveries,ways,
    hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
@@ -334,9 +341,9 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   dresser.show(p,sitting.fresh);sitting.fresh=false;
   for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=neverIced.includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
-  parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
+  parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.much.row.hidden=!mixOf(p);parts.much.set(100*(mixOf(p)?.much??1));parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));heart.setAttribute('aria-pressed',String(!!p.loved));
-  for(const group of [kinds,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,mixes,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

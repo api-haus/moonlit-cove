@@ -316,7 +316,7 @@ async function createBowlView(canvas){
  const rows=31,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
- const coats=new Float32Array(4*crowd*layerRows),coated=[];
+ const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[];
  const params={zoom:0,asked:0,pull:0,laid1:1,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
@@ -739,9 +739,9 @@ async function createBowlView(canvas){
    }
    // What it wears lights the water about it too.
    const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||upright(kind));
-   const over=layersOf(piece);
-   badge.set([scheme,way,stood,over.length],k);
-   if(coated[i]!==over){coated[i]=over;packLayers(over,coats,i,crowd);recoat=true}
+   const over=layersOf(piece),other=mixOf(piece);
+   badge.set([scheme,way,stood,over.length+(other?.5:0)],k);
+   if(coated[i]!==over||mixed[i]!==other){coated[i]=over;mixed[i]=other;packLayers(over,other,coats,i,crowd);recoat=true}
    if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    // Fresh paint runs for a few seconds, and so does some of what has just
    // come in. A bath bomb never stops. From far off none of it can be seen.

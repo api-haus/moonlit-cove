@@ -125,7 +125,7 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','stencils','characters','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','festive-shading','air','bath','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
+    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','stencils','characters','mixing','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','festive-shading','air','bath','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
     for image in (src/'textures').glob('*.avif'):
         data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()

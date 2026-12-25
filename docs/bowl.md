@@ -67,6 +67,7 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`sandbox.js`](../sandbox.js) | Tray, tools, gestures, the ring and the card on a chosen ball |
 | [`album.js`](../album.js) | The pieces changed by hand, with their pictures, newest first |
 | [`dresser.js`](../dresser.js) | The layers of the chosen ball on its card |
+| [`mixing.js`](../mixing.js) | Any kind's surface on any other, and who leads when two become one |
 | [`stickers.js`](../stickers.js) | The drawer of stickers: search, names, labels, own ones, and sticking them on |
 | [`gadgets.js`](../gadgets.js) | The ten tools of the drawer: what each does to the pieces in its reach, thirty times a second |
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |

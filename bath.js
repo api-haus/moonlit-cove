@@ -36,7 +36,7 @@ function bathShaders(g,{common,surface,worn,outline}){
   float d=length(v),ragged=texture(grain,v*.19+own*.37+vec2(.02,-.013)*clock).r;
   float a=beat*rate*exp(-sq((d-.95)*2.6))*smoothstep(1.9,1.4,d)*smoothstep(.36,.66,ragged);
   vec4 streak=texture(grain,v*.17+own*.71+vec2(-.011,.017)*clock);
-  float many=liveryOf(which).w,roll=smoothstep(.3,.7,streak.g)*(many+1.);
+  float many=floor(liveryOf(which).w),roll=smoothstep(.3,.7,streak.g)*(many+1.);
   vec3 hue=thrown(which,normalize(vec3(v/max(d,.01),.25)));
   if(roll<many){
    vec3 inks=texelFetch(layers,ivec2(which,2*int(roll)),0).rgb;
@@ -88,7 +88,7 @@ function bathShaders(g,{common,surface,worn,outline}){
   c=mix(c,c*c/(.25+c)*1.15+near*.2*col,wet*.8);
   float fizz=smoothstep(.5,.72,texture(grain,n.xy*1.9+vec2(.09,-.07)*clock).r*.55+texture(grain,n.yx*4.3-vec2(.05,.11)*clock).g*.4+.28*exp(-sq((lap+.05)*9.)));
   c=mix(c,(key.rgb*.5+near+room)*mix(vec3(.95),col,.3),fizz*exp(-sq((lap+.02)*6.)));
-  color=shown(c,cover);
+  outward1=m;color=shown(c,cover);
  }`,outline('','','1.05'));
  return {seep,bleed,bombs}
 }

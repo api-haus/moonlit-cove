@@ -11,14 +11,6 @@ const again=(hold,id,wait)=>{
  hold.due.set(id,now+wait);return true
 };
 const sprinkled=['#ff5fa8','#ffd84a','#4ad8ff'];
-// Two pieces become one: as much stuff as both, the larger one's make, and what
-// each of them wore.
-function married(a,b){
- const layers=[...layersOf(a).slice(-mostLayers/2),...layersOf(b).slice(-mostLayers/2)],scheme=[a,b].map(schemeOf).find(s=>s>=0)??-2;
- const [one,two]=[a,b].map(p=>p.name||personOf(p)?.name||'');
- return {r:Math.cbrt(a.r**3+b.r**3),weight:(a.weight*a.r**3+b.weight*b.r**3)/(a.r**3+b.r**3),layers,scheme,
-  hat:a.hat>=1?a.hat:b.hat,hair:a.hair>=6?a.hair:b.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
-}
 const gadgets={
  freeze:{name:'Freeze ray',label:'Freeze',tip:'Hold it over anything to freeze it.',reach:.3,
   icon:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 7l-2.500-2M12 7l2.500-2M12 17l-2.500 2M12 17l2.500 2"/>',
@@ -37,8 +29,9 @@ const gadgets={
   icon:'<path d="M9 3h6M10 3v6l-5 9c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-9V3M7.500 15h9"/><path d="M11 18h.01M14 17.500h.01"/>',
   touch(p,dt,way,far,{toys,key,anyKind}){
    if(!again(this,p.id,650))return;
-   const kind=Math.random()<.4?anyKind():p.kind;
-   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',hat:-1,hair:-1,
+   // Who is alive stays alive.
+   const kind=Math.random()<.4?alive(p)?living[Math.random()*living.length|0]:anyKind():p.kind,other=anyKind();
+   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:alive(p)?p.name:'',mix:Math.random()<.5&&other!==kind?mixFrom({...plainPiece,kind:other,look:Math.random()*997|0},.35+.65*Math.random()):0,hat:-1,hair:-1,
     r:p.r*(.88+.26*Math.random())},key,true)
   }},
  merge:{name:'Merge ray',label:'Merge',tip:'Hold it between two things to make them one.',reach:.62,
@@ -48,8 +41,8 @@ const gadgets={
    if(near.length<2||!again(this,'pair',420))return;
    const [a,b]=near.slice(0,2),[x,y]=toys.where(a.id),[u,v]=toys.where(b.id);
    if(Math.hypot(x-u,y-v)>1.25*(a.r+b.r)*this.stretch(toys))return;
-   const [big,small]=a.r>=b.r?[a,b]:[b,a];
-   toys.change([big.id],married(big,small),key,true);toys.drop([small.id],key)
+   const [who,other]=leading(a,b);
+   toys.change([who.id],married(who,other),key,true);toys.drop([other.id],key)
   }},
  split:{name:'Split ray',label:'Split',tip:'Hold it over anything to make two of it.',reach:.2,
   icon:'<path d="M12 3l-2 4 4 4-4 4 2 6"/><path d="M8 6a6 6 0 0 0 0 12M16 6a6 6 0 0 1 0 12"/>',

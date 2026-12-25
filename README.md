@@ -26,6 +26,7 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 | Pull a ball out of the tray at the bottom | Drop it wherever you let go |
 | Pick a ball in the tray, then tap, hold or drag on the water | Add one, grow a big one, or pour a trail |
 | **Scoop**, then sweep | Take balls out |
+| **Tools**, **Merge** | Anything goes into anything: maple slimes, slimy amethyst, fluffy marble. A little of it shows in splashes, much covers all. Whoever is alive stays so, with face, name and ways, however small. **Mixed with** on a card does it by hand |
 | **Tools** | Slide the drawer out of the tray, pick a tool and hold it over the water. Push the drawer in to put the tool away |
 | **Stickers** | Find one by name or label and drag it onto anything: it stays where you let go, on hair, hats and ribbons too. The wheel sizes it on the way, with Shift it turns. Tap one to rename it, label it, and stick it with taps. **Keep in the sticker drawer** on a card's layer saves your own |
 | Tap a ball | Name it, dress it in up to sixteen **Layers** of patterns and stickers, each in any colours and on any part, or change its size, material, gem, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |

@@ -1024,6 +1024,8 @@ function bowlShaders(g){
  flat IO vec3 crown;
  // What it wears. See liveryOf.
  flat IO vec4 livery;
+ // The surface of another kind on it: which, how much, its colour, which gem.
+ flat IO vec4 mixed;
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
@@ -1041,6 +1043,7 @@ function bowlShaders(g){
   U=normalize(cross(vec3(0.,1.,0.),e));V=cross(e,U);
   Lu=turn(spun,U);Lv=turn(spun,V);
   laden=texelFetch(pieces,ivec2(i,26),0).z;crown=texelFetch(pieces,ivec2(i,28),0).xyz;livery=liveryOf(i);
+  mixed=fract(livery.w)>0.?texelFetch(layers,ivec2(i,${2*mostLayers+1}),0):vec4(-1,0,0,0);livery.w=floor(livery.w);
   sun=turn(spun,SUN);tube=turn(spun,vec3(.922*cos(clock*.31),.922*sin(clock*.31),.387));
  }`;
  const surface=common+lighting.replace('vec3 diffuse(','vec3 untinted(').replace('vec3 stored(','vec3 plainly(')+unrolled+shared.replaceAll('IO','in')+`
@@ -1066,8 +1069,14 @@ function bowlShaders(g){
  uniform float asked;
  vec3 spotted=vec3(0);
  int spottedOn=1;
+ // The way the surface looks, for shapes that are no ball, and what it wears.
+ vec3 outward1=vec3(0);
+ vec4 dressed=vec4(0);
+ float rosy=0.;
+ vec3 remade(vec3 c);
  vec3 stored(vec3 c){
   vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at))));
+  if(mixed.x>=0.&&(spottedOn==1||style.x==${drinkKind}.)&&dot(spotted,spotted)>0.)c=remade(c);
   glued.a*=1.-faced;ridge*=1.-faced;
   if(glued.a+ridge>0.){
    vec3 m=n.x*U+n.y*V+n.z*cross(U,V),lit=key.rgb*.7*max(0.,dot(m,SUN))+diffuse(b.xy+b.w*.6*m.xy)*.9+mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight;
@@ -1130,7 +1139,7 @@ function bowlShaders(g){
   float along=a*many+(even>0.?0.:.5*mod(row,2.)),cell=mod(floor(along),many);
   return vec4((fract(along)-.5)*(even>0.?1.:2.*rows*round2/many),up*rows-row-.5,cell,row);
  }
- float inside1(float d,float px){return smoothstep(-px,px,d);}
+`+mixing+` float inside1(float d,float px){return smoothstep(-px,px,d);}
  // One of the patterns at p, as how much there is of each colour. by is its
  // size, and px how far apart two pixels are in it.
  vec3 patterned(int which,vec3 p,float by,float px,float own){
@@ -1223,7 +1232,7 @@ function bowlShaders(g){
   }
   return w;
  }
- vec4 worn2(vec3 L){spotted=L;spottedOn=zone;vec4 w=pennant(L);return livery.w>0.?layered(w,L):w;}
+ vec4 worn2(vec3 L){spotted=L;spottedOn=zone;vec4 w=pennant(L);if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
  // Another part of a piece, whose own colour is c.
  vec3 dyed(vec3 c,vec3 L,int part){
@@ -2009,7 +2018,7 @@ function bowlShaders(g){
   c=mix(c,(hot+vec3(.75,.42,.3))*.8*mix(vec3(1.),vec3(.95,.8,1.05),night),blush);
   // On paper it is drawn in the same ink, on a paler patch.
   glued.rgb=mix(glued.rgb,vec3(1.),.45*smoothstep(1.,.3,length(vec2(wide/.79,(high+.05)/.31))));
-  faced=max(max(faced,smile),blush);
+  faced=max(max(faced,smile),blush);rosy=blush;
   }
   // Wet all over: the room and the lamp in the skin, and the waterline.
   vec3 N=B*n,mirror1=reflect(-E,N);
@@ -2036,7 +2045,7 @@ function bowlShaders(g){
   // Where the body ends, the film goes on.
   float out1=(1.-cover)*film*veil1;
   c=(c*cover+blown/veil1*out1)/max(cover+out1,.001);cover+=out1;
-  color=shown(c,cover);
+  outward1=N;color=shown(c,cover);
  }`,upright);
  // How far inside its outline each spot lies, for the clouds to be cut by. See stand.
  const girths=g.pass(surface+gelled.replaceAll('IO','in')+flesh+`
@@ -2099,7 +2108,7 @@ function bowlShaders(g){
   c+=spectrum(fract(.4+1.3*dot(E,N)+vein.x))*fresnel*.35;
   float under=smoothstep(.02,-.03,home.z);
   c=mix(c,c*.45+light*.5,under);
-  color=shown(c,cover);
+  outward1=N;color=shown(c,cover);
  }`,outline(barred.replaceAll('IO','out'),`
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
   vec3 E=cross(U,V);
@@ -2304,7 +2313,7 @@ function bowlShaders(g){
   float under=smoothstep(.02,-.03,home.z);
   c=mix(c,c*.45+light*.4,under);
   if(laden<0.&&n.z>.3&&p.z>size.z-.2)c=snowy(c,vec3(dot(N,U),dot(N,V),dot(N,E)),-laden*n.z-(tied?.75:.25),p.xy);
-  color=shown(c,cover);
+  outward1=N;color=shown(c,cover);
  }`,outline(parcel.replaceAll('IO','out'),`
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
   vec3 E=cross(U,V);
@@ -2346,7 +2355,7 @@ function bowlShaders(g){
    vec3 brass=vec3(.83,.56,.2)*(cap&&!hung?.75+.25*sin(around*16.):1.);
    brass=dyed(brass,vec3(v*3.,.7),2);
    vec3 c=brass*(key.rgb*max(0.,dot(m,SUN))*.6+near*.8+.7*sky(reflect(-E,m),.12));
-   color=shown(c,cover);return;
+   outward1=m;color=shown(c,cover);return;
   }
   vec3 n0=vec3(at,ball),L=at.x*Lu+at.y*Lv+ball*cross(Lu,Lv),bent=vec3(0);
   hue=hued(L);
@@ -2414,7 +2423,7 @@ function bowlShaders(g){
   float lap=stand.x-N.z,wet=smoothstep(-.01,.03,lap);
   c=mix(c,c*.6+near*.3,wet);
   c+=(near*.7+.1*skylight)*exp(-sq((lap+.01)*30.));
-  color=shown(c,cover);
+  outward1=N;color=shown(c,cover);
  }`,outline());
  // Hats, in the space of the slime below: it is two high, and y is up.
  // Hats against the size they would be to fit.

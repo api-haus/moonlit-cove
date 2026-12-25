@@ -93,7 +93,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  const ends=`
   float under=smoothstep(.02,-.03,home.z);
   c=mix(c,c*.45+diffuse(home.xy)*.4,under);
-  color=shown(c,cover);
+  outward1=N;color=shown(c,cover);
  }`;
  // Pumpkins, hollowed out and carved: holes cut right through, and rind
  // shaved thin so that the candle shines in the flesh.

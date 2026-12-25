@@ -155,10 +155,11 @@ function stencilSheet(){
  return [w,h,data]
 }
 // Two texels a layer, then the colour they throw on what is near.
-const layerRows=2*mostLayers+1,partBit=128,stuckBit=512,spreadBit=1024;
+const layerRows=2*mostLayers+2,partBit=128,stuckBit=512,spreadBit=1024;
 const packed=hex=>parseInt(hex.slice(1),16);
-function packLayers(list,table,i,across){
- const at=(row,...v)=>table.set(v,4*(row*across+i)),light=[0,0,0,0];
+function packLayers(list,mix,table,i,across){
+ const at=(row,...v)=>table.set(v,4*(row*across+i)),light=mix?[...[1,3,5].map(c=>(parseInt(mix.ink.slice(c,c+2),16)/255)**2.2),mix.much]:[0,0,0,0];
+ at(2*mostLayers+1,mix?mix.kind:-1,mix?.much??0,mix?packed(mix.ink):0,mix?.stone??0);
  list.forEach(({stencil,colours,part,stuck,spread,size,turn,across:x,up},j)=>{
   const inks=stencils[stencil].art.length;
   at(2*j,...colours.map((_,n)=>packed(colours[n<inks?n:0])),stencil+partBit*part+stuckBit*stuck+spreadBit*spread);
