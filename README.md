@@ -37,7 +37,7 @@ The five buttons at the side open **Bowl**, **Water**, **Light**, **Sound** and 
 
 The scene needs WebGL2. Without it the sound still plays over the cove.
 
-A new bowl holds 41 to 51 pieces with open water between them. One in five is fuller, with up to 58. Squeezed pieces ride up over their neighbours and slide back. Lower **Balls** for open water, or fill the bowl up to 96.
+A new bowl holds 28 to 38 pieces with open water between them. One in eight is fuller, with up to 48. However many you add, up to 96, they shrink to fit side by side.
 
 The cove follows the calendar. Each feast gathers for weeks, stands at its height and lets go, and neighbours fade into each other:
 
