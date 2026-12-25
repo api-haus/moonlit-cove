@@ -61,20 +61,22 @@ function hairShaders(g,surface,placed,gelled,heaped1){
    return d*.7;
   }
   if(which<9.5){
-   // A mop of locks that run down and gather into drops.
-   float turn=atan(p.x,p.z),d=length((p-vec3(0.,1.8,0.))*vec3(1.,1.5,1.))-.4;
+   // A shaggy mop: two layers of thick locks, all swept one way, each lying
+   // over its neighbour and coming to a soft point. Clear of the eyes.
+   float turn=atan(p.x,p.z),far1=length(p.xz),part=smoothstep(.12,.6,far1),front=smoothstep(1.2,.5,abs(turn)),d=9.;
+   float dome=length((p-vec3(0.,.98,0.))*vec3(1.,.97,1.))-1.02;
    for(int i=0;i<2;i++){
-    float k=float(i),wide=.5712,id=round((turn+k*.24)/wide),mid=id*wide-k*.24;
-    float some=fract(sin(id*12.9+k*4.1+floor(own*7.))*43.7),front=smoothstep(1.1,.3,abs(mid));
-    float end=mix(.42+.62*some,1.33+.17*some,front)+.05*sin(clock*(.6+.4*some)+6.*some),out1=1.02-.12*k;
-    vec2 q=vec2(sin(turn-mid),cos(turn-mid))*length(p.xz);
-    vec3 v=vec3(q.x,p.y,q.y);
-    float lock=strand(v,vec3(0.,1.98,.2),vec3(0.,1.68,.66*out1),.11,.075);
-    lock=melt(lock,strand(v,vec3(0.,1.68,.66*out1),vec3(0.,end,1.06*out1),.075,.04),.05);
-    lock=melt(lock,length(v-vec3(0.,end,1.06*out1))-.1-.05*some,.1);
-    d=melt(d,lock,.05);
+    float k=float(i),many=10.+2.*k,wide=6.2832/many,cell=(turn+.34*(1.9-p.y))/wide+.5*k,id=round(cell),u=2.*(cell-id);
+    float some=fract(sin(mod(id,many)*12.9+k*4.1+floor(own*7.))*43.7);
+    // Fuller on the side it is swept from.
+    float ridge=part*(1.-u*u)*(.8-.35*u),hem=mix(1.22-.4*k,1.68-.24*k,front)-.14*some*(1.-.6*front)+.24*u*u+.012*sin(clock*(.6+.4*some)+6.*some);
+    vec2 q=vec2(dome-.105+.07*k-.1*ridge,(hem-p.y)*.72)+.07;
+    d=melt(d,length(max(q,0.))+min(max(q.x,q.y),0.)-.07,.035);
    }
-   return d*.8;
+   // One lock on the crown will not lie down.
+   float bob=.04*sin(clock*1.1+own);
+   d=melt(d,strand(p,vec3(-.02,1.98,.05),vec3(.08+bob,2.24,.06),.17,.13),.14);
+   return melt(d,strand(p,vec3(.08+bob,2.24,.06),vec3(.4+1.6*bob,2.33,.12),.13,.03),.06)*.68;
   }
   if(which<10.5){
    // Spikes all over, in four rings about one on the crown, no two of a length.
