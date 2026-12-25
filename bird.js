@@ -207,7 +207,8 @@ const posed=`
  }
  vec2 eyeSeat(float side){return mix(vec2(side*.235,.03),vec2(side*.172,.09),big2);}
  vec2 eyeAt(float side){return big2>.27?outOf(vec3(side*.165,.1,.42)).xy:head2-vec2(0.,.05*big2)+swell2*spun(seenAt(eyeSeat(side),1.),-bent2.z);}
- vec3 wheel(float t){return pow(.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))),vec3(1.4));}
+ // On some graphics a cosine falls a hair below minus one, and no power of that is a number.
+ vec3 wheel(float t){return pow(max(vec3(0.),.5+.5*cos(6.2832*(t+vec3(0.,.33,.67)))),vec3(1.4));}
  float stroke1(vec2 p,vec2 a,vec2 c){return limb(p,a,c,0.,0.);}
  // Six and seven, one unit high. Below zero inside.
  float digits(vec2 p){
@@ -835,7 +836,7 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
  uniform float fine;
  out vec2 uv;
  out vec4 tint;
- vec3 wheel(float t){return pow(.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))),vec3(1.4));}
+ vec3 wheel(float t){return pow(max(vec3(0.),.5+.5*cos(6.2832*(t+vec3(0.,.33,.67)))),vec3(1.4));}
  float chance(float v,float n){return fract(sin(v*12.9898+n*78.233)*43758.5453);}
  void main(){
   float i=float(gl_InstanceID),h0=chance(i,1.),h1=chance(i,2.),h2=chance(i,3.),h3=chance(i,4.);
@@ -875,7 +876,7 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
  // Which share of that picture is in use, and seconds since it decided.
  uniform vec2 shown2;
  uniform float beat;
- vec3 wheel(float t){return pow(.5+.5*cos(6.2832*(t+vec3(0.,.33,.67))),vec3(1.4));}
+ vec3 wheel(float t){return pow(max(vec3(0.),.5+.5*cos(6.2832*(t+vec3(0.,.33,.67)))),vec3(1.4));}
  float chance(float v,float n){return fract(sin(v*12.9898+n*78.233)*43758.5453);}
  void main(){
   float y=2.*uv.y-1.,rim=1.-abs(y);

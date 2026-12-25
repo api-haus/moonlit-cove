@@ -879,7 +879,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   if(kind==1.){float b1=f*.0981748;dir=vec3(cos(b1),sin(b1),.35*sin(b1+it.w*6.));}
   else if(kind==2.){pull=.42;reach*=1.1;hue=vec3(1.,.62,.2);life=1.1;}
   else if(kind==3.){float arm=floor(f/8.)*.7854+it.w*5.;dir=normalize(vec3(cos(arm),sin(arm),.5))*(.55+.45*fract(f/8.));pull=.3;hue=mix(hue,vec3(1.,.7,.3),.5);}
-  else if(kind==5.){float b1=f*.0981748;dir=vec3(16.*pow(sin(b1),3.),-(13.*cos(b1)-5.*cos(2.*b1)-2.*cos(3.*b1)-cos(4.*b1)),0.)/17.;hue=vec3(1.,.08,.2);}
+  else if(kind==5.){float b1=f*.0981748,s1=sin(b1);dir=vec3(16.*s1*s1*s1,-(13.*cos(b1)-5.*cos(2.*b1)-2.*cos(3.*b1)-cos(4.*b1)),0.)/17.;hue=vec3(1.,.08,.2);}
   else dir*=.85+.15*own;
   if(kind==0.&&i%3==0){dir*=.55;hue=hue.brg;}
   float open=1.-exp(-3.6*t),before=1.-exp(-3.6*max(0.,t-(kind==2.?.16:.07)));

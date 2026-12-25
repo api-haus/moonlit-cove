@@ -67,7 +67,7 @@ function rayShaders(g,{common,lighting}){
    float curl1=smoothstep(.44,.62,n);a=body*(.08+.3*curl1)*soft1;c=rayHue*(body*(.1+.75*curl1)+heart*.7)*soft1+vec3(1.,.95,.8)*heart*heart*.4;
   }else if(mode==2){
    // Rings that run together to a point.
-   float n=strands(vec2(t*.8-clock*.6,uv.y*.14)),ring=pow(.5+.5*cos(34.*t+5.*w*w-6.*clock),5.);
+   float n=strands(vec2(t*.8-clock*.6,uv.y*.14)),ring=pow(max(0.,.5+.5*cos(34.*t+5.*w*w-6.*clock)),5.);
    float body=smoothstep(1.,.2,w+(.5-n)*.9),heart=lane(uv.y,0.,.2+.5*t);
    a=body*(.2+.25*ring);c=rayHue*(body*(.2+.55*ring)+heart*(.25+.9*t*t))+vec3(.8,1.,.95)*heart*t*t*.4;
   }else if(mode==3){

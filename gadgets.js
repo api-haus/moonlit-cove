@@ -33,7 +33,7 @@ function unite(who,other,to,ink,hold){
  const size=other.r/who.r;
  // The larger, the longer it takes.
  unions.set(other.id,{who:who.id,gone:other.id,to,hold,since:performance.now(),soft:alive(who)?1:.6,dons:!wears(who)&&wears(hold.toys.get(who.id)),done:0,beat:0,beats:Math.round(24*Math.max(.7,Math.min(1.5,other.r/.17))),left:other.r**3});
- if(ink)dye(who.id,ink,Math.max(.35,size**3/(1+size**3)),unions.get(other.id).beats,hold.toys);else if(coated1(mixOf(hold.toys.get(who.id))))dyeing.delete(who.id);
+ if(ink)dye(who.id,ink,size**3/(1+size**3),unions.get(other.id).beats,hold.toys);else if(coated1(mixOf(hold.toys.get(who.id))))dyeing.delete(who.id);
  flowing||=setInterval(flow,33)
 }
 function flow(){
@@ -73,16 +73,16 @@ function flow(){
  if(spent.length)toys.drop(spent,key);
  for(const id of new Set([...unions.values()].map(m=>m.who))){const p=toys.get(id),patch=p&&tidied(p);if(patch)toys.tidy(id,patch)}
 }
-// What comes of two: mostly a half of each, or one colour mixed of both, either
-// in the stuff of who stays or in that of the other. Now and then a swirl.
-// Flags and stickers stay in sight. A colour alone would not show on a body with
-// patches, so that one takes a coat.
+// What comes of two: a patch of the one taken in, as large as its share. Two of
+// about a size may also end in one colour mixed of both, either in the stuff of
+// who stays or in that of the other. Now and then a swirl. Flags and stickers
+// stay in sight. A colour alone would not show on a body with patches, so that
+// one takes a coat.
 function outcome(who,other,pose){
- const luck=Math.random(),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind},levels=levelsOf(mixOf(who)),patched=levels.some(m=>!coated1(m));
- if([who,other].some(p=>schemeOf(p)>=0)||other.layers?.length||luck<(levels.length&&!patched?.75:.5))return [married(who,other,{...pose,how:'split'})];
+ const luck=Math.random(),share=other.r**3/(who.r**3+other.r**3),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind},levels=levelsOf(mixOf(who)),patched=levels.some(m=>!coated1(m));
+ if(Math.abs(share-.5)>.2||[who,other].some(p=>schemeOf(p)>=0)||other.layers?.length||luck<(levels.length&&!patched?.75:.5))return [married(who,other,{...pose,how:'split'})];
  if(luck>.93)return [married(who,other,pose)];
- // However small it was, its colour is to be seen.
- const [a,b]=[who,other].map(wholeInk),share=Math.max(.35,other.r**3/(who.r**3+other.r**3));
+ const [a,b]=[who,other].map(wholeInk);
  if(patched||sort(who)!==sort(other)&&(sort(other)===fluffKind||Math.random()<.5))return [married(who,other,{...pose,ink:blended(a,b,share)})];
  const {mix,flown,scheme,layers,...rest}=married(who,other);
  return [rest,b]

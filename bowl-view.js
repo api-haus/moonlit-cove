@@ -394,6 +394,13 @@ async function createBowlView(canvas){
   // The mist reads softer sizes of the light.
   if(name==='glow'){soften(made);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
  }
+ // So do fire, smoke and clouds, each a grid over the pool.
+ function keep(name,...size){
+  const old=params[name];
+  if(old?.w===size[0]&&old.h===size[1])return;
+  const made=params[name]=g.target(...size);
+  if(old){g.draw(shader.carry,made,{source:old,stretch:[1,1]});g.release(old)}
+ }
  function pour(){
   gl.bindTexture(gl.TEXTURE_2D,params.lather.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,foam.w,foam.h,gl.RGBA,gl.FLOAT,foam.pixels)
@@ -916,7 +923,7 @@ async function createBowlView(canvas){
   if(params.blazing){
    const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),wide=Math.round(1.42*bx*cells1),tall=Math.round(1.46*by*cells1);
    params.spread=[1.42*bx,1.46*by];
-   for(const name of ['hearth','hearth1','mist','mist1'])if(params[name]?.w!==wide||params[name].h!==tall){g.release(params[name]);params[name]=g.target(wide,tall)}
+   for(const name of ['hearth','hearth1','mist','mist1'])keep(name,wide,tall);
    if(moving){
     params.beat=Math.min(.05,moving);
     gl.disable(gl.BLEND);g.draw(far.stoke,params.hearth1,params);
@@ -931,7 +938,7 @@ async function createBowlView(canvas){
    // A colour on the grid of the clouds. See kindle.
    const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),[scale,s,c,inv]=params.camera;
    params.spread=[1.42*bx,1.46*by];
-   for(const name of ['blaze','blaze1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
+   for(const name of ['blaze','blaze1'])keep(name,...params.spread.map(v=>Math.round(v*cells1)));
    for(let n=0;n<params.nested;n++){
     const [x,y,z,r]=sphere.subarray(4*birdRow[4*n]),w=1-(s*y+c*z)*inv;
     params.nests.set([x*scale/(bx*w),(z*s-y*c)*scale/(by*w)+s*inv*by*.9,r*scale/(bx*w),r*scale/(by*w)],4*n)
@@ -997,7 +1004,7 @@ async function createBowlView(canvas){
   if(far?.brew&&params.zoom>13.5){
    const [bx,by]=bounds,cells1=176/Math.max(1.42*bx,1.46*by);
    params.spread=[1.42*bx,1.46*by];
-   for(const name of ['vapor','vapor1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
+   for(const name of ['vapor','vapor1'])keep(name,...params.spread.map(v=>Math.round(v*cells1)));
    // So great a thing moves slowly. Two short steps are steadier than a long one.
    for(let i=0;i<2;i++){
     g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)*.255});

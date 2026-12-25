@@ -34,15 +34,13 @@ const baked=(mix,look)=>{
 const levelsOf=mix=>mix?[mix,...levelsOf(mix.under)]:[];
 const stacked=levels=>levels.reduceRight((under,m)=>under===(m.under??null)?m:sameMix(m,{under}),null);
 const passed=(since,ms)=>!(performance.now()-since<ms);
-// Room for one more: of more than so many, the oldest shrink away, but no coat
-// and no flag. How many still count.
+// Room for one more: of more than so many, those shrink away of which least is in
+// sight, but no coat and no flag. How many still count.
 const keptMerges=4;
 function thinned(levels,flown){
- const flag=flown&4?timesFlown(flown)-1:-1;let many=levels.filter(m=>!m.wither).length+1-keptMerges;
- return levels.map((m,i)=>[m,i]).reverse().map(([m,i])=>{
-  if(many<1||m.wither||m.even||coated1(m)||i===flag)return m;
-  many--;const n=sameMix(m,{wither:1});withers.set(n,performance.now());return n
- }).reverse()
+ const flag=flown&4?timesFlown(flown)-1:-1,many=levels.filter(m=>!m.wither).length+1-keptMerges;let bare=1;
+ const spare=levels.map((m,i)=>{const seen=bare*m.much;bare*=1-m.much;return [seen,m,i]}).filter(([,m,i])=>!m.wither&&!m.even&&!coated1(m)&&i!==flag).sort((a,b)=>a[0]-b[0]).slice(0,Math.max(0,many)).map(v=>v[1]);
+ return levels.map(m=>{if(!spare.includes(m))return m;const n=sameMix(m,{wither:1});withers.set(n,performance.now());return n})
 }
 // What no longer shows is let go: a merge that has withered, and all that lies
 // under a coat once that is all over. Null while there is nothing to do.
@@ -69,8 +67,10 @@ const unions=new Map();
 // quivers, less and less.
 const twitched=t=>t<.35?.2*Math.sin(t/.35*Math.PI/2):.2*Math.exp(-3.4*(t-.35))*Math.cos(12.5*(t-.35));
 // The disc of the smaller: how far across, and how far out it starts.
-// One that splits the ball between them is near a half, and told by a minus.
-const discOf=mix=>coated1(mix)?1:mix.how==='split'?-Math.round(24*Math.max(.56,Math.min(.74,Math.sqrt(mix.much))))/24:Math.round(12*Math.sqrt(mix.much))/12;
+// Its share of the ball is its share of the stuff: a half if both were as large.
+// A clean one is told by a minus. The larger it is the further round it reaches,
+// so that some of either is always in front.
+const discOf=mix=>coated1(mix)?1:(mix.how==='split'?-1:1)*Math.max(1,Math.round(24*Math.sqrt(mix.much)))/24;
 const trimmed=(mix,deep=mostMerges,inner=2)=>{
  if(!mix||deep<1)return null;
  const under=trimmed(mix.under,deep-1,inner),within=inner?trimmed(mix.within,inner,0):null;
@@ -145,7 +145,7 @@ const mingling=`
   vec2 q=vec2(dot(L,side.xyz),dot(L,cross(out1.xyz,side.xyz)))/sqrt(max(.02,2.+2.*z));
   // As it withers, what it stirred runs back.
   q=mix(smoothly(mingle,(vec2(mod(side.w,12.),floor(side.w/12.))+.5+.49*q)*${mingleSide}.).xy,q,max(0.,-even1));
-  float wide=abs(out1.w),off=out1.w<0.?.62:.7*(1.-wide),c1=1.-2.*off*off,s1=2.*off*sqrt(1.-off*off);
+  float wide=abs(out1.w),off=sin(.5+.57*wide*wide),c1=1.-2.*off*off,s1=2.*off*sqrt(1.-off*off);
   // The one taken in is a cap on the ball, about the way it came.
   vec3 p=balled(q,out1,side),up1=cross(out1.xyz,side.xyz),mid=c1*out1.xyz+s1*side.xyz,on=c1*side.xyz-s1*out1.xyz;
   float z1=dot(p,mid),far1=sqrt(max(0.,.5-.5*z1)),d=wide>=1.?1.:wide-far1+.12*wide*(texture(grain,q*.2+side.w*.17).r-.5);
@@ -247,7 +247,7 @@ function createMingler(gl,g,shader,table,across,first){
  // What strikes the fluid: the one taken in goes across, and the other gives
  // way round both its sides.
  function strike(run,t){
-  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),split=run.wide<0,off=split?.62:.7*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,Math.abs(run.wide))),by=split?.42:1;
+  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),size=Math.abs(run.wide),split=run.wide<0,off=Math.sin(.5+.57*size*size),bend=.5*(roll()-.5),wide=Math.max(.12,Math.min(.55,size)),by=split?.6*Math.min(.7,size):1;
   const go=(x,y,vx,vy,r)=>[x+by*vx*t,y+by*vy*t,r/1.55,0,1],up=.42+.3*roll(),low=-.42-.3*roll();
   return [...go(off+.25,.1*(roll()-.5),-1.3,.7*bend,wide),...go(-.5,up,.6+.5*roll(),-.3*roll(),.3),...go(-.45,low,.6+.5*roll(),.3*roll(),.3)]
  }

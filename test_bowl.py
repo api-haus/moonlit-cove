@@ -13,7 +13,9 @@ def check(name,ok,info=''):
 def resizing(b,url):
     """The pool carries over to a window of another size, and the shore is there at once."""
     p=b.new_page(viewport=dict(width=1200,height=800))
-    p.goto(url);p.click('#action');p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(2500)
+    p.goto(url);p.click('#action');p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000)
+    # Birds burn, and one broken pixel of fire would glow all over them.
+    p.evaluate("()=>{toys.add([-.5,.1,.6].map((x,i)=>({kind:birdKind,x,y:.25*i-.2,r:.2,ice:-2})))}");p.wait_for_timeout(2500)
     p.evaluate("""()=>{
       const small=document.createElement('canvas');small.width=48;small.height=32;
       const c=small.getContext('2d',{willReadFrequently:true}),next=requestAnimationFrame;
@@ -31,8 +33,8 @@ def resizing(b,url):
     mean=lambda v:sum(v)/len(v)
     jumps=[];after=[]
     for width in (1180,1200,1180,1200):
-        p.wait_for_timeout(400);p.evaluate('()=>{film.splice(0,film.length-12)}')
-        p.set_viewport_size(dict(width=width,height=800));p.wait_for_timeout(250)
+        p.wait_for_timeout(400);p.wait_for_function('film.length>12');p.evaluate('()=>{film.splice(0,film.length-12)}')
+        p.set_viewport_size(dict(width=width,height=800));p.wait_for_function('w=>{const i=film.findIndex(f=>f[0]===w);return i>0&&film.length>i+2}',arg=width)
         film=p.evaluate('film');new=next(i for i,seen in enumerate(film) if seen[0]==width)
         jumps.append(fell(film[new-1],film[new],1))
         after.append(step(film[new],film[new+1],2)/max(.02,mean([step(x,y,2) for x,y in zip(film,film[1:new])])))
@@ -143,8 +145,8 @@ def desktop(b,url):
     check('the grow ray goes on past the largest size',after[0]>8 and after[1]>.479 and after[2]<.115 and abs(undone[2]-.13)<.001 and abs(undone[1]-.47)<.001,(before,after,undone))
     # Where the way out ends it grows itself, till it reaches from wall to wall.
     p.evaluate("()=>{controls.set('scale',210)}");p.wait_for_timeout(300);x,y=p.evaluate("water.locate(vast[0]).slice(0,2)");wide="(()=>{const f=toys.frame(),i=f.ids.indexOf(vast[0]),r=f.poses[5*i+2];return [r,Math.max(...f.bounds??water.size()),Math.abs(f.poses[5*i]),Math.abs(f.poses[5*i+1]),toys.get(vast[0]).r]})()"
-    p.mouse.move(x,y);p.mouse.down();p.wait_for_function("toys.get(vast[0]).r>1.55",timeout=20000);p.wait_for_timeout(1200);full=p.evaluate(wide);p.mouse.up();p.wait_for_timeout(120);p.keyboard.press('Control+z');p.wait_for_timeout(300);back=p.evaluate("toys.get(vast[0]).r")
-    check('at the end of the way out it fills the pond, and one step undoes it',full[0]**2/.98>.93*full[1] and full[2]+full[0]**2/.98<full[1]+.003 and full[3]+.98<1.003 and abs(back-.47)<.001,(full,back))
+    p.mouse.move(x,y);p.mouse.down();p.wait_for_function("(([r,far])=>r*r/.98>.95*far)("+wide+")",timeout=25000);full=p.evaluate(wide);p.mouse.up();p.wait_for_timeout(120);p.keyboard.press('Control+z');p.wait_for_timeout(300);back=p.evaluate("toys.get(vast[0]).r")
+    check('at the end of the way out it fills the pond, and one step undoes it',full[0]**2/.98>.95*full[1] and full[2]+full[0]**2/.98<full[1]+.003 and full[3]+.98<1.003 and abs(back-.47)<.001,(full,back))
     p.evaluate("()=>{controls.set('scale',0);toys.drop(vast)}");p.wait_for_timeout(200)
     p.click('.kit [data-tool=dry]');out=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').getBoundingClientRect().bottom-document.querySelector('#tray').getBoundingClientRect().top]")
     p.click('#tray .pull');p.wait_for_timeout(600);back=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').inert,getComputedStyle(document.querySelector('.kit')).visibility]")
@@ -240,6 +242,7 @@ def stickers(b,url):
     dip=p.evaluate("(()=>{const slime={...plainPiece,kind:slimeKind,name:'Pip',r:.2,mix:0},ball={...plainPiece,...sweetBall(sweetTool+1),r:.16},m=married(slime,ball),names=sweets.map((s,n)=>materialName({...plainPiece,kind:sweetBody,mix:sweetMix(n)}));return [m.mix.kind>=sweetFrom,m.mix.much<1,materialName({...slime,...m}).endsWith('chocolate slime'),names.every((n,i)=>n===sweets[i].name)]})()");check('a slime merged with chocolate is dipped in it, and a sweet has its own name',dip==[True]*4,dip)
     pairs=p.evaluate("(()=>{let bad=0;for(let a=0;a<26;a++)for(let b=0;b<26;b++){const [x,y]=[a,b].map((kind,i)=>({...plainPiece,id:i,kind,look:7*a+b,r:.1+.1*i,mix:0})),[who,other]=leading(x,y),m=married(who,other);if((alive(x)||alive(y))&&!alive(who)||a!==b&&m.mix.kind!==other.kind||!(m.r>=.2))bad++}return bad})()");check('any two kinds merge, and the living lead',pairs==0,pairs)
     grown=p.evaluate("(()=>{let p={...plainPiece,kind:11,r:.1,look:4,mix:0};for(let i=0;i<9;i++)p={...p,...married(p,{...plainPiece,kind:i,look:i,r:.12,mix:0,layers:[{...plainLayer}]})};const deep=m=>m?1+Math.max(deep(m.under),deep(m.within)):0;return [deep(p.mix),p.layers.length<=mostLayers,Math.max(...p.layers.map(l=>l.past)),p.mix.under.kind,JSON.stringify(p.mix).length<4200]})()");check('merges lie on each other, six deep',grown==[6,True,6,7,True],grown)
+    parts=p.evaluate("(()=>{const pose={way:[0,0,1,1,0,0],came:[0,0,1,1,0,0]},of=(kind,r)=>({...plainPiece,id:kind,kind,r,look:3,mix:0,scheme:-2}),big=of(11,.3),run=r=>Array.from({length:60},()=>outcome(big,of(0,r),pose)[0].mix);return [[.02,.08,.15,.3].map(r=>+married(big,of(0,r),{...pose,how:'split'}).mix.much.toFixed(3)),run(.1).every(m=>m?.how==='split'&&m.much<.05),new Set(run(.3).map(m=>m?.how??'whole')).size>1,leading(of(11,.1),of(0,.4))[0].r,outcome(of(11,.1),of(0,.4),pose)[0].mix.much>.9]})()");check('a merge shows as much as was brought: a speck a speck, equals a half each',parts[0][0]<parts[0][1]<parts[0][2]<parts[0][3]==.5 and parts[0][1]<.03 and parts[1:]==[True,True,.1,True],parts)
     shown=p.evaluate("(()=>{const real=performance.now.bind(performance);let later=0;performance.now=()=>real()+later;const runs=[-2,3].map(scheme=>{let p={...plainPiece,kind:slimeKind,r:.2,look:3,mix:0,scheme},top=0,deep=0;for(let i=0;i<14;i++){const [both]=outcome(p,{...plainPiece,id:9,kind:i%9,look:i,r:.12,mix:0},{way:[0,0,1,1,0,0],came:[0,0,1,1,0,0]}),was=mixOf(p);p={...p,...both};top+=+(mixOf(p)!==was||both.kind!=null);later+=2000;p={...p,...tidied(p)};deep=Math.max(deep,levelsOf(mixOf(p)).length)}return [top,deep<mostMerges,scheme<0||schemeOf(p)===scheme]});performance.now=real;return runs})()");check('fourteen merges on one body: each shows, there is always room, its flag stays',all(r[1] and r[2] for r in shown) and shown[1][0]==14,shown)
     faced=p.evaluate("(async()=>{const [id]=toys.add([{...plainPiece,kind:slimeKind,x:0,y:0,r:.2,mix:0,look:3,still:1}]);await new Promise(d=>setTimeout(d,700));const ways=[[1,0,0],[0,-1,0]].map(w=>water.turned(id,w));toys.drop([id]);return [ways[0][0]>.9,ways[1][1]>.6]})()");check('a slime does not roll: right is right on it, and up is up',faced==[True,True],faced)
     p.evaluate("()=>{toys.drop(toys.all());window.pair=toys.add([{kind:0,x:-.45,y:0,r:.44,ice:-2,mix:0},{kind:1,x:.45,y:0,r:.4,ice:-2,mix:0},{kind:2,x:0,y:.85,r:.1,ice:-2,mix:0}]);window.wide=controls.way.far}");p.wait_for_timeout(500)

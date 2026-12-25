@@ -30,7 +30,7 @@ function mixOf(p){
 // The colour one shows most of, and two of them mixed like paint that stays
 // bright: the hue goes the short way round.
 // The colour of all that shows on it, mixed.
-const wholeInk=p=>levelsOf(mixOf(p)).filter(m=>!m.wither).reduceRight((ink,m)=>coated1(m)?m.ink:blended(ink,m.ink,m.how==='split'?.5:m.much),inkFor(p));
+const wholeInk=p=>levelsOf(mixOf(p)).filter(m=>!m.wither).reduceRight((ink,m)=>coated1(m)?m.ink:blended(ink,m.ink,m.much),inkFor(p));
 const shownInk=p=>{const mix=mixOf(p);return coated1(mix)?mix.ink:inkFor(p)};
 const blended=(a,b,t)=>{
  const [p,q]=[a,b].map(hex=>{
@@ -45,7 +45,8 @@ const blended=(a,b,t)=>{
 // Two pieces become one: as much stuff as both, and the shape of who leads. The
 // other one flows into its surface, with all that it wore. way is how both lay
 // when they met, see merging.js.
-// how: 'split' for a half each. ink: a coat of that colour all over instead.
+// It covers as much as it brings, and never less than it was across.
+// how: 'split' for a clean patch. ink: a coat of that colour all over instead.
 function married(who,other,{way,came,how,ink}={}){
  // What is worn has one more merge behind it, as one of who stayed or not.
  who={...who,...tidied(who)};
@@ -53,14 +54,14 @@ function married(who,other,{way,came,how,ink}={}){
  const layers=[...its.slice(-5).slice(0,Math.max(0,mostLayers-mine.length)).map(l=>({...l,past:1,borne:1})),...mine.slice(-mostLayers).map(l=>({...l,past:Math.min(mostMerges,(l.past??0)+1)}))];
  const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?flownBy(Math.min(mostMerges,timesFlown(who.flown)+1),who.flown&4):flownBy(1,true);
  const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all;
- const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),...ink?{ink}:{},how,much:ink?1:Math.min(.88,Math.max(.12,share)),way,came,
+ const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),...ink?{ink}:{},how,much:ink?1:Math.min(.95,Math.max(share,.25*other.r**2/all**(2/3))),way,came,
   seed:Math.random()*1e6|0,even:0,wither:0,under:base,within:ink||coated1(worn)?null:worn});
  impacts.set(mix,performance.now());
  return {r:Math.min(Math.max(who.r,.48),Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
   hat:who.hat<1&&other.hat>=1?other.hat:who.hat,hair:who.hair<6&&other.hair>=6?other.hair:who.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
 }
 // Any fur in a mix, for who is drawn with a coat.
-const furShown=mix=>!mix?null:mix.kind===fluffKind?mix:coated1(mix)?null:furShown(mix.within)??furShown(mix.under);
+const furShown=mix=>!mix?null:mix.kind===fluffKind&&mix.much>.2?mix:coated1(mix)?null:furShown(mix.within)??furShown(mix.under);
 const furIn=mix=>!mix?null:mix.kind===fluffKind?mix:furIn(mix.within)??furIn(mix.under);
 // How each kind takes the light: gloss, metal, its own light, softness.
 const surfaces=[[.3,0,0,0],[.35,0,0,0],[.35,0,0,0],[.4,0,0,0],[.3,0,0,0],[.8,0,.05,.3],[.5,0,0,.3],[.9,0,0,.1],[1,.25,0,0],[1.2,0,.2,0],[1,1,0,0],[1.3,0,.1,.5],[.5,0,.03,.6],[.4,0,.9,.2],[.5,0,.8,.2],[.35,0,0,0],[1,.75,0,0],[.35,0,0,.1],[.35,0,0,.2],[.08,0,0,0],[.05,0,0,0],[.1,0,.12,.1],[1.1,0,.12,.4],[.9,.5,0,.1],[0,0,0,1],[.05,0,0,.4],
@@ -89,7 +90,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   if(sort==1){
    // Swept once round with the back of a spoon.
    vec3 q=p+.3*(grained(p.xy*.07+p.z*vec2(.05,-.04)+wish.x*.3,.08).rgb-.5);
-   up=.035*pow(.5+.5*sin(5.5*q.y+2.2*q.x+atan(q.x,q.z)+wish.x),1.6);
+   up=.035*pow(max(0.,.5+.5*sin(5.5*q.y+2.2*q.x+atan(q.x,q.z)+wish.x)),1.6);
   }
   if(sort==2){
    vec3 q=p+.25*(grained(p.xy*.11+p.z*vec2(-.07,.1)+wish.x*.3,.13).rgb-.5);
