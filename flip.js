@@ -51,7 +51,7 @@ function createBowlFlow(bounds,longSide,old){
   return (a[i]*(1-s)+a[i+1]*s)*(1-t)+(a[i+w]*(1-s)+a[i+w+1]*s)*t
  }
  // Both faces of a moving bead disturb the water in opposite directions.
- function push(X,Y,r,dx,dy,wake,dt,beat){
+ function stamp(X,Y,r,dx,dy,wake,dt,beat){
   const cx=(X+bx)*scale+.5,cy=(Y+by)*scale+.5,R=Math.max(2,r*scale);
   const a=limit(dx,2),b=limit(dy,2),grip=1-.64**beat,churn=dt*3*Math.min(1,Math.max(0,Math.hypot(a,b)-.16)*1.6+.05*wake);
   for(let j=Math.max(1,Math.floor(cy-R));j<=Math.min(ny,cy+R);j++){
@@ -63,6 +63,11 @@ function createBowlFlow(bounds,longSide,old){
     foam[k]+=churn*q*(1-q)*4
    }
   }
+ }
+ // All along the way it came, or a quick one would leave a row of dots.
+ function push(X,Y,r,dx,dy,wake,dt,beat){
+  const marks=Math.min(8,Math.ceil(dt*Math.hypot(dx,dy)/(.5*r))||1);
+  for(let k=0;k<marks;k++)stamp(X-dx*dt*k/marks,Y-dy*dt*k/marks,r,dx,dy,wake,dt/marks,beat/marks)
  }
  let hand,stroke;
  function touch(X,Y){
@@ -123,14 +128,18 @@ function createBowlFlow(bounds,longSide,old){
    x[i]=X<.501?X+across:X>nx+.499?X-across:X;
    y[i]=Y<.501?Y+down:Y>ny+.499?Y-down:Y
   }
-  // Damped surface waves. Limit propagation to half a cell per step. They
-  // run out through the fence instead of coming back from it.
-  const speed=Math.min(.5,scale*dt*.52);
-  for(let j=1,k=w;j<=ny;j++,k+=w){height[k]+=speed*(height[k+1]-height[k]);height[k+nx+1]+=speed*(height[k+nx]-height[k+nx+1])}
-  for(let i=0,k=(ny+1)*w;i<w;i++,k++){height[i]+=speed*(height[i+w]-height[i]);height[k]+=speed*(height[k-w]-height[k])}
-  for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
-   const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
-   rate[k]=limit((rate[k]+(lap*speed*speed/beat+pressure[k]*.003-height[k]*.026*beat))*damping,.23)
+  // Damped surface waves. They cross at most half a cell at a time, in as many
+  // short goes as that takes: held back, they would pile up where they are.
+  // They run out through the fence instead of coming back from it.
+  const goes=Math.ceil(scale*dt*1.04),speed=scale*dt*.52/goes,part=beat/goes,calm=damping**(1/goes);
+  for(let go=0;go<goes;go++){
+   for(let j=1,k=w;j<=ny;j++,k+=w){height[k]+=speed*(height[k+1]-height[k]);height[k+nx+1]+=speed*(height[k+nx]-height[k+nx+1])}
+   for(let i=0,k=(ny+1)*w;i<w;i++,k++){height[i]+=speed*(height[i+w]-height[i]);height[k]+=speed*(height[k-w]-height[k])}
+   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
+    const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
+    rate[k]=limit((rate[k]+lap*speed*speed/part+pressure[k]*.003/goes-height[k]*.026*part)*calm,.23)
+   }
+   for(let k=w;k<size-w;k++)height[k]=limit(height[k]+part*rate[k],1)
   }
   // Foam rides the flow. Steep, fast water makes it and time takes it away.
   const fade=Math.exp(-dt/1.1);
@@ -140,9 +149,6 @@ function createBowlFlow(bounds,longSide,old){
    drift[k]=Math.min(.6,old*fade+dt*7*Math.max(0,Math.abs(rate[k])-.02))
   }
   [foam,drift]=[drift,foam];
-  for(let k=w;k<size-w;k++){
-   height[k]=limit(height[k]+beat*rate[k],1)
-  }
   show()
  }
  return {w,h,cells:longSide,time:()=>time,pixels,step,touch,

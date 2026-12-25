@@ -47,12 +47,10 @@ const gemstones=[
 // Fluff has skins of its own, each in some colours. See pelts.
 const fluffs=[
  {name:'Sugar cushion',colours:['#ff86b4','#8fe0c4','#c3a2ff','#ffb27d']},
- {name:'Lop-ear',colours:['#ff8ea6','#e9b48a','#a9b6e8']},
- {name:'Grumble',colours:['#ff8a1e','#8d5cf0','#35b8c9']},
- {name:'Puff',colours:['#ff9ac2','#8fc8ff','#ffd27a','#a5e8b0']},
- {name:'Starfluff',colours:['#4fd8ff','#ff6ad0','#9dff6a','#ffb648']},
- {name:'Pup',colours:['#efe2c8','#c9a27a','#b9c3cc']},
- {name:'Cub',colours:['#b98a62','#9aa3ad','#e8a07a']}
+ {name:'Bunny',colours:['#ffa9cb','#d3b5ff','#ffe3b0']},
+ {name:'Lop-ear',colours:['#ffb795','#9fcfff','#ff94bd']},
+ {name:'Cub',colours:['#ffc67a','#bf9dff','#ff9396']},
+ {name:'Starfluff',colours:['#7fdcff','#ff94dc','#b4f59a','#ffcb7a']}
 ];
 const fluffKind=24,skinsOf={9:gemstones,[fluffKind]:fluffs};
 const stoneOf=p=>{const n=skinsOf[p.kind]?.length;return !n?0:p.stone>=0?p.stone%n:Math.floor((p.look*.618034+.09)%1*n)};

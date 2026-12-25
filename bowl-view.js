@@ -188,7 +188,7 @@ function dealCards(table,sizes,ids,last,[w,h]){
 // The simulation moves discs and turns them about the vertical. Give each a
 // full orientation for the eye: it rolls the way it travels, rocks with the
 // slope of the water, and keeps turning for a moment after it stops.
-function bowlTumble(memory,spin){
+function bowlTumble(memory,spin,lean){
  const rate=memory.hold(3),last=memory.hold(3),phase=memory.hold(1);
  return (poses,dt,water,pieces)=>{
   const count=poses.length/5;
@@ -198,10 +198,14 @@ function bowlTumble(memory,spin){
     // Start every piece on a different side.
     const n=pieces[i].look,u=2.4*n+.7,z=1-2*((n*.618+.3)%1),s=Math.sqrt(1-z*z),h=1.1+.9*Math.sin(n*5.1);
     spin.set([s*Math.cos(u)*Math.sin(h),s*Math.sin(u)*Math.sin(h),z*Math.sin(h),Math.cos(h)],k);
-    rate.fill(0,m,m+3);phase[i]=0
+    rate.fill(0,m,m+3);lean.fill(0,2*i,2*i+2);phase[i]=0
    }else if(dt>0){
     const vx=(x-last[m])/dt,vy=(y-last[m+1])/dt,e=r*.8,keep=Math.exp(-dt/.22);
-    const sx=(water.elevation(x+e,y)-water.elevation(x-e,y))/e,sy=(water.elevation(x,y+e)-water.elevation(x,y-e))/e;
+    // It is far heavier than a ripple, so only a long swell tips it, and slowly.
+    const settle=1-Math.exp(-dt/1.6);
+    lean[2*i]+=(.12*Math.tanh((water.elevation(x+e,y)-water.elevation(x-e,y))/e)-lean[2*i])*settle;
+    lean[2*i+1]+=(.12*Math.tanh((water.elevation(x,y+e)-water.elevation(x,y-e))/e)-lean[2*i+1])*settle;
+    const sx=lean[2*i],sy=lean[2*i+1];
     // Rolling on the surface: axis is up crossed with travel.
     const wx=-.85*vy/r+1.6*sy,wy=.85*vx/r-1.6*sx;
     rate[m]=wx+(rate[m]-wx)*keep;rate[m+1]=wy+(rate[m+1]-wy)*keep;
@@ -340,7 +344,7 @@ async function createBowlView(canvas){
  let late=0,stable=0,nextDraw=0,drawn=[],scene,before,between,waterStep=1;
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
- const tumble=bowlTumble(memory,params.spin),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
+ const lean=memory.hold(2),tumble=bowlTumble(memory,params.spin,lean),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
@@ -571,7 +575,8 @@ async function createBowlView(canvas){
    pigment[k+3]=kind<5?.23:kind===6?.46:.94;
    look[k]=piece.look;look[k+1]=piece.mark;look[k+2]=piece.dye;look[k+3]=piece.glow;
    paint[k]=(tint>>16)/255;paint[k+1]=((tint>>8)&255)/255;paint[k+2]=(tint&255)/255;paint[k+3]=+(tint!=null);
-   const night=params.night;
+   // Fluff keeps its own colour by night.
+   const night=params.night*(kind===fluffKind?.3:1);
    for(let c=0;c<3;c++)shade[k+c]=mix(linear(pigment[k+c])*mix(1,[.8,.34,1.3][c],night),linear(paint[k+c])*mix(1,[.85,1.9,.7][c],night),paint[k+3]);
    shade[k+3]=skinsOf[kind]?stoneOf(piece):marksOf(piece);
    if(kind===slimeKind){
@@ -624,10 +629,9 @@ async function createBowlView(canvas){
    }
    if(kind===lampKind)finish[k+1]=poses[j+3];
    if(kind===soapKind){
-    // It lies flat and rocks with the water.
-    const e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
+    // It lies flat and tips with the swell.
     finish[k+1]=poses[j+3];
-    stones.set([Math.tanh(1.4*slope(e,0)+.1*Math.sin(1.3*params.clock+piece.look)),Math.tanh(1.4*slope(0,e)+.1*Math.cos(1.1*params.clock+2*piece.look)),0,0],k)
+    stones.set([2*lean[2*i]+.03*Math.sin(.6*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.5*params.clock+2*piece.look),0,0],k)
    }
    lead[k+3]=hatOf(piece,felt)-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
@@ -636,30 +640,31 @@ async function createBowlView(canvas){
    laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],.012*params.snow*dt1))-.5*shaken*dt1);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
    if(kind>=pumpkinKind){
-    // Carved things stand up, swing back from a push and turn a little. A
+    // Carved things stand up, lean back from a push and right themselves once. A
     // draught leans the flame in them, dims it, and lets it recover.
     const own=38*i,hang=sway.subarray(own,own+38),t=params.clock,s=piece.look;
     if(memory.fresh[i]||!moving)hang.set([x,y,0,0,1]);
     for(let step=0,dt=moving/4;step<4&&moving;step++){
-     hang[2]+=(90*(x-hang[0])-5*hang[2])*dt;hang[3]+=(90*(y-hang[1])-5*hang[3])*dt;
+     hang[2]+=(90*(x-hang[0])-19*hang[2])*dt;hang[3]+=(90*(y-hang[1])-19*hang[3])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt
     }
-    const reach=v=>Math.tanh(1.6*v/r),wind=Math.hypot(course[k+2],course[k+3])/r,e=.8*r;
+    // By its smooth speed: where it is comes in steps, and would shiver.
+    const behind=[-.21*hang[2],-.21*hang[3]],reach=v=>Math.tanh(1.6*v/r),wind=Math.hypot(course[k+2],course[k+3])/r;
     const flicker=.07*Math.sin(11.3*t+s)*Math.sin(1.7*t+2*s)+.05*Math.sin(17.9*t+3*s+Math.sin(3.1*t))+.16*Math.min(0,Math.sin(.83*t+s)*Math.sin(2.3*t+1.7*s)+.45)+.03*Math.sin(29*t+s);
     const goal=Math.max(.18,1+flicker-Math.min(.7,.16*wind));
     hang[4]+=(goal-hang[4])*(1-Math.exp(-moving/(goal<hang[4]?.05:.16)));
-    const free=kind===eggKind||kind===drinkKind||kind===fluffKind&&pelts[shade[k+3]].rolls;
-    stones.set([.3*reach(hang[0]-x)+.05*Math.sin(.9*t+s)+.4*Math.tanh((fluid.elevation(x+e,y)-fluid.elevation(x-e,y))/e),(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.12*Math.sin(.31*t+2*s),
-     reach(hang[0]-x)+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(hang[1]-y)],k);
+    const free=kind===eggKind||kind===drinkKind;
+    stones.set([.3*reach(behind[0])+.02*Math.sin(.45*t+s)+lean[2*i],(free?poses[j+3]:.5*Math.sin(poses[j+3]))+.06*Math.sin(.21*t+2*s),
+     reach(behind[0])+.35*Math.sin(2.7*t+s)*Math.sin(.9*t),reach(behind[1])],k);
     if(kind===fluffKind){
      // Its hair hangs on two springs, the tips behind the middle, in radii:
      // they trail, whip over and settle, also when it turns. Without weight
      // they are slacker and hardly slowed.
-     const loose=Math.min(1,Math.max(0,(params.zoom-15.5)/4)),seat=[x/r,y/r,sphere[k+2]/r,stones[k+1]];
+     const loose=Math.min(1,Math.max(0,(params.zoom-15.5)/4)),seat=[hang[0]/r,hang[1]/r,sphere[k+2]/r,stones[k+1]];
      if(memory.fresh[i]||!moving||!hang[37])for(const at of [6,14])hang.set([...seat,0,0,0,0],at);
      hang[37]=1;
      for(let step=0,dt=moving/4;step<4&&moving;step++)for(let c=0;c<4;c++)
-      for(const [at,to,stiff,slow] of [[6,seat[c],mix(130,20,loose),mix(8.5,4.5,loose)],[14,hang[6+c],mix(75,11,loose),mix(5.5,3,loose)]]){
+      for(const [at,to,stiff,slow] of [[6,seat[c],mix(130,20,loose),mix(16,6.5,loose)],[14,hang[6+c],mix(75,11,loose),mix(11,4.5,loose)]]){
        let off=to-hang[at+c];
        if(c===3)off=Math.atan2(Math.sin(off),Math.cos(off));
        hang[at+4+c]+=(stiff*off-slow*hang[at+4+c])*dt;hang[at+c]+=hang[at+4+c]*dt
@@ -671,16 +676,16 @@ async function createBowlView(canvas){
     if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
    }
    if(kind===giftKind){
-    // It rocks with the water, and its bow swings behind on a spring.
-    const own=38*i,hang=sway.subarray(own,own+38),e=.8*r,slope=(X,Y)=>(fluid.elevation(x+X,y+Y)-fluid.elevation(x-X,y-Y))/e;
+    // It tips with the swell, and its bow swings behind on a spring.
+    const own=38*i,hang=sway.subarray(own,own+38);
     finish[k+1]=poses[j+3];
     if(memory.fresh[i]||!moving)hang.set([x,y,0,0]);
     for(let step=0,dt=moving/4;step<4&&moving;step++){
-     hang[2]+=(150*(x-hang[0])-5*hang[2])*dt;hang[3]+=(150*(y-hang[1])-5*hang[3])*dt;
+     hang[2]+=(150*(x-hang[0])-15*hang[2])*dt;hang[3]+=(150*(y-hang[1])-15*hang[3])*dt;
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt
     }
-    const swing=(v,k)=>.5*Math.tanh(2.4*v/r)+.07*Math.sin(1.7*params.clock+k*piece.look);
-    stones.set([Math.tanh(1.2*slope(e,0)+.08*Math.sin(1.1*params.clock+piece.look)),Math.tanh(1.2*slope(0,e)+.08*Math.cos(.9*params.clock+2*piece.look)),swing(hang[0]-x,1),swing(hang[1]-y,2.3)],k)
+    const swing=(v,k)=>.5*Math.tanh(2.4*v/r)+.03*Math.sin(.7*params.clock+k*piece.look);
+    stones.set([2*lean[2*i]+.03*Math.sin(.5*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.4*params.clock+2*piece.look),swing(hang[0]-x,1),swing(hang[1]-y,2.3)],k)
    }
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
