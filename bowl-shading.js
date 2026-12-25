@@ -642,11 +642,15 @@ function bowlShaders(g){
  flat out vec3 piece;
  void main(){
   vec4 b=sphere(gl_InstanceID);
-  b.w*=max(girth(finish(gl_InstanceID).x),iceHalf(gl_InstanceID)*1.08);
+  // What stands upright meets the water at its foot, a ring seen aslant.
+  float kind=finish(gl_InstanceID).x;
+  vec2 foot=iced(gl_InstanceID)>0.?vec2(0.,1.):kind==15.?vec2(.26,.45):kind>16.5&&kind<24.?vec2(.26,.42):vec2(0.,1.);
+  b.y+=foot.x*b.w;
+  b.w*=max(girth(kind),iceHalf(gl_InstanceID)*1.08);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   // A piece riding on others barely touches the water.
   piece=vec3(finish(gl_InstanceID).z,1.-smoothstep(.3,.9,b.z/b.w-.15),gl_InstanceID);
-  gl_Position=vec4((b.xy+uv*b.w*2.4)/bounds,0.,1.);
+  gl_Position=vec4((b.xy+uv*b.w*2.4*vec2(1.,foot.y))/bounds,0.,1.);
  }`);
 
  // The same for pieces adrift past the rim, laid straight on the open water:
@@ -932,7 +936,7 @@ function bowlShaders(g){
  void main(){
   vec4 b=sphere(gl_InstanceID);
   vec3 p;
-  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x>16.5?.45*girth(finish(gl_InstanceID).x):finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
+  gl_Position=domed(b,finish(gl_InstanceID).x==9.?.83:finish(gl_InstanceID).x==12.?.45:finish(gl_InstanceID).x==15.?.28:finish(gl_InstanceID).x==19.?.1:finish(gl_InstanceID).x>16.5?.45*girth(finish(gl_InstanceID).x):finish(gl_InstanceID).x==15.?.6:finish(gl_InstanceID).x==11.?.8*min(1.,texelFetch(pieces,ivec2(gl_InstanceID,18),0).z):.99,-shrink,0.,p);
  }`);
  // Marks in thick fluorescent gel, unrolled from each piece once. A texel
  // holds the distance inside the nearest edge and which way it falls, or the
@@ -1091,6 +1095,8 @@ function bowlShaders(g){
   return plainly(snowy(c,n,amount,vec2(dot(own1,east),dot(own1,cross(crown,east)))));
  }
  vec4 shown(vec3 c,float cover){
+  // Asked for its outline, only how high it stands. See stand.
+  if(asked>1.5)return vec4(vec2(b.z+b.w*(sqrt(max(.2,1.-.8*dot(at,at)))+max(0.,-at.y))),0.,1.)*cover;
   if(asked<=0.)return vec4(stored(c),cover);
   vec3 l=normalize(spotted+vec3(0.,0.,1e-6));
   return vec4(atan(l.x,l.z)/3.1416,asin(clamp(l.y,-1.,1.))/1.5708,dot(spotted,spotted)>0.?float(bead)+1.+.25*float(spottedOn):0.,step(.5,cover));
@@ -1256,6 +1262,40 @@ function bowlShaders(g){
   return mix(vec3(f0,(kind<5?.1:kind==8?.05:kind==10?.08:.045)+.12*porous,(kind<5?.75:1.)*(1.-.55*porous)),vec3(max(f0,.075),.045,1.),soaked);
  }
  vec2 rag(vec3 ball){return eddy(ball.xy*1.4+b.xy*3.)*.16;}
+ // What is lap deep under the water that stands on it, near the light there
+ // and dir the way of the eye. ball is where on the piece.
+ vec3 drowned(vec3 c,float lap,vec3 ball,vec2 ragged,vec3 near1,vec3 dir){
+  // Water standing on the piece. It thickens from a rounded edge, tints what is
+  // under it and carries its own reflections.
+  vec3 out1=normalize(vec3(ball.xy,.001));
+  float sheet=smoothstep(0.,.05,lap),deepness=max(0.,lap)*b.w/max(.25,-dir.z);
+  vec3 veil=exp(-absorb()*deepness*9.);
+  vec3 body=near1*.6+mix(vec3(.03,.3,.36),vec3(.02,.045,.3),night)*skylight;
+  c=mix(c,c*veil+(1.-veil)*body+body*.1,sheet);
+  // Surface tension: the edge stands up as a bead of water. It bends light
+  // into a bright thread and keeps a thin shadow on its dry side.
+  float swell1=exp(-sq((lap-.035)*30.)),shade=exp(-sq((lap+.035)*34.));
+  c*=1.-.45*shade*(1.-sheet);
+  vec3 curl=normalize(vec3(ball.xy*(.35+1.1*swell1)-.9*ragged,1.));
+  vec3 up1=reflect(dir,curl);
+  float gleam=smoothstep(.955,.985,max(0.,dot(up1,SUN)));
+  float graze=.05+.6*smoothstep(.12,.5,1.-max(0.,-dot(dir,curl)));
+  vec3 cool=mix(vec3(.5,1.,1.15),vec3(.12,.34,1.2),night)*skylight+near1*.7*(1.-skylight);
+  c=mix(c,cool,sheet*graze*.45);
+  c+=swell1*cool*(.35+.5*max(0.,dot(out1.xy,normalize(SUN.xy))))+sheet*gleam*lamp()*1.5;
+  return c;
+ }
+ // An upright piece sits in the water to some height of its own axes, B: a
+ // line that dips towards the eye. Heavy ones sit deeper, and what rides on
+ // others is dry. What is deep fades into the pool.
+ vec3 immersed(vec3 c,vec3 home,mat3 B,float line,inout float cover){
+  vec3 ball=(home-b.xyz)/b.w,q=ball*B;
+  vec2 ragged=rag(ball);
+  float lap=min(-.02,line+.55*clamp(standing(vec3(ball.xy,0.),ragged).x-.05,-2.,.3))-q.y-.42*q.z;
+  if(lap<-.1)return c;
+  cover*=mix(1.,.3,smoothstep(.12,.7,lap));
+  return drowned(c,lap,ball,ragged,diffuse(home.xy),-cross(U,V));
+ }
 `;
  const cards=g.pass(surface+`
  layout(location=1) out vec4 extra;
@@ -1797,24 +1837,7 @@ function bowlShaders(g){
   bool foamy=froth>.03&&ball.z<max(level+.3,high+.03);
   if(lap>-.1||foamy)near1=diffuse(b.xy+ball.xy*b.w);
   if(lap>-.1){
-  // Water standing on the piece. It thickens from a rounded edge, tints what is
-  // under it and carries its own reflections.
-  vec3 out1=normalize(vec3(ball.xy,.001));
-  float sheet=smoothstep(0.,.05,lap),deepness=max(0.,lap)*b.w/max(.25,-dir.z);
-  vec3 veil=exp(-absorb()*deepness*9.);
-  vec3 body=near1*.6+mix(vec3(.03,.3,.36),vec3(.02,.045,.3),night)*skylight;
-  c=mix(c,c*veil+(1.-veil)*body+body*.1,sheet);
-  // Surface tension: the edge stands up as a bead of water. It bends light
-  // into a bright thread and keeps a thin shadow on its dry side.
-  float swell1=exp(-sq((lap-.035)*30.)),shade=exp(-sq((lap+.035)*34.));
-  c*=1.-.45*shade*(1.-sheet);
-  vec3 curl=normalize(vec3(ball.xy*(.35+1.1*swell1)-.9*ragged,1.));
-  vec3 up1=reflect(dir,curl);
-  float gleam=smoothstep(.955,.985,max(0.,dot(up1,SUN)));
-  float graze=.05+.6*smoothstep(.12,.5,1.-max(0.,-dot(dir,curl)));
-  vec3 cool=mix(vec3(.5,1.,1.15),vec3(.12,.34,1.2),night)*skylight+near1*.7*(1.-skylight);
-  c=mix(c,cool,sheet*graze*.45);
-  c+=swell1*cool*(.35+.5*max(0.,dot(out1.xy,normalize(SUN.xy))))+sheet*gleam*lamp()*1.5;
+  c=drowned(c,lap,ball,ragged,near1,dir);
   }
   if(foamy){
   // Foam rides the edge as a crescent. When the water sinks, some of it stays
@@ -2054,7 +2077,11 @@ function bowlShaders(g){
   vec3 o=at.x*across+at.y*down+foot;
   float low,s=body(o,ahead,-1.,low),y=o.y+ahead.y*s;
   // Mist laps over its foot.
-  color=y>2.1?vec4(-1):vec4(-1.,-1.,.5-.25*low/max(length(vec2(dFdx(low),dFdy(low))),1e-4),mix(.4,1.,smoothstep(.05,.8,y)));
+  float off=low/max(length(vec2(dFdx(low),dFdy(low))),1e-4);
+  // Its fur stands out past it.
+  if(int(mixed.x)==${fluffKind}&&mixed.y>.97)off-=.19/fwidth(at.x);
+  // Its face is held up to the eye.
+  color=y>2.1?vec4(-1):vec4(b.z+b.w*max(.8,1.4-.6*dot(at,at))-3.*max(0.,off-.2),-1.,.5-.25*off,mix(.4,1.,smoothstep(.05,.8,y)));
  }`,upright);
  // A bar of soap: a rounded box with a crest pressed into both faces, found by
  // stepping to it. Its space is the bar's own, z up, in radii.
@@ -2311,9 +2338,7 @@ function bowlShaders(g){
    c+=col*light*.4;
   }
   c=c*(1.-fresnel)+sky(out1,satin?.16:.09)*fresnel*(satin?1.4:1.);
-  float under=smoothstep(.02,-.03,home.z);
-  c=mix(c,c*.45+light*.4,under);
-  if(laden<0.&&n.z>.3&&p.z>size.z-.2)c=snowy(c,vec3(dot(N,U),dot(N,V),dot(N,E)),-laden*n.z-(tied?.75:.25),p.xy);
+  c=immersed(c,home,mat3(U,.39*E-.92*V,.92*E+.39*V),-.3,cover);
   outward1=N;color=shown(c,cover);
  }`,outline(parcel.replaceAll('IO','out'),`
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);
@@ -2599,7 +2624,7 @@ function bowlShaders(g){
  }`,crowned);
  // A hat stands clear of the clouds and the foam. See stand.
  const crests=g.pass(brimmed+`
-  color=vec4(b.z+b.w*(2.-30.*max(0.,low-.2*px)),-1.,.6-.325*max(0.,low/px-.2),1.);
+  color=vec4(b.z+b.w*2.-3.*max(0.,low/px-.2),-1.,.6-.325*max(0.,low/px-.2),1.);
  }`,crowned);
  // A light that drifts in the air.
  // Flakes on their way down. Those high up are near the eye, large and faint.
@@ -2751,8 +2776,9 @@ function bowlShaders(g){
   float clear=smoothstep(.12,.62,large.b);
   color=vec4(.5+.42*(a.rg-.5)+.95*(large.rg-.5),mix(a.b,.45+.55*a.b,clear),clear);
  }`);
- // How high each piece stands along the line of sight. Past its outline the
- // height falls away steeply but without a break, so a small picture will do.
+ // How high each ball and bar stands along the line of sight. Past its outline
+ // the height falls away within a texel or two but without a break, so a small
+ // picture will do. What is no ball draws its own outline: see shown and girths.
  // Holds the height; that without slimes; how far inside the outline of what
  // rises out of the clouds, .5 on it and .25 a texel; and how much of it does.
  const stand=g.pass(common+`
@@ -2765,18 +2791,14 @@ function bowlShaders(g){
    v=vec2(dot(v,form.yz),dot(v,vec2(-form.z,form.y)))/vec2(.86,.54);
    v*=v;v*=v;
    float d=sqrt(sqrt(v.x+v.y));
-   high=.32-30.*max(0.,d-.95);
+   high=.32-max(30.,3./(b.w*fwidth(d)))*max(0.,d-.95);
   }else{
-   // Boxes and carvings are slighter than the ball they are held in, and a
-   // slime sits higher in its own.
-   float d=length(v+vec2(0.,form.x==11.?.11:0.))*(form.x==15.||form.x>18.5&&form.x<22.5?1.4:1.);
-   high=d<1.?sqrt(1.-d*d):30.*(1.-d);
+   float d=length(v);
+   high=d<1.?sqrt(1.-d*d):(1.-d)*max(30.,3./(b.w*fwidth(d)));
    vec3 e=cross(U,V);
    high=v.x*U.z+v.y*V.z+high*e.z;
-   // A slime's face is held up to the eye.
-   if(form.x==11.&&d<1.)high=max(high,1.4-.6*d*d);
   }
-  color=vec4(vec2(b.z+b.w*high,form.x==11.?-1.:b.z+b.w*high),-1.,-1.);
+  color=vec4(vec2(b.z+b.w*high),-1.,-1.);
  }`,common+`
  out vec2 uv;
  flat out vec4 b,form;
@@ -2789,7 +2811,7 @@ function bowlShaders(g){
   vec2 way=vec2(dot(vec3(cos(f.y),sin(f.y),0.),U),dot(vec3(cos(f.y),sin(f.y),0.),V));
   form=vec4(f.x,normalize(way),0.);
   uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.5;
-  gl_Position=vec4(project(b.xyz+b.w*(uv.x*U+uv.y*V)),0.,1.);
+  gl_Position=${ownOutline.map(k=>`f.x==${k}.`).join('||')}?vec4(2.):vec4(project(b.xyz+b.w*(uv.x*U+uv.y*V)),0.,1.);
  }`);
  // Then where each ray meets the heap, and the light there.
  const trace=g.pass(common+lighting+heaped+oily+`
@@ -2938,7 +2960,10 @@ function bowlShaders(g){
   float clear=1.;
   vec3 room=mix(vec3(.17,.24,.28),vec3(.03,.028,.12),night)*skylight;
   vec2 wind=vec2(.0061,-.0037)*clock;
-  float thin=1.-grown(1.5,5.),top=max(0.,texture(stand,uv).r);
+  float thin=1.-grown(1.5,5.),top=0.;
+  // Outlines finer than this picture's grid, softened over one step of it.
+  vec2 step1=1./vec2(textureSize(stand,0));
+  for(int i=0;i<4;i++)top+=.25*max(0.,texture(stand,uv+step1*vec2(i&1,i>>1)*2.-step1).r);
   if(thin>0.)for(int i=0;i<5;i++){
    float z=.74-.15*float(i);
    vec2 p=ground1.xy+(eye.xy-ground1.xy)*z/eye.z;

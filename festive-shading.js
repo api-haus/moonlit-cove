@@ -91,8 +91,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  float block(vec3 p,vec3 half1,float r){vec3 q=abs(p)-half1+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
  float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);return length(v-w*h)-mix(ra,rc,h);}`;
  const ends=`
-  float under=smoothstep(.02,-.03,home.z);
-  c=mix(c,c*.45+diffuse(home.xy)*.4,under);
+  c=immersed(c,home,B,-.27,cover);
   outward1=N;color=shown(c,cover);
  }`;
  // Pumpkins, hollowed out and carved: holes cut right through, and rind
@@ -340,7 +339,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   return found;
  }
  vec2 body(vec3 p){return style.x==20.?stone1(p):wood1(p);}
- void main(){`+traced(12,1.12,'vec3(.64,1.04,.64)')+`
+ void main(){`+traced(22,1.12,'vec3(.64,1.04,.64)')+`
   vec4 a1=texture(grain,p.xy*.5+p.z*vec2(.3,.21)+own*.23),b1=texture(grain,p.xy*1.7+p.zy*.9+own*.1);
   if(style.x==20.){
    // Tuff: full of holes, streaked by rain, grown with lichen.
@@ -717,7 +716,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c/=max(.12,a+.1);
   }
   a*=mix(1.,.55,smoothstep(.03,-.05,home.z))*smoothstep(0.,.14,frozen);
-  color=vec4(stored(c),a*cover);
+  color=asked>1.5?shown(c,cover):vec4(stored(c),a*cover);
  }`,outline(upright.replaceAll('IO','out')+`
  flat out float frozen;`,`
   frozen=iced(bead);

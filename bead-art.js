@@ -63,6 +63,8 @@ const soapKind=12,bars=['#ff7fa8','#5fd6b0','#ffd25e','#8f9cff','#f6e7cf','#ff9d
 // Wrapped presents, and silvered glass from the tree.
 const giftKind=15,ornamentKind=16,pumpkinKind=17,eggKind=18,tombKind=19,moaiKind=20,lanternKind=21,drinkKind=22,specimenKind=23,bombKind=25;
 // What stands up in the water instead of rolling, and what no ice will hold.
+// Whose outline is no ball's, and who draws it into the height of things. See stand.
+const ownOutline=[11,15,17,18,19,20,21,22,23,24];
 const upright=kind=>kind>=pumpkinKind&&kind!==bombKind,neverIced=[slimeKind,soapKind,fluffKind,bombKind];
 const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
  [glowKind]:['#12d83a','#06c94a','#2fdc1c'],[lampKind]:['#ffa53d','#ff7a4d','#ffc94d','#8dff6a','#58c8ff'],

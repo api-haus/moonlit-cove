@@ -101,7 +101,7 @@ ${grown?'  // A slime leaves its hair behind as it does its top. A ball rolls in
    a+=(a>1.5?-loose*(.95+.14*sin(clock*.7+wish.x+float(i)))-.42*(side*whip.x+whip.y):.16*side*whip.x);
    lobes[i]=vec2(sin(a),cos(a));
   }
-  float px=max(.002,fwidth(at.x)*1.2),reach=${grown?'1.72':'earsAt[sort].z>0.?2.2:1.5'},m1=dot(${grown?'o-core':'o'},ahead),room1=m1*m1-${grown?'dot(o-core,o-core)':'dot(o,o)'}+reach;
+  float px=max(.002,fwidth(at.x)*1.2),reach=${grown?'1.72':'earsAt[sort].z>0.?2.4:1.72'},m1=dot(${grown?'o-core':'o'},ahead),room1=m1*m1-${grown?'dot(o-core,o-core)':'dot(o,o)'}+reach;
   if(room1<0.){color=vec4(0);return;}
   room1=sqrt(room1);
   float L=pile.x*(1.+.22*style.z+.12*loose),s=-m1-room1,last1=room1-m1,own=wish.x,ear;
@@ -239,12 +239,12 @@ ${grown?'':`  if(met1){
   }
 `}  float cover=1.-left;
   vec3 c=sum/cover;
-  float under=smoothstep(.02,-.05,mid.z);
-  c=mix(c,c*.5+diffuse(mid.xy)*.35*one,under);
+  ${grown?`float under=smoothstep(.02,-.05,mid.z);
+  c=mix(c,c*.5+diffuse(mid.xy)*.35*one,under);`:'c=immersed(c,mid,B,-.47,cover);'}
   ${grown?'// It is lit already, and is no surface to be made over.\n  spotted=vec3(0);':''}
   color=shown(c,cover);
  }`,vs);
- const fluffs=coated2(false,stands(.36,'shade.a==1.||shade.a==2.?1.5:shade.a==3.?1.4:1.26')),pelted=coated2(true,outline(worn3.replaceAll('IO','out'),`
+ const fluffs=coated2(false,stands(.36,'shade.a==1.||shade.a==2.?1.62:shade.a==3.?1.6:1.36')),pelted=coated2(true,outline(worn3.replaceAll('IO','out'),`
   tall1=float(tall);own1=wish.x*2.399;core=vec3(0);
   vec3 E=cross(U,V);
   if(tall){
@@ -258,6 +258,6 @@ ${grown?'':`  if(met1){
    B=mat3(U,V,E)*transpose(mat3(Lu,Lv,cross(Lu,Lv)));
    across=Lu;down=Lv;ahead=-cross(Lu,Lv);lampward=sun;jelly=vec4(0);
   }
-  start=core;`,`mixed.x==${fluffKind}.?tall?1.78:1.3:0.`));
+  start=core;`,`mixed.x==${fluffKind}.?tall?1.82:1.36:0.`));
  return {pelt,fluffs,pelted}
 }

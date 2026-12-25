@@ -155,6 +155,7 @@ function heavens(night,hour,clock){
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
 const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15,16],kindsApart=17;
+const outlined=new Set([7,9,10,11,12,13,14,15]);
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -863,13 +864,31 @@ async function createBowlView(canvas){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.larder.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
    g.draw(far.flights,params.larder,{...params,mode:1},flySlots)
   }
+  // The pieces from the back to the front. asked: 0 as they look, 1 which spot
+  // of which piece lies where, 2 the outlines of those that are no balls.
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs],laid1=row(16);
+  const lay=(to,asked)=>{
+   params.first=0;params.asked=asked;
+   runs.forEach((n,i)=>{
+    if(n&&(asked<2||outlined.has(i%kindsApart)))g.draw(by[i%kindsApart],to,params,n,30);
+    // Whatever has fur on it that is no fluff.
+    if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
+    if(n&&asked<2&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
+    if(asked!==1&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,to,params,n,30);
+    params.first+=n
+   });
+   params.asked=0
+  };
   // How high things stand comes first: the mist, the clouds and the suds read it.
   if(params.half1!==0){
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.stand.fb);gl.clearColor(-1,-1,-1,-1);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);
+   gl.enable(gl.BLEND);
+   gl.colorMask(true,true,false,false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   lay(params.stand,2);
+   gl.colorMask(true,true,true,true);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
    params.first=0;
-   runs.forEach((n,i)=>{if(n&&i%kindsApart===4){if(high)g.draw(shader.girths,params.stand,params,n,30);for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6)}params.first+=n});
+   runs.forEach((n,i)=>{if(n&&i%kindsApart===4){gl.colorMask(true,true,high,high);g.draw(shader.girths,params.stand,params,n,30);gl.colorMask(true,true,true,true);for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6)}params.first+=n});
    if(far&&high)g.draw(far.flights,params.stand,{...params,mode:2},flySlots);
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
   }
@@ -965,19 +984,6 @@ async function createBowlView(canvas){
    gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   }
   params.soft=2*dot;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs],laid1=row(16);
-  const lay=(to,asked)=>{
-   params.first=0;params.asked=asked;
-   runs.forEach((n,i)=>{
-    if(n)g.draw(by[i%kindsApart],to,params,n,30);
-    // Whatever has fur on it that is no fluff.
-    if(n&&!asked&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
-    if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
-    if(!asked&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,to,params,n,30);
-    params.first+=n
-   });
-   params.asked=0
-  };
   lay(scene,0);
   answer(lay,pieces);
   if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);
