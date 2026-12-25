@@ -357,7 +357,9 @@ async function createBowlView(canvas){
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const lean=memory.hold(2),tumble=bowlTumble(memory,params.spin,lean),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
- const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
+ // The last of them is what a tool in the hand throws on the water.
+ const wisps=5;params.wisps=new Float32Array(4*wisps+4);params.wispHues=new Float32Array(3*wisps+3);
+ params.ray=[0,0,0,0];params.rayHue=[0,0,0];let aimed=null;
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
  const ice=createFloes(18),laden=memory.hold(1),crowns=memory.hold(3),thaw=memory.hold(1),chill=memory.hold(1),rest=memory.hold(2);params.floes=ice.at;
@@ -509,6 +511,15 @@ async function createBowlView(canvas){
    const lit=dusk*(.8+.2*Math.sin(params.clock*(.7+.13*i)+s));
    for(let c=0;c<3;c++)params.wispHues[3*i+c]=hue[c]*lit
   }
+  // What a tool does to what is under it: 6 dries, 7 takes, 8 wets.
+  const {ray}=params;
+  ray[2]+=(+!!aimed-ray[2])*(1-Math.exp(-dt1/.12));
+  if(aimed){[ray[0],ray[1],ray[3]]=aimed;params.rayHue=gadgetHues[ray[3]]}
+  params.reach1=rayReach[ray[3]];
+  params.wisps.set([ray[0],ray[1],.2,.05],4*wisps);
+  for(let c=0;c<3;c++)params.wispHues[3*wisps+c]=1.3*ray[2]*params.rayHue[c];
+  const under1=(x,y,mode,wide)=>ray[3]===mode&&ray[2]>.3&&Math.hypot(x-ray[0],y-ray[1])<wide;
+  if(aimed&&ray[3]>5&&ray[3]<9)foam?.thin(ray[0],ray[1],.42,Math.min(1,(ray[3]===7?5:2.5)*dt1));
   // Lamps on the rim burn low by day. Snow lies deeper as the hours pass.
   params.fairy=(light.fairy??0)*decked.lit*(.4+.6*Math.min(1,dusk))*Math.max(0,1-params.zoom/1.6);
   params.lying=Math.min(1.1,.7+params.clock/600);
@@ -572,7 +583,8 @@ async function createBowlView(canvas){
    // back after a while. thaw runs from 0 to 1 as it melts, and up to 0 as it grows.
    const frozen=iceOf(piece,felt,decked.cold),life=720*(1+3*decked.cold)/(1+1.4*decked.heat);
    if(memory.fresh[i])thaw[i]=frozen?.6*((piece.look*.3247+.2)%1):2;
-   thaw[i]=Math.min(2,thaw[i]+dt1/(frozen?life:40));
+   // Made by hand, it forms and goes in seconds.
+   thaw[i]=Math.min(2,thaw[i]+dt1*(thaw[i]<0?7:1)/(frozen?life:piece.ice===-2?6:40));
    if(frozen===2&&thaw[i]>=1||frozen&&thaw[i]>1.3&&decked.cold>.3)thaw[i]=-.02;
    if(frozen===2)thaw[i]=Math.min(.12,thaw[i]);
    const ice1=thaw[i]<0?1+thaw[i]/.02:Math.max(0,1-thaw[i]);
@@ -623,7 +635,7 @@ async function createBowlView(canvas){
      hang[0]+=hang[2]*dt;hang[1]+=hang[3]*dt;hang[4]+=hang[5]*dt
     }
     // Out in space it freezes over in some two minutes. Nearer, it thaws in ten seconds.
-    chill[i]=memory.fresh[i]?0:Math.max(0,Math.min(1,chill[i]+dt1*(params.zoom>17?1/130:-1/10)));
+    chill[i]=memory.fresh[i]?0:Math.max(0,Math.min(1,chill[i]+dt1*(piece.ice>0?1/2:params.zoom>17?1/130:-1/(piece.ice===-2?3:10))));
     const reach=v=>Math.tanh(v/r)*.55,blink=(params.clock*.23+piece.look*.37)%1;
     stones.set([reach(hang[0]-x),chill[i],Math.max(.85,Math.min(1.25,hang[4]-.4*reach(hang[1]-y))),doze>.5?-.001-(.09+.29*breath)*(2*doze-1):blink>.965?.08:1],k);
    }
@@ -652,7 +664,7 @@ async function createBowlView(canvas){
    const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2),up=turnBack(params.spin,k,0,-.482,.876),high1=turnBack(params.spin,k,0,0,1);
    if(memory.fresh[i]||laden[i]<.01)crowns.set(up,3*i);
    const slid=2.5*Math.max(0,.5-crowns[3*i]*high1[0]-crowns[3*i+1]*high1[1]-crowns[3*i+2]*high1[2]);
-   laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],slid?0:.03*params.snow*dt1))-(.5*shaken+slid)*dt1);
+   laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],slid?0:.03*params.snow*dt1))-(.5*shaken+slid+3*under1(x,y,6,.6))*dt1);
    if(kind!==slimeKind)laid2.set(crowns.subarray(3*i,3*i+3),k);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
    if(upright(kind)){
@@ -711,13 +723,13 @@ async function createBowlView(canvas){
    if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    // Fresh paint runs for a few seconds, and so does some of what has just
    // come in. A bath bomb never stops. From far off none of it can be seen.
-   let ink=inks.get(piece.id);
+   const dyed1=scheme>=0||over.length||piece.tint!=null;let ink=inks.get(piece.id);
    if(ink?.piece!==piece){
-    const key=[piece.tint,scheme,way,JSON.stringify(over)].join(),dyed=scheme>=0||over.length||piece.tint!=null;
-    const left=!ink?dyed&&Math.random()<.18?6+10*Math.random():0:key!==ink.key&&kind===ink.piece.kind?14:ink.left;
+    const key=[piece.tint,scheme,way,JSON.stringify(over)].join();
+    const left=!ink?dyed1&&Math.random()<.18?6+10*Math.random():0:key!==ink.key&&kind===ink.piece.kind?14:ink.left;
     inks.set(piece.id,ink={piece,key,left})
    }
-   ink.left=Math.max(0,ink.left-moving);
+   ink.left=under1(x,y,8,.5)&&dyed1?Math.max(6,ink.left):under1(x,y,6,.6)?0:Math.max(0,ink.left-moving);
    seeping[k]=params.zoom>5||ice1?0:kind===bombKind?14:.7*Math.min(1,ink.left/5);
    if(seeping[k])bathed=params.clock;
    if(kind===9){
@@ -938,6 +950,7 @@ async function createBowlView(canvas){
   }
   gl.blendFunc(gl.ONE,gl.ONE);
   if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
+  if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
@@ -971,6 +984,8 @@ async function createBowlView(canvas){
  const dressed=Promise.all([reach(),dress()].map(p=>p.catch(e=>console.warn('Far or worn',e.message))));
  return {render,locate,dressed,
   touch(...args){fluid?.touch(...args)},
+  // Where a tool points, and which: see gadgets.js. Nothing for none.
+  beam(spot){aimed=spot??null},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},
   // The piece seen at a spot, by id: the kernel's order may have changed since.
   pick(x,y){

@@ -91,13 +91,14 @@ void restock(U key){
   if(i%9==0)plop(i,.8f+.05f*(i%7));
  }
 }
-// Something flew into it. A slime swallows that.
+// Something flew into it, and gulp is 1 when a slime swallows that. Below zero
+// it is only wind.
 void beadNudge(int i,float x,float y,int gulp){
  if(i<0||i>=beadCount)return;
  Timber *b=wood+i;
  if(!b->still&&i!=grabbed){b->dx+=x/b->mass;b->dy+=y/b->mass;}
- if(gulp)say(i,NUM,.24f);
- else knock(i,.12f+.9f*__builtin_sqrtf(x*x+y*y),0,0,0);
+ if(gulp>0)say(i,NUM,.24f);
+ else if(!gulp)knock(i,.12f+.9f*__builtin_sqrtf(x*x+y*y),0,0,0);
 }
 void shakeBowl(float force){
  for(int i=0;i<beadCount;i++){

@@ -123,6 +123,19 @@ def desktop(b,url):
     kept=p.evaluate("shelf.get('touched').map(one=>[!!one.piece.loved,one.picture.length>99])");check('a loved one is kept first, and once',red=='true' and kept[0]==[True,True] and sum(v for v,_ in kept)==1,kept)
     k=size();p.click('#rail [data-topic=Yours]');p.click('.album button >> nth=0');p.wait_for_timeout(200)
     check('a kept piece comes back',size()==k+1 and p.evaluate("essence(toys.get(toys.all().at(-1)))===essence(shelf.get('touched')[0].piece)"));p.keyboard.press('Control+z');p.wait_for_timeout(200)
+    # Tools: each is held over two pieces, and one hold is one step back.
+    p.click('#tray .pull');p.wait_for_timeout(500)
+    p.evaluate("()=>{window.pair=toys.add([{kind:7,x:-.13,y:0,r:.13,ice:-1},{kind:11,x:.13,y:0,r:.13,ice:-1}])}");p.wait_for_timeout(400)
+    look="[toys.size,...pair.map(id=>{const q=toys.get(id);return q&&[+q.r.toFixed(3),q.ice,q.look]})]";plain=p.evaluate(look)
+    def hold(name,ms):
+        p.click(f'.kit [data-tool={name}]');x,y=p.evaluate("water.locate(pair[0]).slice(0,2)");p.mouse.move(x+12,y);p.mouse.down();p.wait_for_timeout(ms);p.mouse.up();p.wait_for_timeout(120)
+        did=p.evaluate(look);p.keyboard.press('Control+z');p.wait_for_timeout(250);return did,p.evaluate(look)==plain
+    for name,ms,worked in [('freeze',300,lambda v:v[1][1]==1),('grow',500,lambda v:v[1][0]>.135),('shrink',500,lambda v:v[1][0]<.125),('mutate',300,lambda v:v[1][2]!=plain[1][2]),('split',250,lambda v:v[0]>plain[0]),('dry',250,lambda v:v[1][1]==-2),('suck',900,lambda v:v[0]<plain[0])]:
+        did,undone=hold(name,ms);check(name+' ray works and is one step back',worked(did) and undone,(did,undone))
+    p.click('.kit [data-tool=dry]');out=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').getBoundingClientRect().bottom-document.querySelector('#tray').getBoundingClientRect().top]")
+    p.click('#tray .pull');p.wait_for_timeout(600);back=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').inert,getComputedStyle(document.querySelector('.kit')).visibility]")
+    check('the drawer joins the tray, and pushing it in puts the tool back',out[0]=='gadget' and abs(out[1])<2 and back==['hand',True,'hidden'],(out,back))
+    p.evaluate("toys.drop(pair)");p.wait_for_timeout(200)
     # panels
     p.click('#rail [data-topic=Bowl]')
     for name,count in [('Pebbles',96),('A handful',12)]:

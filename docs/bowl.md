@@ -37,6 +37,8 @@ Pieces past 22 also grow towards the size at which 64 would cover 87% of the wat
 
 Bath bombs are light, with a dull, short knock. The page dissolves them: twice a second it takes a little off the radius of each and tells the kernel, and at .055 the piece is dropped.
 
+Tools push pieces with `beadNudge`, silently: its `gulp` is below zero. Only feeding makes a sound, the same as a slime that swallows a snowflake.
+
 Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change. Foam that fills the pool washes over the rim and dissolves in the lagoon.
 
 One piece in eleven is dealt as glow plastic and one in twenty as a nightlight. What a feast brings is not dealt. The page turns dealt pieces into it and tells the kernel, so a gift sounds dull and low, an ornament or an egg light and high, a tombstone short and heavy.
@@ -65,6 +67,7 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`sandbox.js`](../sandbox.js) | Tray, tools, gestures, the ring and the card on a chosen ball |
 | [`album.js`](../album.js) | The pieces changed by hand, with their pictures, newest first |
 | [`dresser.js`](../dresser.js) | The layers of the chosen ball on its card |
+| [`gadgets.js`](../gadgets.js) | The ten tools of the drawer: what each does to the pieces in its reach, thirty times a second |
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |
 | [`sandbox.h`](../sandbox.h) | The same operations inside the audio thread |
 

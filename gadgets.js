@@ -1,0 +1,126 @@
+// Things to hold over the bowl: rays, a dryer, two hoses and a jar of sprinkles.
+// Each works on what lies within its reach for as long as it is held, and one
+// hold is one step to take back.
+//
+// touch(piece, dt, way, far, hold) runs
+// about thirty times a second for every piece in reach: way points from the
+// pointer to it, and far is how far out it is, from 0 to 1. sweep runs once.
+const again=(hold,id,wait)=>{
+ const now=performance.now();
+ if(now<(hold.due.get(id)??0))return false;
+ hold.due.set(id,now+wait);return true
+};
+const sprinkled=['#ff5fa8','#ffd84a','#4ad8ff'];
+// Two pieces become one: as much stuff as both, the larger one's make, and what
+// each of them wore.
+function married(a,b){
+ const layers=[...layersOf(a).slice(0,mostLayers/2),...layersOf(b).slice(0,mostLayers/2)],scheme=[a,b].map(schemeOf).find(s=>s>=0)??-2;
+ const [one,two]=[a,b].map(p=>p.name||personOf(p)?.name||'');
+ return {r:Math.cbrt(a.r**3+b.r**3),weight:(a.weight*a.r**3+b.weight*b.r**3)/(a.r**3+b.r**3),layers,scheme,
+  hat:a.hat>=1?a.hat:b.hat,hair:a.hair>=6?a.hair:b.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
+}
+const gadgets={
+ freeze:{name:'Freeze ray',label:'Freeze',tip:'Hold it over anything to freeze it.',reach:.3,
+  icon:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 7l-2.500-2M12 7l2.500-2M12 17l-2.500 2M12 17l2.500 2"/>',
+  touch(p,dt,way,far,{toys,key,tell}){
+   if(p.ice>0)return;
+   if(p.kind!==slimeKind&&neverIced.includes(p.kind))tell(p.kind===fluffKind?'Too fluffy to freeze.':'Too slippery to freeze.');
+   else toys.change([p.id],{ice:1},key,true)
+  }},
+ grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow.',reach:.26,
+  icon:'<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+  touch(p,dt,way,far,{toys,key}){if(p.r<.48)toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true)}},
+ shrink:{name:'Shrink ray',label:'Shrink',tip:'Hold it over anything to make it shrink.',reach:.26,
+  icon:'<path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/>',
+  touch(p,dt,way,far,{toys,key}){if(p.r>.05)toys.change([p.id],{r:p.r*Math.exp(-.6*dt)},key,true)}},
+ mutate:{name:'Mutagen ray',label:'Mutate',tip:'Hold it over anything. Who knows?',reach:.24,
+  icon:'<path d="M9 3h6M10 3v6l-5 9c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-9V3M7.500 15h9"/><path d="M11 18h.01M14 17.500h.01"/>',
+  touch(p,dt,way,far,{toys,key,anyKind}){
+   if(!again(this,p.id,650))return;
+   const kind=Math.random()<.4?anyKind():p.kind;
+   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',hat:-1,hair:-1,
+    r:p.r*(.88+.26*Math.random())},key,true)
+  }},
+ merge:{name:'Merge ray',label:'Merge',tip:'Hold it between two things to make them one.',reach:.62,
+  icon:'<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/><path d="M12 9v6"/>',
+  touch(p,dt,[x,y],far,{nudge}){nudge(p.id,-1.9*dt*x*(1-.5*far),-1.9*dt*y*(1-.5*far))},
+  sweep(near,{toys,key,at}){
+   if(near.length<2||!again(this,'pair',420))return;
+   const [a,b]=near.slice(0,2),[x,y]=toys.where(a.id),[u,v]=toys.where(b.id);
+   if(Math.hypot(x-u,y-v)>1.25*(a.r+b.r)*this.stretch(toys))return;
+   const [big,small]=a.r>=b.r?[a,b]:[b,a];
+   toys.change([big.id],married(big,small),key,true);toys.drop([small.id],key)
+  }},
+ split:{name:'Split ray',label:'Split',tip:'Hold it over anything to make two of it.',reach:.2,
+  icon:'<path d="M12 3l-2 4 4 4-4 4 2 6"/><path d="M8 6a6 6 0 0 0 0 12M16 6a6 6 0 0 1 0 12"/>',
+  touch(p,dt,way,far,{toys,key,nudge,tell}){
+   if(p.r<.075||!again(this,p.id,900))return;
+   if(toys.size>=mostPieces)return tell('The bowl is full.');
+   const {id,...own}=p,[x,y]=toys.where(id),r=p.r/Math.cbrt(2),a=Math.random()*6.283,out=[Math.cos(a),Math.sin(a)];
+   toys.change([id],{r,layers:layersOf(p)},key,true);
+   const [twin]=toys.add([{...own,r,layers:layersOf(p),x:x+out[0]*r,y:y+out[1]*r}],key);
+   this.due.set(twin,performance.now()+900);
+   nudge(id,-.5*out[0],-.5*out[1])
+  }},
+ dry:{name:'Hair dryer',label:'Dryer',tip:'Blows things about, dries paint and melts ice.',reach:.6,
+  icon:'<path d="M9 4a5 5 0 1 0 0 10h3l7-2V6l-7-2ZM8 14l1 7h3l-1-7"/><path d="M9 9h.01M22 7v4"/>',
+  touch(p,dt,[x,y],far,{toys,key,nudge}){
+   nudge(p.id,1.7*dt*x*(1-far),1.7*dt*y*(1-far));
+   if(p.ice!==-2)toys.change([p.id],{ice:-2},key,true)
+  }},
+ suck:{name:'Vacuum hose',label:'Vacuum',tip:'Pulls everything in, foam and colour too.',reach:.85,
+  icon:'<path d="M3 5c6 0 5 9 10 9M3 9c3 0 2 9 9 9"/><path d="M12 12l9-3v12l-9-1Z"/>',
+  touch(p,dt,[x,y],far,{toys,key,nudge,at}){
+   nudge(p.id,-2.6*dt*(x+.5*y)*(1.1-far),-2.6*dt*(y-.5*x)*(1.1-far));
+   const [u,v]=toys.where(p.id);
+   if(Math.hypot(u-at[0],v-at[1])<.1)toys.drop([p.id],key)
+  }},
+ hose:{name:'Water hose',label:'Hose',tip:'Pushes things along and washes foam away.',reach:.5,stirs:true,
+  icon:'<path d="M3 18c0-7 4-9 9-9h2V6h4v9h-4v-3h-2c-4 0-6 1-6 6Z"/><path d="M21 7h.01M21 10.500h.01M21 14h.01"/>',
+  touch(p,dt,[x,y],far,{nudge}){nudge(p.id,2.4*dt*x*(1-far),2.4*dt*y*(1-far))}},
+ feed:{name:'Sprinkles',label:'Sprinkles',tip:'Slimes and fluffs love them.',reach:.4,
+  icon:'<path d="M8 3h8v4H8ZM7 7h10l1 14H6Z"/><path d="M10 11l1.500 1M14 10.500l-1 1.500M10 16l1.500-1M14 15l1 1.500"/>',
+  touch(p,dt,[x,y],far,{toys,key,nudge}){
+   if(![slimeKind,fluffKind].includes(p.kind))return;
+   nudge(p.id,-.5*dt*x,-.5*dt*y);
+   if(!again(this,p.id,1500+900*Math.random()))return;
+   nudge(p.id,.1*x,.1*y,1);
+   const own=layersOf(p),stencil=patterns.findIndex(s=>s.name==='Confetti');
+   toys.change([p.id],{r:Math.min(.48,p.r*1.03),layers:own.length<mostLayers&&!own.some(l=>l.stencil===stencil)?[...own,{...plainLayer,stencil,colours:sprinkled,size:.35}]:own},key,true)
+  }}
+};
+const gadgetNames=Object.keys(gadgets);
+// The tools for the hand, by the contract of the others: see sandbox.js.
+function createGadgets({toys,water,tell,anyKind}){
+ let hold;
+ const stretch=()=>{
+  // How much larger the bowl shows a piece than its natural size.
+  const {ids,pieces,poses}=toys.frame();
+  return ids.length?poses[2]/pieces[0].r:1
+ };
+ function work(){
+  const now=performance.now(),dt=Math.min(.1,(now-hold.last)/1000),{gadget,at}=hold,near=[];
+  hold.last=now;
+  const wide=gadget.reach;
+  for(const id of toys.all()){
+   const [x,y]=toys.where(id),dx=x-at[0],dy=y-at[1],p=toys.get(id),d=Math.hypot(dx,dy),gap=Math.max(0,d-.6*p.r);
+   if(gap<wide)near.push([gap,p,[dx/Math.max(d,.02),dy/Math.max(d,.02)]])
+  }
+  near.sort((a,b)=>a[0]-b[0]);
+  for(const [gap,p,way] of near)if(toys.get(p.id)===p)gadget.touch?.(p,dt,way,gap/wide,hold);
+  gadget.sweep?.(near.map(([,p])=>toys.get(p.id)).filter(Boolean),hold);
+  if(gadget.stirs){const a=now*.013;water.stir(at[0]+.05*Math.cos(a),at[1]+.05*Math.sin(a),1)}
+ }
+ const tool=name=>({
+  down(at){
+   const gadget={...gadgets[name],due:new Map(),stretch};
+   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,nudge:water.nudge};
+   water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
+   hold.timer=setInterval(work,33)
+  },
+  move(at){hold.at=[at.x,at.y];water.beam([at.x,at.y,gadgetNames.indexOf(name)])},
+  up(){this.stop()},
+  stop(){clearInterval(hold?.timer);hold=null;water.beam();water.stir(0,0,0)}
+ });
+ return Object.fromEntries(gadgetNames.map(name=>[name,tool(name)]))
+}

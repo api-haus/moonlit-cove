@@ -125,10 +125,11 @@ function createSandbox({host,water,toys,controls,playing,keep}){
    up(){clearInterval(press.swell);water.stir(0,0,0)}
   }
  };
+ Object.assign(tools,createGadgets({toys,water,tell,anyKind}));
  const current=()=>tools[press?.with??(typeof tool==='number'?'add':tool)];
  function choose(next){
   tool=next;
-  host.dataset.tool=typeof next==='number'?'add':next;
+  host.dataset.tool=typeof next==='number'?'add':next in gadgets?'gadget':next;
   for(const b of tray.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===String(next)));
   if(next!=='hand')pick(null)
  }
@@ -145,7 +146,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  }
  function release(event){
   if(!press)return;
-  if(event)current().up(read(event));else{clearInterval(press.swell);water.stir(0,0,0)}
+  if(event)current().up(read(event));else{clearInterval(press.swell);current().stop?.();water.stir(0,0,0)}
   press=null;
   host.classList.remove('handling')
  }
@@ -219,15 +220,28 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   b.onclick=()=>{if(pulled){pulled=false;return}choose(tool===kind?'hand':kind)};
   strip.append(b)
  });
- // A plain wheel turns the row too, for a mouse that only rolls one way.
- strip.addEventListener('wheel',event=>{
-  if(event.ctrlKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||strip.scrollWidth<=strip.clientWidth)return;
+ // Rays, hoses and the rest lie on a shelf of their own above it.
+ const kit=make('div',{class:'kit',role:'group','aria-label':'Tools'},...gadgetNames.map(key=>{
+  const {name,label,icon,tip}=gadgets[key];
+  return button(name,icon,()=>{choose(tool===key?'hand':key);if(tool===key)tell(tip)},{label,set:{'data-tool':key}})
+ }));
+ // They live in a drawer that slides out of the tray, and pushing it in puts the tool back.
+ const pull=button('Tools','<path d="m13 11-8.500 8.500a1.8 1.8 0 0 1-2.500-2.500L10.500 8.500"/><path d="M10.500 8.500a5 5 0 0 1 6.500-6l-3 3 .5 3.500 3.500.5 3-3a5 5 0 0 1-6.500 6"/>',()=>open(!opened()),{set:{class:'pull','aria-expanded':false}});
+ const opened=()=>host.classList.contains('tooled');
+ const open=on=>{
+  host.classList.toggle('tooled',on);kit.inert=!on;pull.setAttribute('aria-expanded',on);
+  if(!on&&tool in gadgets)choose('hand')
+ };
+ kit.inert=true;
+ // A plain wheel turns these rows too, for a mouse that only rolls one way.
+ for(const row of [strip,kit])row.addEventListener('wheel',event=>{
+  if(event.ctrlKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||row.scrollWidth<=row.clientWidth)return;
   event.preventDefault();
-  strip.scrollLeft+=event.deltaY*(event.deltaMode?30:1)
+  row.scrollLeft+=event.deltaY*(event.deltaMode?30:1)
  },{passive:false});
  const undo=button('Undo','<path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/>',()=>{if(toys.undo()){say.classList.remove('on');refresh()}});
- tray.append(
-  make('div',{class:'group'},hand,scoop),strip,
+ tray.append(make('div',{class:'drawer'},kit),
+  make('div',{class:'group'},hand,scoop,pull),strip,
   make('div',{class:'group'},
    button('Shake','<path d="M7 5 4 8l3 3-3 3 3 3M17 5l3 3-3 3 3 3-3 3"/><circle cx="12" cy="11" r="2.5"/>',()=>water.shake()),
    button('New bowl','<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>',()=>deal(bowls[0]),{label:'New'}),
@@ -400,6 +414,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   back(){
    if(picked!==null){pick(null);return true}
    if(tool!=='hand'){choose('hand');return true}
+   if(opened()){open(false);return true}
    return false
   }}
 }

@@ -304,6 +304,8 @@ const water={
  within:at=>waterSize().map((w,i)=>Math.max(-w,Math.min(w,at[i]))),
  stir(x,y,down){if(down)scene?.touch(...water.within([x,y]));else scene?.touch();send({stir:[x,y,down]})},
  grab(id,x,y){send({grab:[id,x,y]})},
+ nudge(id,x,y,gulp=-1){send({nudge:[id,x,y,gulp]})},
+ beam(spot){scene?.beam(spot)},
  shake(){scene?.wake();send({shake:1.3})},
  // What the canvas shows around a spot, right after it was drawn.
  picture([x,y,r]){

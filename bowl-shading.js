@@ -408,8 +408,8 @@ function bowlShaders(g){
  // values and turned linear before the solver adds them up: added up first,
  // they would fall off far too fast.
  const medium=g.pass(common+roundRim+`
- uniform vec4 wisps[5];
- uniform vec3 wispHues[5];
+ uniform vec4 wisps[6];
+ uniform vec3 wispHues[6];
  uniform int count,lightSize;
  uniform sampler2D irradiance;
  uniform float feedbackAge;
@@ -513,8 +513,9 @@ function bowlShaders(g){
     transmit*=1.-taken;
    }
   }
-  // The drifting lights are too small to stand in anything's way.
-  for(int i=0;i<5;i++){
+  // The drifting lights, and what a tool throws, are too small to stand in
+  // anything's way.
+  for(int i=0;i<6;i++){
    vec2 off=p-wisps[i].xy;
    float wide=max(.045,1.3*cell);
    emission+=wispHues[i]*exp(-dot(off,off)/sq(wide))*1.4*cell/wide;
@@ -2672,8 +2673,8 @@ function bowlShaders(g){
   float fade=sq(1.-d*d);
   color=vec4(hue*(5.*smoothstep(.187,.11,d)+.55*fade/(1.+14.*d*d)),0.);
  }`,common+`
- uniform vec4 wisps[5];
- uniform vec3 wispHues[5];
+ uniform vec4 wisps[6];
+ uniform vec3 wispHues[6];
  out vec2 uv;
  flat out vec3 hue;
  void main(){
@@ -2996,5 +2997,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...rayShaders(g,{common,lighting}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
 }

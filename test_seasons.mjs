@@ -23,8 +23,8 @@ assert(Object.values(plain).every(v=>v===0)&&scenery(plain).lit===0&&scenery(pla
 const count=name=>Array.from({length:997},(_,i)=>guise(i,eve)).filter(v=>v===name).length/997;
 assert(Math.abs(count('Pumpkin')-.18)<.02&&Math.abs(count('Tombstone')-.07)<.02);
 const quiet=Array.from({length:997},(_,i)=>guise(i,plain)).filter(Boolean);
-for(const [name,share] of [['Specimen',.07],['Fluff',.1]])assert(Math.abs(quiet.filter(v=>v===name).length/997-share)<.02);
-assert(quiet.every(v=>v==='Specimen'||v==='Fluff'));
+for(const [name,share] of [['Specimen',.07],['Fluff',.1],['Bath bomb',.012]])assert(Math.abs(quiet.filter(v=>v===name).length/997-share)<.2*share+.002);
+assert(quiet.every(v=>['Specimen','Fluff','Bath bomb'].includes(v)));
 // The calendar: what comes next, by the clock and the country of whoever looks.
 const map=JSON.parse(read('days/zones.json')),days=JSON.parse(read('days/UA.json'));
 for(const [zone,language,code] of [['Europe/Kiev','en-US','UA'],['Europe/Kyiv','ru','UA'],['Asia/Saigon','en','VN'],['Asia/Calcutta','en-US',null],['America/New_York','de','US'],['UTC','de-AT','AT'],['UTC','uk','UA']])assert.equal(countryOf(zone,language,map),code,zone+language);

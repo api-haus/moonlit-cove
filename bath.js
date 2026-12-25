@@ -5,6 +5,7 @@
 function bathShaders(g,{common,surface,worn,outline}){
  const seep=g.pass(common+`
  uniform float beat;
+ uniform vec4 ray;
  void main(){
   vec2 p=(uv-.5)*5.*bounds,q=p*.62+vec2(.013,-.009)*clock;
   float d=wall(p),past=smoothstep(-.34,-.02,d),brink=max(abs(uv.x-.5),abs(uv.y-.5));
@@ -20,7 +21,9 @@ function bathShaders(g,{common,surface,worn,outline}){
   // Strong colour spreads fast and thin colour hardly, so its edge stays soft
   // for a while and then holds.
   vec2 from=uv-beat*v/(5.*bounds),o=mix(.3,1.15,1.-exp(-texture(stain,from).a))/vec2(textureSize(stain,0));
-  color=.25*(texture(stain,from+o)+texture(stain,from-o)+texture(stain,from+vec2(o.x,-o.y))+texture(stain,from-vec2(o.x,-o.y)))*exp(-beat*(mix(.05,.022,past)+3.*smoothstep(.42,.5,brink)));
+  // A hose takes it out.
+  float taken=ray.w==7.?ray.z*6.*exp(-9.*dot(p-ray.xy,p-ray.xy)):0.;
+  color=.25*(texture(stain,from+o)+texture(stain,from-o)+texture(stain,from+vec2(o.x,-o.y))+texture(stain,from-vec2(o.x,-o.y)))*exp(-beat*(mix(.05,.022,past)+3.*smoothstep(.42,.5,brink)+taken));
  }`);
  // What leaves a piece: each colour on it by itself, in streaks that wander
  // round it.

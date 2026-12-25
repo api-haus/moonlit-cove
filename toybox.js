@@ -33,11 +33,12 @@ function createToybox({send,changed}){
   return i<0?[0,0]:[poses[5*i],poses[5*i+1]]
  }
  // One step back is one gesture. Changes under the same key within a moment
- // of each other belong together, and only the first knows the old state.
- function record(key,back,once){
+ // of each other belong together. Of those to the same thing, named by once,
+ // only the first knows the old state.
+ function record(key,back,once,stroke){
   const now=performance.now(),last=past.at(-1);
-  if(key&&last?.key===key&&now-last.at<1500){last.at=now;if(!once)last.steps.push(back)}
-  else past.push({key,at:now,steps:[back]});
+  if(key&&last?.key===key&&(stroke||now-last.at<1500)){last.at=now;if(!once||!last.seen.has(once))last.steps.push(back);last.seen.add(once)}
+  else past.push({key,at:now,steps:[back],seen:new Set([once])});
   if(past.length>200)past.shift()
  }
  function put(list){
@@ -115,8 +116,9 @@ function createToybox({send,changed}){
    record(key,()=>put(list));
    changed()
   },
-  // patch is an object, or a function of the piece that returns one.
-  change(which,patch,key){
+  // patch is an object, or a function of the piece that returns one. stroke:
+  // all that key does belongs together, whichever pieces it is done to.
+  change(which,patch,key,stroke){
    const old=which.map(id=>known.get(id)).filter(Boolean);
    if(!old.length)return;
    reshape(old.map(p=>{
@@ -126,7 +128,8 @@ function createToybox({send,changed}){
     n.r=clip(n.r,.05,.48);
     return n
    }));
-   record(key&&key+which.join(),()=>reshape(old.filter(p=>known.has(p.id))),true);
+   const same=which.join();
+   record(key&&(stroke?key:key+same),()=>reshape(old.filter(p=>known.has(p.id))),same,stroke);
    changed()
   },
   // Let the plain ones that were dealt become what the season makes of them,

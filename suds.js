@@ -38,6 +38,12 @@ function createSuds(bounds,cells,old){
    }
   }
  }
+ // What a hose, a dryer or a vacuum takes away round a place in a moment.
+ function thin(x,y,r,much){
+  const ci=I(x),cj=J(y),R=r*scale;
+  for(let j=Math.max(1,Math.ceil(cj-R));j<=Math.min(ny,cj+R);j++)for(let i=Math.max(1,Math.ceil(ci-R));i<=Math.min(nx,ci+R);i++)
+   depth[j*w+i]*=1-much*Math.max(0,1-((i-ci)**2+(j-cj)**2)/(R*R))
+ }
  // The flow of the pool carries it, thick foam less than thin. Outside, a slow
  // current takes it to sea, where it thins out.
  function carry(flow,dt){
@@ -127,5 +133,5 @@ function createSuds(bounds,cells,old){
   for(let i=bubbles.length;i--;)if(bubbles[i].burst>=1)bubbles.splice(i,1)
  }
  survey();
- return {w,h,reach,bounds,pixels,bubbles,mostBubbles,step,wander,depth:deep,time:()=>time,tallest:()=>tallest,box:()=>box}
+ return {w,h,reach,bounds,pixels,bubbles,mostBubbles,step,thin,wander,depth:deep,time:()=>time,tallest:()=>tallest,box:()=>box}
 }
