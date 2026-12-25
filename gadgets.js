@@ -35,7 +35,6 @@ function swell(id,by,hold){
   if(owed>1&&(n%4===0||n===ticks)){dwindle(id,owed,hold);owed=1}
  },33)
 }
-const sprinkled=['#ff5fa8','#ffd84a','#4ad8ff'];
 const gadgets={
  freeze:{name:'Freeze ray',label:'Freeze',tip:'Hold it over anything to freeze it.',reach:.3,
   icon:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 7l-2.500-2M12 7l2.500-2M12 17l-2.500 2M12 17l2.500 2"/>',
@@ -113,13 +112,11 @@ const gadgets={
   touch(p,dt,[x,y],far,{nudge,fire}){nudge(p.id,2.4*dt*x*(1-far),2.4*dt*y*(1-far));if(far<.6)fire.douse(p.id,dt)}},
  feed:{name:'Sprinkles',label:'Sprinkles',tip:'Slimes and fluffs love them.',reach:.4,
   icon:'<path d="M8 3h8v4H8ZM7 7h10l1 14H6Z"/><path d="M10 11l1.500 1M14 10.500l-1 1.500M10 16l1.500-1M14 15l1 1.500"/>',
-  touch(p,dt,[x,y],far,{toys,key,nudge}){
+  touch(p,dt,[x,y],far,{nudge}){
    if(!alive(p))return;
    nudge(p.id,-.5*dt*x,-.5*dt*y);
    if(!again(this,p.id,1500+900*Math.random()))return;
-   nudge(p.id,.1*x,.1*y,1);
-   const own=layersOf(p),stencil=patterns.findIndex(s=>s.name==='Confetti');
-   toys.change([p.id],{r:Math.min(.48,p.r*1.03),layers:own.length<6&&!own.some(l=>l.stencil===stencil)?[...own,{...plainLayer,stencil,colours:sprinkled,size:.35}]:own},key,true)
+   nudge(p.id,.1*x,.1*y,1)
   }},
  burn:{name:'Burn ray',label:'Burn',tip:'Sets things on fire. The living run from it, water puts it out.',reach:.09,
   icon:'<path d="M12 21c-4 0-6.500-2.600-6.500-6 0-4 3.500-5.500 3.500-9.500 2.500 1 4 3 4 5 1-.500 1.500-1.500 1.500-2.500 2.500 1.500 4 4.200 4 7 0 3.400-2.500 6-6.500 6Z"/><path d="M12 21c-1.800 0-2.800-1.200-2.800-2.700 0-1.800 1.800-2.300 2.300-4.300 1.900 1.200 3.300 2.600 3.300 4.300 0 1.500-1 2.700-2.800 2.700Z"/>',

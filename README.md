@@ -86,7 +86,7 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | **Dryer** | Blows things about, dries fresh paint, melts ice and snow |
 | **Vacuum** | Takes in balls, foam and coloured water |
 | **Hose** | Pushes things along, washes foam away, puts out fires, wets paint so that it runs |
-| **Sprinkles** | Feeds slimes and fluffs, which grow a little and wear the sprinkles |
+| **Sprinkles** | Pours real ones: slimes and fluffs take them in and grow, on things they melt, and the water takes their colour |
 | **Burn** | Sets things on fire. The flames creep round a piece, jump to what touches it, char it, turn it to ash and eat it down to a glowing core, which falls to dust. Ice melts first; stone, steel and glass only glow. Put it out with the hose and the coal stays as it is. Undo brings everything back |
 
 Whatever lives runs from fire before it gets there, up over its neighbours and at last over the rim. It waits outside and climbs back in a few seconds after the fire is out, later if you push it about. Living things in ice, stone or steel stay where they are.

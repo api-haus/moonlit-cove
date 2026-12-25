@@ -74,7 +74,9 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`stickers.js`](../stickers.js) | The drawer of stickers: search, names, labels, own ones, and sticking them on |
 | [`gadgets.js`](../gadgets.js) | The eleven tools of the drawer: what each does to the pieces in its reach, thirty times a second |
 | [`fire.js`](../fire.js) | What burns, how fast, what it jumps to, and where the living run |
-| [`burning.js`](../burning.js) | How that looks: coal and ash on a piece, flames, and the jets of the burn ray and the hose |
+| [`burning.js`](../burning.js) | How that looks: coal and ash on a piece, and flames |
+| [`rays.js`](../rays.js) | How each tool looks: its stream, what flies about, and its plume |
+| [`sprinkles.js`](../sprinkles.js) | What the jar pours: how it falls, floats, melts and is taken in |
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |
 | [`sandbox.h`](../sandbox.h) | The same operations inside the audio thread |
 

@@ -442,6 +442,8 @@ window.addEventListener('resize',()=>{
  send({bounds:waterSize(),projection:projection(),places:places()})
 });
 function wakeBowl(){if(!frame)frame=requestAnimationFrame(drawBowl)}
+// What the living took in of the sprinkles, by id.
+const grownBy=eaten=>eaten.forEach((many,id)=>toys.change([id],p=>({r:Math.min(.48,p.r*1.0015**many)}),'sprinkles',true));
 function drawBowl(now){
  frame=0;
  if(mode!=='live'||document.hidden||!visualsOn||document.body.classList.contains('dark'))return;
@@ -449,7 +451,7 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,gone:ascended1().length});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,fed:grownBy,gone:ascended1().length});
   if(!calm.matches)ascent.follow();
   const show=()=>{scene?.wake();wakeBowl()};
   // The first picture waits until it is whole.

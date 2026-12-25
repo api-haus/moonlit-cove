@@ -374,7 +374,7 @@ async function createBowlView(canvas){
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  params.nests=new Float32Array(16);params.nested=0;params.spread=[1,1];params.blaze=g.target(4,4);const birdRow=row(31);
- params.hearth=g.target(4,4,'RGBA16F');params.blazing=params.burning=0;const burns=row(burnRow);let ashes=-1e9;
+ params.hearth=g.target(4,4,'RGBA16F');params.mist=g.target(4,4,'RGBA16F');params.blazing=params.burning=0;const burns=row(burnRow);let ashes=-1e9,misty=-1e9,strewn=0;const sprinkles=createSprinkles();params.crumbs=g.texture(mostSprinkles,3,null,false,'RGBA32F');
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -484,7 +484,7 @@ async function createBowlView(canvas){
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
  // Gives a promise if something was not built yet, for when it is.
- function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,gone=0}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,fed,gone=0}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -545,7 +545,9 @@ async function createBowlView(canvas){
   const {ray}=params;
   ray[2]+=(+!!aimed-ray[2])*(1-Math.exp(-dt1/.12));
   if(aimed){[ray[0],ray[1],ray[3]]=aimed;params.rayHue=gadgetHues[ray[3]]}
-  params.reach1=rayReach[ray[3]];
+  // The air is stirred only while it is held.
+  const wind=rayWinds[ray[3]].map(v=>aimed?v:0);
+  params.gust=[wind[0],wind[1],0,wind[2]];params.apart=wind[3];params.breath=rayWinds[ray[3]][4];params.plume=rayPlumes[ray[3]];
   params.wisps.set([ray[0],ray[1],.2,.05],4*wisps);
   for(let c=0;c<3;c++)params.wispHues[3*wisps+c]=1.3*ray[2]*params.rayHue[c];
   const under1=(x,y,mode,wide)=>ray[3]===mode&&ray[2]>.3&&Math.hypot(x-ray[0],y-ray[1])<wide;
@@ -786,6 +788,17 @@ async function createBowlView(canvas){
   memory.fresh.fill(0,0,params.count);
   const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike,orbit);
   nearestPieces(sphere,row(4,2),params.count);
+  const jar=far&&aimed&&ray[3]===9&&ray[2]>.3?ray:null;
+  if(jar||strewn){
+   const axes=new Map(),of=i=>axes.has(i)?axes.get(i):axes.set(i,standing(i)).get(i),spin=params.spin,[,s0,c0,inv0]=params.camera;
+   let wet;
+   [strewn,wet]=sprinkles.step(moving,now,{jar,ids,pieces,sphere,flow:fluid,bounds,
+    at:(i,way)=>of(i)?.map(c=>dot3(c,way))??turnBack(spin,4*i,...way),
+    back:(i,way)=>{const B=of(i);return B?[0,1,2].map(j=>way[0]*B[0][j]+way[1]*B[1][j]+way[2]*B[2][j]):turnBack([-spin[4*i],-spin[4*i+1],-spin[4*i+2],spin[4*i+3]],0,...way)},
+    eye:i=>unit3([-sphere[4*i],s0/inv0-sphere[4*i+1],c0/inv0-sphere[4*i+2]])},fed);
+   if(wet&&params.zoom<=5)bathed=params.clock;
+   gl.bindTexture(gl.TEXTURE_2D,params.crumbs.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mostSprinkles,3,gl.RGBA,gl.FLOAT,sprinkles.rows)
+  }
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
   const across=scene.w*params.camera[0]/bounds[0],sizes=[];
@@ -851,6 +864,7 @@ async function createBowlView(canvas){
    g.draw(shader.seep,spare,step);
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
    g.draw(shader.bleed,spare,step,params.count);
+   if(strewn)g.draw(far.leach,spare,step,strewn);
    gl.disable(gl.BLEND);
    params.stain=spare;flows=0
   }
@@ -869,19 +883,22 @@ async function createBowlView(canvas){
   }
   const high=params.zoom>5;
   // Flames burn on for a few seconds after what fed them.
-  if(hot||ray[3]===burnRay&&ray[2]>.02)ashes=now;
-  params.blazing=+(!!far&&now-ashes<6000);
+  const airy=ray[2]>.02&&ray[3]!==9;
+  if(airy&&rayPlumes[ray[3]][3])misty=now;
+  if(hot||airy)ashes=now;
+  params.blazing=+(!!far&&now-ashes<6000);const plumed=params.blazing&&now-misty<6000;
   if(params.blazing){
    const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),wide=Math.round(1.42*bx*cells1),tall=Math.round(1.46*by*cells1);
    params.spread=[1.42*bx,1.46*by];
-   for(const name of ['hearth','hearth1'])if(params[name]?.w!==wide||params[name].h!==tall){g.release(params[name]);params[name]=g.target(wide,tall)}
+   for(const name of ['hearth','hearth1','mist','mist1'])if(params[name]?.w!==wide||params[name].h!==tall){g.release(params[name]);params[name]=g.target(wide,tall)}
    if(moving){
     params.beat=Math.min(.05,moving);
     gl.disable(gl.BLEND);g.draw(far.stoke,params.hearth1,params);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     if(hot)g.draw(far.fuel,params.hearth1,params,params.count);
     gl.disable(gl.BLEND);
-    [params.hearth,params.hearth1]=[params.hearth1,params.hearth]
+    [params.hearth,params.hearth1]=[params.hearth1,params.hearth];
+    if(plumed){g.draw(far.puff,params.mist1,params);[params.mist,params.mist1]=[params.mist1,params.mist]}
    }
   }
   if(params.nested){
@@ -1051,9 +1068,10 @@ async function createBowlView(canvas){
   }
   gl.blendFunc(gl.ONE,gl.ONE);
   if(far&&params.nested)g.draw(far.flames,scene,params,params.nested);
-  if(params.blazing){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.fires,scene,params);gl.blendFunc(gl.ONE,gl.ONE)}
+  if(params.blazing){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.fires,scene,params);if(plumed)g.draw(far.plumes,scene,params);gl.blendFunc(gl.ONE,gl.ONE)}
   if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
-  if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);if(far&&(ray[3]===hoseRay||ray[3]===burnRay)){g.draw(far.spatter,scene,params,ray[3]===hoseRay?130:46);g.draw(far.jets,scene,params,1,216)}gl.blendFunc(gl.ONE,gl.ONE)}
+  if(strewn){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.crumbs1,scene,params,strewn);gl.blendFunc(gl.ONE,gl.ONE)}
+  if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);if(far&&rayBits[ray[3]]){g.draw(far.spatter,scene,params,rayBits[ray[3]]);g.draw(far.jets,scene,params,1,216)}gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // Over everything, clouds too: the cut-in, and the dust.
@@ -1156,7 +1174,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function reach(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter','puff','plumes','crumbs1','leach'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0
  }
  async function dress(){

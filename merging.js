@@ -47,7 +47,7 @@ const kneading=`
  uniform sampler2D grain,mingle,jets;
  // Which tile, how long this step is, and the seed.
  uniform vec4 knead;
- const float thick=1.;
+ const float thick=1.5;
  ${carrying}
  void main(){
   vec2 q=(uv-.5)/.49;
@@ -185,7 +185,7 @@ function createMingler(gl,g,shader,table,across,first){
  function strike(run,t){
   const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),off=.7*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,run.wide));
   const go=(x,y,vx,vy,r)=>[x+vx*t,y+vy*t,r/1.55,0,1],up=.42+.3*roll(),low=-.42-.3*roll();
-  return [...go(off+.25,.1*(roll()-.5),-2.1,bend,wide),...go(-.5,up,1.2+.8*roll(),-.5*roll(),.3),...go(-.45,low,1.2+.8*roll(),.5*roll(),.3)]
+  return [...go(off+.25,.1*(roll()-.5),-1.3,.7*bend,wide),...go(-.5,up,.6+.5*roll(),-.3*roll(),.3),...go(-.45,low,.6+.5*roll(),.3*roll(),.3)]
  }
  function advance(run,params){
   const beat=1/90,t=run.step*beat,put=beat=>{

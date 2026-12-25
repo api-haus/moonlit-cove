@@ -50,6 +50,7 @@ with sync_playwright() as p:
  page.add_script_tag(path="bath.js")
  page.add_script_tag(path="burning.js")
  page.add_script_tag(path="rays.js")
+ page.add_script_tag(path="sprinkles.js")
  page.add_script_tag(path="vapor.js")
  page.add_script_tag(path="flyby.js")
  page.add_script_tag(path="fluff-shading.js")

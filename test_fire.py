@@ -43,6 +43,10 @@ with sync_playwright() as pw:
     p.wait_for_timeout(400);use('burn','gone',900)
     until("!toys.get(gone)");assert p.evaluate('toys.size')==many-1
     p.evaluate('toys.undo()');assert p.evaluate('toys.get(gone)&&!toys.get(gone).char&&toys.size')==many
+    # Sprinkles fall on the slime, and once it has taken them in it has grown.
+    before=p.evaluate('toys.get(slime).r')
+    p.evaluate("water.beam([...toys.where(slime),9])");p.wait_for_timeout(1500);p.evaluate('water.beam()')
+    until(f'toys.get(slime).r>{before}')
     assert p.evaluate("lagoon.getContext('webgl2').getError()")==0
     assert not errors,errors
     b.close()

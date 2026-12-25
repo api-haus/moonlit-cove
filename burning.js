@@ -82,8 +82,8 @@ function fireShaders(g,{common,lighting}){
  const stoke=()=>g.pass(common+`
  uniform sampler2D hearth;
  uniform vec2 spread;
- uniform vec4 ray;
- uniform float beat;
+ uniform vec4 ray,gust;
+ uniform float beat,breath,apart;
  void main(){
   vec2 p=(uv*2.-1.)*spread,e=1.5/vec2(textureSize(hearth,0)),was=texture(hearth,uv).zw;
   vec4 h=texture(hearth,uv-was*beat/(2.*spread));
@@ -97,10 +97,10 @@ function fireShaders(g,{common,lighting}){
   h.y=h.y*exp(-beat*1.3)+beat*.42*h.x;
   h.x=max(0.,h.x*exp(-beat*1.5)-beat*.42);
   vec2 off=p-ray.xy;float near1=exp(-dot(off,off)/.0075)*ray.z;
-  if(ray.w==${burnRay}.){
-   h.x+=beat*6.*near1*(.5+texture(grain,p*1.3-clock*.9).g);
-   h.zw+=beat*near1*(off*130.+vec2(-3.,-4.));
-  }
+  if(ray.w==${burnRay}.)h.x+=beat*6.*near1*(.5+texture(grain,p*1.3-clock*.9).g);
+  // What the stream does to the air: out, round, and apart to both sides.
+  near1=exp(-dot(off,off)/breath)*ray.z;
+  h.zw+=beat*near1*(off*gust.x+vec2(-off.y,off.x)*gust.y+gust.zw+off*vec2(1.,-.35)*apart);
   // Water leaves steam.
   if(ray.w==${hoseRay}.){
    float wet=exp(-dot(off,off)/.045)*ray.z,hiss=h.x*(1.-exp(-beat*14.*wet));
@@ -163,80 +163,5 @@ function fireShaders(g,{common,lighting}){
   }
   color=vec4(c,a);
  }`);
- // A jet out of the hand, from below the picture to where it points. Along it
- // uv.x runs from 0 to 1, and uv.y is 1 at its edge.
- const jet=`
- uniform vec4 ray;
- vec3 along1(float t){
-  bool wet=ray.w==${hoseRay}.;
-  return mix(vec3(.45*ray.x+.5*bounds.x,1.75*bounds.y,wet?.75:.6),vec3(ray.xy,.07),t)+vec3(0.,0.,(wet?1.35:.5)*t*(1.-t));
- }
- `;
- const jets=()=>g.pass(common+lighting+embers+`
- uniform vec4 ray;
- float strands(vec2 q){return texture(grain,q).r*.6+texture(grain,q*vec2(2.1,2.7)+.37).g*.4;}
- void main(){
-  float t=uv.x,w=abs(uv.y),on=ray.z*smoothstep(0.,.04,t);
-  if(ray.w==${burnRay}.){
-   vec2 q=vec2(pow(t,.8)*1.5-clock*1.75,uv.y*mix(.1,.2,t));
-   float n=strands(q+.05*(texture(grain,q*.6+.5).gb-.5)),body=1.-1.55*w+(n-.5)*mix(.9,4.4,t),f=smoothstep(0.,.9,body);
-   float t1=f*mix(1.16,.86,t)*smoothstep(1.,.6,w);
-   vec3 c=embered(t1)*1.7+vec3(.1,.25,1.1)*exp(-9.*t)*exp(-4.*w*w);
-   on*=smoothstep(1.,.86,t+.25*(n-.5));
-   color=vec4(c*on,.92*smoothstep(0.,.35,t1)*on);
-   return;
-  }
-  // Water holds together, then tears into ropes and drops.
-  vec2 q=vec2(t*1.15-clock*1.5,uv.y*mix(.09,.17,t));
-  float n=strands(q),n1=strands(q*vec2(1.8,1.3)+vec2(-clock*.4,.21)),body=1.-1.5*w+(n-.47)*mix(.7,5.6,t*t),f=smoothstep(0.,.16,body);
-  float edge=f*smoothstep(.62,.05,body),shine=smoothstep(.56,.72,n1);
-  vec3 sky=mix(vec3(.72,.9,1.),vec3(.2,.3,.62),night)*skylight,near2=diffuse(ray.xy);
-  vec3 c=mix(vec3(.2,.55,.68),vec3(1.05,1.12,1.15),.2+.7*edge+.75*smoothstep(.35,.7,n))*(sky*1.1+near2*.7)+lamp()*(.25*shine+.18*edge);
-  float a=f*(.4+.4*edge+.3*shine);
-  // A mist about it, wider as it goes.
-  float mist=.2*t*smoothstep(1.,.2,w)*smoothstep(.35,.75,strands(q*.7+.4));
-  c=c*a+(sky+near2*.5)*mist*(1.-a);a+=mist*(1.-a);
-  color=vec4(c*on,a*on);
- }`,common+jet+`
- out vec2 uv;
- void main(){
-  const float many=36.;
-  int corner=gl_VertexID%6;
-  float t=(float(gl_VertexID/6)+float(corner==1||corner==2||corner==4))/many,side=corner==2||corner==4||corner==5?1.:-1.;
-  // It leaps out when it starts.
-  float upto=min(1.,ray.z*1.5);
-  vec3 at1=along1(t*upto);
-  float w=1.-dot(camera.yz,at1.yz)*camera.w;
-  vec2 way=(project(along1(t*upto+.01))-project(along1(t*upto-.01)))*bounds;
-  way=normalize(way+1e-6);
-  float wide=ray.w==${hoseRay}.?mix(.05,.1,t*t):mix(.05,.24,pow(t,.8));
-  uv=vec2(t*upto,side);
-  gl_Position=vec4(project(at1)+vec2(-way.y,way.x)*side*wide*camera.x/(bounds*w),0.,1.);
- }`);
- // Where it lands: drops that leap up and fall, or embers that fly.
- const spatter=()=>g.pass(common+lighting+embers+`
- uniform vec4 ray;
- flat in vec2 of;
- void main(){
-  float d=dot(uv,uv);
-  if(d>1.){color=vec4(0);return;}
-  if(ray.w==${burnRay}.){color=vec4(embered(1.15*(1.-of.x))*exp(-4.*d)*2.*ray.z,0.);return;}
-  vec3 n=vec3(uv,sqrt(1.-d)),sky=mix(vec3(.75,.92,1.),vec3(.2,.3,.62),night)*skylight;
-  vec3 c=(sky*(.35+.65*d)+diffuse(ray.xy)*.7)*vec3(.75,.95,1.)+lamp()*1.6*pow(max(0.,dot(n,normalize(vec3(-.4,-.5,.8)))),24.);
-  float a=(.35+.6*d)*smoothstep(1.,.8,d)*ray.z*smoothstep(1.,.85,of.x);
-  color=vec4(c*a,a);
- }`,common+jet+`
- out vec2 uv;
- flat out vec2 of;
- void main(){
-  bool wet=ray.w==${hoseRay}.;
-  float i=float(gl_InstanceID),k=clock*(wet?1.7:.9)+i*.6180,own=fract(sin(i*12.9898+floor(k)*4.1)*43758.5453),own1=fract(own*57.3),t=fract(k),a=6.2832*fract(own*19.7);
-  uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;of=vec2(t,own);
-  vec2 way=vec2(cos(a),sin(a));
-  float s=t/(wet?1.7:.9),z=wet?.07+(.55+1.15*own1)*s-2.*s*s*1.25:.07+.5*own1*s;
-  vec3 at1=vec3(ray.xy+way*(.03+(wet?.2+.5*own:.12+.3*own)*s)+(wet?vec2(0.):vec2(.05*sin(9.*s+i),-.35*s)),max(.02,z));
-  float w=1.-dot(camera.yz,at1.yz)*camera.w,r=wet?mix(.005,.015,own1*own1)*(z>.02?1.:0.):mix(.003,.0065,own1);
-  gl_Position=vec4(project(at1)+uv*r*camera.x/(bounds*w),0.,1.);
- }`);
- return {stoke,fuel,fires,jets,spatter}
+ return {stoke,fuel,fires}
 }
