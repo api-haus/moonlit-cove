@@ -26,14 +26,15 @@ function createSuds(bounds,cells,old){
   return (a[k]*(1-s)+a[k+1]*s)*(1-t)+(a[k+w]*(1-s)+a[k+w+1]*s)*t
  }
  const deep=(x,y)=>sample(depth,I(x),J(y));
- // A bar gives foam off, faster when it moves, and stirring whips it up.
+ // A bar gives foam off, faster when it moves, and stirring whips it up. Each
+ // is a place in poses and how much it gives.
  function feed(poses,soaps,flow,dt){
-  for(const s of soaps){
+  for(const [s,much] of soaps){
    const x=poses[5*s],y=poses[5*s+1],ci=I(x),cj=J(y),R=Math.max(2,poses[5*s+2]*1.3*scale);
    const pace=Math.min(1,2.5*Math.hypot(...flow.velocity(x,y))+poses[5*s+4]);
    for(let j=Math.max(1,Math.ceil(cj-R));j<=Math.min(ny,cj+R);j++)for(let i=Math.max(1,Math.ceil(ci-R));i<=Math.min(nx,ci+R);i++){
     const q=1-((i-ci)**2+(j-cj)**2)/(R*R);
-    if(q>0)depth[j*w+i]+=dt*q*(.3+.6*pace)
+    if(q>0)depth[j*w+i]+=dt*q*much*(.3+.6*pace)
    }
   }
  }

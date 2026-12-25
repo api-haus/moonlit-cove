@@ -152,7 +152,7 @@ function heavens(night,hour,clock){
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15],kindsApart=16;
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15,16],kindsApart=17;
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
@@ -309,8 +309,9 @@ async function createBowlView(canvas){
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, the place of its card, eight for cut
  // stones, how far it moves before its light is seen, and two for what a slime
- // has swallowed, and the colours it wears.
- const rows=30,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // has swallowed, the colours it wears, and how
+ // fast it stains the water.
+ const rows=31,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[];
@@ -350,6 +351,8 @@ async function createBowlView(canvas){
  ];
  let tier=2,previous,hrc,fluid,config='',seeded,coast,wide,laying,sunlit,lastLight,lastWater,lastDraw,foam;
  let late=0,stable=0,nextDraw=0,drawn=[],scene,before,between,waterStep=1;
+ const stains=[0,1].map(()=>g.target(384,240)),inks=new Map(),seeping=row(30);let bathed=-1e3,flows=0;
+ params.stain=stains[0];params.bath=0;
  const worked=new Map(),stones=row(18,8),memory=bowlMemory();
  for(let i=0;i<rows;i++)memory.hold(4,row(i));
  const lean=memory.hold(2),tumble=bowlTumble(memory,params.spin,lean),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
@@ -535,9 +538,9 @@ async function createBowlView(canvas){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
    before.set(fluid.pixels);
    fluid.step(poses,swept,dt*tempo,light.thickness*session.palette.flow);
-   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?i:[]),fluid,dt*tempo);
+   foam.step(poses,pieces.flatMap((p,i)=>p.kind===soapKind?[[i,1]]:p.kind===bombKind?[[i,.08]]:[]),fluid,dt*tempo);
    if(foam.tallest())pour();
-   lastWater=now;waterStep=dt*1000
+   lastWater=now;waterStep=dt*1000;flows=dt*tempo
   }
   // The solver runs slower than the display. Glide from one step to the next.
   const part=Math.min(1,(now-lastWater+(still?waterStep:0))/waterStep),next=fluid.pixels;
@@ -652,7 +655,7 @@ async function createBowlView(canvas){
    laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],slid?0:.03*params.snow*dt1))-(.5*shaken+slid)*dt1);
    if(kind!==slimeKind)laid2.set(crowns.subarray(3*i,3*i+3),k);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
-   if(kind>=pumpkinKind){
+   if(upright(kind)){
     // Carved things stand up, lean back from a push and right themselves once. A
     // draught leans the flame in them, dims it, and lets it recover.
     const own=38*i,hang=sway.subarray(own,own+38),t=params.clock,s=piece.look;
@@ -701,17 +704,30 @@ async function createBowlView(canvas){
     stones.set([2*lean[2*i]+.03*Math.sin(.5*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.4*params.clock+2*piece.look),swing(hang[0]-x,1),swing(hang[1]-y,2.3)],k)
    }
    // What it wears lights the water about it too.
-   const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||kind>=pumpkinKind);
+   const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||upright(kind));
    const over=layersOf(piece);
    badge.set([scheme,way,stood,over.length],k);
    if(coated[i]!==over){coated[i]=over;packLayers(over,coats,i,crowd);recoat=true}
    if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
+   // Fresh paint runs for a few seconds, and so does some of what has just
+   // come in. A bath bomb never stops. From far off none of it can be seen.
+   let ink=inks.get(piece.id);
+   if(ink?.piece!==piece){
+    const key=[piece.tint,scheme,way,JSON.stringify(over)].join(),dyed=scheme>=0||over.length||piece.tint!=null;
+    const left=!ink?dyed&&Math.random()<.18?6+10*Math.random():0:key!==ink.key&&kind===ink.piece.kind?14:ink.left;
+    inks.set(piece.id,ink={piece,key,left})
+   }
+   ink.left=Math.max(0,ink.left-moving);
+   seeping[k]=params.zoom>5||ice1?0:kind===bombKind?14:.7*Math.min(1,ink.left/5);
+   if(seeping[k])bathed=params.clock;
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
     if(!worked.has(which))worked.set(which,stoneRows(piece));
     worked.get(which).forEach((v,j)=>stones[crowd*4*(j>>2)+k+(j&3)]=v)
    }
   }
+  for(const id of inks.keys())if(!ids.includes(id))inks.delete(id);
+  params.bath=+(params.clock-bathed<150);
   memory.fresh.fill(0,0,params.count);
   const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike);
   nearestPieces(sphere,row(4,2),params.count);
@@ -757,6 +773,14 @@ async function createBowlView(canvas){
     g.draw(shader.gel,{fb:sheet.fb,x:i%12*side,y:(i/12|0)*side,w:side,h:side},{...params,bead:i,side,dyed})
   }
   g.draw(shader.swirl,params.swirl,params);
+  if(params.bath&&flows){
+   const spare=stains.find(s=>s!==params.stain),step={...params,beat:flows};
+   g.draw(shader.seep,spare,step);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+   g.draw(shader.bleed,spare,step,params.count);
+   gl.disable(gl.BLEND);
+   params.stain=spare;flows=0
+  }
   g.draw(shader.rim,params.rims,params);
   const hz=still?4:profile[2];
   if(!lastLight||now-lastLight>=1000/hz-1){
@@ -891,7 +915,7 @@ async function createBowlView(canvas){
   }
   params.soft=2*dot;
   params.first=0;
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs],laid1=row(16);
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs],laid1=row(16);
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
    if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,scene,params,n,6);

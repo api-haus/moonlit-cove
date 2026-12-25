@@ -105,7 +105,7 @@ function bowlShaders(g){
  vec4 finish(int i){return texelFetch(pieces,ivec2(i,1),0);}
  vec4 pigment(int i){return texelFetch(pieces,ivec2(i,2),0);}
  // How wide a piece is where it stands in the water, against its ball.
- float girth(float kind){return kind>16.5?float[8](.92,.74,.62,.5,.6,.6,.7,.86)[int(kind-16.5)]:1.;}
+ float girth(float kind){return kind>16.5?float[9](.92,.74,.62,.5,.6,.6,.7,.86,1.)[int(kind-16.5)]:1.;}
  // Half the side of the ice round a piece, in radii of what it holds.
  float iced(int i){return max(0.,-texelFetch(pieces,ivec2(i,26),0).w);}
  float iceHalf(int i){float ice=iced(i);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
@@ -136,6 +136,7 @@ function bowlShaders(g){
  }
  // What is laid over a piece. See packLayers.
  uniform sampler2D layers;
+ vec3 inkOf(float v){return pow(vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.,vec3(2.2))*.95+.012;}
  // The colour piece i shows towards m, a way in the room: what it throws on
  // the water and on its neighbours. Stripe by stripe if it wears any.
  vec3 flown(int i,vec4 its,vec3 m){
@@ -182,6 +183,14 @@ function bowlShaders(g){
  vec4 tent(vec2 at,vec2 n){
   vec2 f=fract(at*n),c=(f*(f-1.)+.5)/n;
   return vec4(at-c,at+c);
+ }
+ // The colour in the water at p, and how much of the water it takes up.
+ uniform sampler2D stain;
+ uniform float bath;
+ vec4 stained(vec2 p){
+  if(bath<=0.)return vec4(0);
+  vec4 s=cubic(stain,.5+p/(5.*bounds));
+  return vec4(s.rgb/max(s.a,.001),1.-exp(-s.a));
  }
  // The solved water, already smoothed to three times its grid.
  vec4 fluid(vec2 p){return textureLod(swirl,tank(p),0.);}
@@ -444,6 +453,8 @@ function bowlShaders(g){
   // In the dark the water lets a lamp through further.
   pool*=.45*(.3+.7*mix(1.,skylight,night));
   vec3 blue=mix(vec3(.12,.94,1.),vec3(.012,.46,1.),night)*skylight;
+  vec4 dip=stained(p);
+  blue=mix(blue,dip.rgb*dot(blue,vec3(.4)),.8*dip.a);
   float tr=exp(-cell*(pool+rim));
   vec3 hue=blue*mix(vec3(1),prism/max(.05,(prism.r+prism.g+prism.b)/3.),.8)+vec3(.5,0.,.35)*night*skylight*max(0.,prism.r-prism.g);
   emission=emission*tr+linear(mix(hue,key,rim/max(.001,rim+pool)))*(1.-tr);
@@ -523,6 +534,11 @@ function bowlShaders(g){
  uniform sampler2D glow;
  vec3 tint(){return mix(vec3(.95),vec3(.5,.86,1.04),night*skylight);}
  vec3 diffuse(vec2 p){return textureLod(glow,.5+p/extent,0.).rgb;}
+ // c seen through that colour, which keeps its light and shade.
+ vec3 tinged(vec3 c,vec2 p){
+  vec4 s=stained(p);
+  return mix(c,s.rgb*(1.8*dot(c,vec3(.3,.5,.2))+mix(.3*skylight,.03+.07*ultra,night)+.8*textureLod(glow,.5+p/extent,0.).rgb),.92*s.a);
+ }
  // The scene keeps five or six bits of each colour. Spread the rounding, so
  // that a dark slope of blue has no steps in it.
  vec3 stored(vec3 c){
@@ -793,7 +809,7 @@ function bowlShaders(g){
   vec3 milk=scatter*exp(-mix(vec3(3.2,1.35,.32),vec3(3.,3.1,.75),night)*way);
   float glow=(.16+.95*sq(clamp(height,0.,1.))*face)*(.35+shaft)*(.3+.7*open);
   c=c*(1.-.42*smoothstep(.15,.8,way))+milk*glow*(mix(.8,.62,night)*skylight+diffuse(p)*.5*(1.-skylight));
-  c=mix(c,sea*(.4+.6*open)+diffuse(p)*vec3(.05,.11,.17),deep);
+  c=mix(tinged(c,p+.1*slope),sea*(.4+.6*open)+diffuse(p)*vec3(.05,.11,.17),deep);
   color=vec4(c,shadow);
  }`,g.behind);
  const water=g.pass(common+lighting+`
@@ -1136,7 +1152,6 @@ function bowlShaders(g){
   if(which==13){float k=clamp(1.5-1.6*q.y,0.,3.);return vec3(1,inside1(k-1.,px)*inside1(2.-k,px),inside1(k-2.,px));}
   return vec3(1,inside1(.7*(cloud.r-.55),.5*px),inside1(.7*(cloud.g-.58),.5*px));
  }
- vec3 inkOf(float v){return pow(vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.,vec3(2.2))*.95+.012;}
  vec4 over(vec4 below,vec3 c,float a){float all=a+below.a*(1.-a);return vec4((c*a+below.rgb*below.a*(1.-a))/max(all,1e-4),all);}
  // Every layer that lies on this part, from the lowest up.
  vec4 layered(vec4 w,vec3 L){
@@ -2781,6 +2796,9 @@ function bowlShaders(g){
   vec3 c=lamp()*mix(.7,.5,night)*lit+(around*mix(.36,.62,night)+room*1.25)*(.62+.62*crease);
   // Light that sinks in comes back from the hollows a little bluer.
   c+=mix(vec3(.05,.13,.15),vec3(.07,.05,.24),night)*(1.3-crease-.5*open)*skylight;
+  // It rises from the water and takes its colour along.
+  vec4 dip=stained(q);
+  c*=mix(vec3(1.),.25+dip.rgb,.75*dip.a);
   // Broad bands of petrol drift over the whole of it.
   c*=.9+.2*petrol(.5+1.3*texture(grain,q*.21+.01*clock).g);
   color=vec4(c+ultra*night*skylight*vec3(.004,.01,.025),on.b);
@@ -2978,5 +2996,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
 }

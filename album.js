@@ -1,10 +1,11 @@
 // Yours: pieces somebody has changed by hand, newest first, each with the
-// picture taken of it, so any of them can come back.
+// picture taken of it, so any of them can come back. Loved ones come first, and
+// as many as there are.
 //
 // shelf: {get(key), set(key, value)}, put(piece) answers whether it fitted.
 const mostKept=120;
 function createAlbum({controls,shelf,put,tell}){
- const grid=make('div',{class:'shelf album'}),tab=document.querySelector('#rail [data-topic=Yours]');
+ const grid=make('div',{class:'shelf album'}),dear=make('div',{class:'shelf album'}),title=make('h3',{class:'dear'},'Loved ones'),rest=make('h3',{},'Changed by you'),tab=document.querySelector('#rail [data-topic=Yours]');
  let kept=shelf.get('touched')??[];
  // One let go stays in its place, so it can be kept after all, until the next.
  const save=()=>shelf.set('touched',kept.filter(one=>!one.gone));
@@ -21,13 +22,19 @@ function createAlbum({controls,shelf,put,tell}){
   bin.onclick=()=>{one.gone=!one.gone;mark();save()};mark();
   return make('div',{},back,bin)
  }
- function draw(){tab.hidden=!kept.length;grid.replaceChildren(...kept.map(cell))}
- controls.section('Yours').append(grid);
+ function draw(){
+  const [loved,others]=[1,0].map(is=>kept.filter(one=>+!!one.piece.loved===is).map(cell));
+  tab.hidden=!kept.length;title.hidden=dear.hidden=!loved.length;rest.hidden=!loved.length||!others.length;
+  dear.replaceChildren(...loved);grid.replaceChildren(...others)
+ }
+ controls.section('Yours').append(title,dear,rest,grid);
  draw();
  return {
   keep(piece,picture){
-   const same=essence(piece);
-   kept=[{piece,picture},...kept.filter(one=>!one.gone&&essence(whole(one.piece))!==same)].slice(0,mostKept);
+   // A loved one is a single piece, however it changes.
+   const plain=p=>essence({...whole(p),loved:0}),same=plain(piece);let room=mostKept;
+   kept=[{piece,picture},...kept.filter(one=>!one.gone&&plain(one.piece)!==same&&!(piece.loved&&one.piece.loved===piece.loved))]
+    .filter(one=>one.piece.loved||room-->0);
    save();draw()
   }
  }

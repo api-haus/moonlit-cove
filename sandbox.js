@@ -48,7 +48,7 @@ const bowls=[
 // keep(piece, picture) hears of every piece somebody has changed, once done.
 function createSandbox({host,water,toys,controls,playing,keep}){
  let tool='hand',press=null,picked=null,scope='one',quiet;
- const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:Math.random()*10|0;
+ const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:rare<.235?bombKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
  function tell(text){
   say.textContent=text;say.classList.add('on');
@@ -66,6 +66,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   const [id]=toys.add([newcomer(kind,...water.within([x,y]))],key);
   if(id===undefined)tell('The bowl is full. Scoop a few out first.');
   else if(kind===soapKind)tell('Soap foams by itself. Stir it to whip up more.');
+  else if(kind===bombKind)tell('It fizzes away and colours the water.');
   return id
  }
  // Tools share one contract. down, move and up get {x, y, event, hit}, where
@@ -258,10 +259,14 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  const heading=make('input',{type:'text',class:'called',maxlength:48,'aria-label':'Name',spellcheck:'false',oninput(){toys.change([picked],{name:heading.value.trim()},'name')}}),worn=make('small'),name=make('div',{class:'name'},heading,worn);
  const dresser=createDresser({edit:(layers,key)=>edit({layers},key)});
  const bin=button('Take out','<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',()=>{const gone=reach();pick(null);toys.drop(gone)});
+ // Only this very piece, whatever else is being changed along with it.
+ const heart=button('Love','<path d="M12 20.500C5 15.500 3 12 3 8.500a4.700 4.700 0 0 1 9-2 4.700 4.700 0 0 1 9 2c0 3.500-2 7-9 12Z"/>',()=>{
+  toys.change([picked],{loved:toys.get(picked).loved?0:Date.now()});refresh()
+ },{set:{class:'heart'}});
  const pin=button('Hold still','<path d="M9 4h6l-1 6 3 3H7l3-3ZM12 13v7"/>',()=>edit({still:+!toys.get(picked).still},'still'));
  const twin=button('Copy','<rect x="4" y="4" width="11" height="11" rx="3"/><path d="M9 19h7a4 4 0 0 0 4-4V8"/>',()=>{
   const p=toys.get(picked),[x,y]=toys.where(picked);
-  const [id]=toys.add([{...p,x:x+(x>0?-1:1)*p.r*1.5,y}]);
+  const [id]=toys.add([{...p,loved:0,x:x+(x>0?-1:1)*p.r*1.5,y}]);
   if(id===undefined)tell('The bowl is full. Scoop a few out first.')
  });
  parts.scope=createChips({id:'scope',name:'What to change',value:scope,options:[['one','This ball'],['kind','All like it'],['all','Every ball']],change:v=>{scope=v}});
@@ -289,7 +294,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  const bar=(field,options)=>(parts[field]=createBar({id:'ball-'+field,home:null,value:options.min,...options})).row;
  parts.charge=createChips({id:'ball-charge',name:'Magnet',value:'0',options:poles,change:v=>edit({charge:+v},'charge')});
  card.append(
-  make('header',{},name,twin,pin,bin,make('button',{class:'shut','aria-label':'Done',innerHTML:drawn('<path d="m5 13 4 4L19 7"/>'),onclick:()=>pick(null)})),
+  make('header',{},name,heart,twin,pin,bin,make('button',{class:'shut','aria-label':'Done',innerHTML:drawn('<path d="m5 13 4 4L19 7"/>'),onclick:()=>pick(null)})),
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
@@ -311,10 +316,10 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   heading.placeholder=kindName(p);if(document.activeElement!==heading)heading.value=p.name;
   const flag=schemeOf(p);worn.textContent=[(p.name||titleOf(p))&&materialName(p),flag>=0&&schemes[flag].name,personOf(p)?.loves].filter(Boolean).join(' · ');ways.hidden=flag<0;
   dresser.show(p,sitting.fresh);sitting.fresh=false;
-  for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=[slimeKind,soapKind,fluffKind].includes(p.kind);
+  for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=neverIced.includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
-  pin.setAttribute('aria-pressed',String(!!p.still));
+  pin.setAttribute('aria-pressed',String(!!p.still));heart.setAttribute('aria-pressed',String(!!p.loved));
   for(const group of [kinds,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){

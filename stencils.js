@@ -71,7 +71,7 @@ function dealtLayers(p){
  if(who)return who.layers;
  const key=look+'/'+kind+'/'+day;
  if(outfits.has(key))return outfits.get(key);
- const roll=rolls(look,101),list=[],colours=palettes[drawnOf(palettes.map((_,i)=>'palette '+i),roll(),day)],much=roll()/rising('dress',day,.85,1.25),stuck=rising('stickers',day,.35,.8);
+ const roll=rolls(look,101),list=[],colours=palettes[drawnOf(palettes.map((_,i)=>'palette '+i),roll(),day)],much=roll()/rising('dress',day,.85,1.25)*(kind===bombKind?.46:1),stuck=rising('stickers',day,.35,.8);
  const mixed=()=>{const at=Math.floor(roll()*3);return [0,1,2].map(i=>colours[(at+i)%3])};
  const lay=layer=>list.push({...plainLayer,colours:mixed(),turn:roll()<.5?0:Math.round(360*roll()-180),...layer});
  const pattern=()=>lay({stencil:1+drawnOf(patternNames,roll(),day,'pattern '),size:.35+.4*roll(),part:kind in partsOf&&roll()<.3?1:0,stuck:+(roll()<.4*stuck)});
@@ -125,10 +125,11 @@ const packed=hex=>parseInt(hex.slice(1),16);
 function packLayers(list,table,i,across){
  const at=(row,...v)=>table.set(v,4*(row*across+i)),light=[0,0,0,0];
  list.forEach(({stencil,colours,part,stuck,spread,size,turn,across:x,up},j)=>{
-  at(2*j,...colours.map(packed),stencil+64*part+256*stuck+512*spread);
+  const inks=stencils[stencil].art.length;
+  at(2*j,...colours.map((_,n)=>packed(colours[n<inks?n:0])),stencil+64*part+256*stuck+512*spread);
   at(2*j+1,size,turn*Math.PI/180,x,up);
   // How much of the piece it covers, about.
-  const share=(part===2?.3:1)*(stencil===0?1:stencil<firstEmblem?.55:spread?.35:.15),inks=stencils[stencil].art.length;
+  const share=(part===2?.3:1)*(stencil===0?1:stencil<firstEmblem?.55:spread?.35:.15);
   for(let c=0;c<3;c++){
    let mean=0;for(let n=0;n<inks;n++)mean+=(parseInt(colours[n].slice(1+2*c,3+2*c),16)/255)**2.2/inks;
    light[c]+=(mean-light[c])*(light[3]?share/(share+light[3]*(1-share)):1)

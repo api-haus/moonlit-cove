@@ -35,6 +35,8 @@ Past 22 pieces the bowl packs, and pieces lean on each other all the time. The s
 
 Pieces past 22 also grow towards the size at which 64 would cover 87% of the water. Fewer pieces keep that size, so 58 cover 79% and leave water between them.
 
+Bath bombs are light, with a dull, short knock. The page dissolves them: twice a second it takes a little off the radius of each and tells the kernel, and at .055 the piece is dropped.
+
 Soap is dealt to no bowl. It comes from the tray, light and slippery with a dull, low knock. The page lifts every piece in the suds by its weight, light ones on top and heavy ones deep, and the sound does not change. Foam that fills the pool washes over the rim and dissolves in the lagoon.
 
 One piece in eleven is dealt as glow plastic and one in twenty as a nightlight. What a feast brings is not dealt. The page turns dealt pieces into it and tells the kernel, so a gift sounds dull and low, an ornament or an egg light and high, a tombstone short and heavy.

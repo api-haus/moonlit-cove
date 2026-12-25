@@ -38,7 +38,7 @@ bowlGL=(make=>context=>{
 const N=COUNT,poses=new Float32Array(N*5),wet=new Float32Array(N*4);
 const session={seed:82487,palette:makeBowlPalette(82487)};
 const bowl={ids:Array.from({length:N},(_,i)=>i),poses,surface:wet,
- pieces:Array.from({length:N},(_,i)=>({look:i,kind:KIND,stone:KIND===9?i%8:-1,tint:null,ice:ICED,mark:MARK,dye:-1,glow:1}))};
+ pieces:Array.from({length:N},(_,i)=>({look:i,kind:KIND,stone:KIND===9?i%8:-1,tint:null,day:20813,scheme:-1,way:-1,hat:-1,hair:-1,layers:null,ice:ICED,mark:MARK,dye:-1,glow:1}))};
 function place(t){
  const [bx,by]=waterSize(),cols=Math.round(Math.sqrt(N*bx/by)),rows=Math.ceil(N/cols);
  for(let i=0;i<N;i++){
@@ -122,7 +122,7 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    parts = [(src/f'{n}.js').read_text() for n in ('seasons','bead-art','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','festive-shading','air','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
+    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','stencils','characters','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','festive-shading','air','bath','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
     for image in (src/'textures').glob('*.avif'):
         data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()

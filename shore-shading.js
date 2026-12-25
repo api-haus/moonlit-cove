@@ -520,6 +520,7 @@ function shoreShaders(g,common,lighting){
    vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night);
    body=mix(body,mix(vec3(.012,.1,.3),vec3(.005,.02,.1),night),grown(1.,7.)*(1.-exp(-5.*depth)))*(.55+.3*film.z)*skylight+spill*.25;
    c=c*clear+body*(1.-exp(-4.2*depth))*.62;
+   c=mix(c,tinged(c,p),under1*(1.-grown(1.5,5.)));
    vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
    float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
    vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night)*skylight+spill*.2;

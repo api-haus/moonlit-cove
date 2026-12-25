@@ -6,8 +6,9 @@
 // mark, dye, glow, layers, name}. r is its natural size, which the bowl may stretch to fit.
 //  stone, bounce, mark, dye, scheme and way below zero mean "as the material has
 // it", and a null tint keeps the material's own colour. Null layers are the ones
-// it was dealt, see stencils.js.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',glow:1,hat:-1,hair:-1,day:0,ice:-1,born:null};
+// it was dealt, see stencils.js. loved is a mark of its own for each loved one,
+// or 0.
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,born:null};
 const nameOf=p=>p.name||kindName(p);
 const kindName=p=>titleOf(p)||materialName(p);
 const materialName=p=>(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
@@ -16,7 +17,7 @@ const materialName=p=>(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
 const whole=piece=>({...plainPiece,...piece,...(piece.hat>5?{hat:-1,hair:piece.hat}:{})});
 const essence=({id,x,y,still,born,...own})=>JSON.stringify(own);
 // How large a piece is as what a feast makes of it, against how it was dealt.
-const festiveSize={Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
+const festiveSize={'Bath bomb':look=>1.2+.4*((look*.4142+.3)%1),Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
 const magnetKind=10,mostPieces=96;
 // How many pieces a new bowl gets. Most cover half to two thirds of the water,
 // and one in eight is as full as it goes without them pushing each other about.
@@ -25,7 +26,7 @@ function createToybox({send,changed}){
  // Pieces sent and not yet heard back about, and pieces the kernel may still
  // report once after they were taken out.
  const known=new Map(),waiting=new Set(),leaving=new Map(),past=[];
- let ids=[],poses=new Float32Array(0),surface,naps,bounds,crowd=0,next=0;
+ let ids=[],poses=new Float32Array(0),surface,naps,bounds,crowd=0,next=0,fizzed=0;
  const clip=(v,low,high)=>Math.max(low,Math.min(high,v));
  function where(id){
   const i=ids.indexOf(id);
@@ -53,6 +54,17 @@ function createToybox({send,changed}){
   for(const piece of list)known.set(piece.id,piece);
   send({shape:list})
  }
+ // Bath bombs dissolve in a minute or two, large ones later. Nobody did that,
+ // so it is not a step to take back.
+ function fizz(){
+  const now=performance.now(),dt=Math.min(1,(now-fizzed)/1000);
+  if(dt<.5)return;
+  fizzed=now;
+  const bombs=[...known.values()].filter(p=>p.kind===bombKind&&!waiting.has(p.id)).map(p=>({...p,r:p.r-dt*(.0012+.005*p.r)}));
+  const spent=bombs.filter(p=>p.r<=.055);
+  if(bombs.length>spent.length)reshape(bombs.filter(p=>p.r>.055));
+  if(spent.length){take(spent.map(p=>p.id));changed()}
+ }
  const toys={
   get size(){return known.size},
   get canUndo(){return past.length>0},
@@ -64,6 +76,7 @@ function createToybox({send,changed}){
   // Snapshots from the kernel. A piece it no longer has is gone.
   follow(data){
    ({ids,poses,surface,naps,bounds,crowd}=data);
+   fizz();
    for(const id of ids)waiting.delete(id);
    if(leaving.size)for(const id of leaving.keys())if(!ids.includes(id))leaving.delete(id);
    if(ids.length!==known.size-waiting.size){
@@ -91,7 +104,7 @@ function createToybox({send,changed}){
   },
   add(wishes,key){
    const list=put(wishes.map(wish=>{const id=next++;return {...plainPiece,look:Math.random()*997|0,day:today,...wish,id}}));
-   if(list.length)record(key,()=>take(list.map(p=>p.id)));
+   if(list.length)record(key,()=>take(list.map(p=>p.id).filter(id=>known.has(id))));
    changed();
    return list.map(p=>p.id)
   },

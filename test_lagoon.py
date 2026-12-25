@@ -126,8 +126,8 @@ with sync_playwright() as pw:
         for j in range(1,15):
             touch('Move',x+(tx-x)*j/14,y)
         assert p.evaluate('stats.strokes.at(-1)[2]===1'), 'Touch cancelled during drag'
-        p.wait_for_function('([i,x,y])=>Math.hypot(poses[i*5]-x,poses[i*5+1]-y)<.5*poses[i*5+2]',
-                            arg=[i,*p.evaluate("stats.strokes.at(-1).slice(0,2)")])
+        p.wait_for_function('([id,x,y],i=order.indexOf(id))=>Math.hypot(poses[i*5]-x,poses[i*5+1]-y)<.5*poses[i*5+2]',
+                            arg=p.evaluate("[stats.grabs.at(-1)[0],...stats.strokes.at(-1).slice(0,2)]"))
         assert p.evaluate('flowField.some((v,i)=>i%4===2&&v>.06)')
         touch('End')
         assert not p.evaluate("document.body.classList.contains('handling')")

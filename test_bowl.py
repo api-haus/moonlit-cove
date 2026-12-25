@@ -119,6 +119,8 @@ def desktop(b,url):
     q=p.locator('#tray .toys').bounding_box();p.mouse.move(q['x']+200,q['y']+20);p.mouse.wheel(0,300);p.wait_for_timeout(200);check('the wheel turns the tray',p.evaluate("document.querySelector('#tray .toys').scrollLeft")>99)
     # What was changed by hand is kept, and comes back.
     kept=p.evaluate("shelf.get('touched').map(one=>[one.piece.tint,one.picture.length>99])");check('changed pieces are kept with a picture',len(kept)>=2 and all(seen for _,seen in kept),kept)
+    q=p.evaluate("water.locate(dressed)");p.mouse.click(q[0],q[1]);p.wait_for_timeout(300);p.click('#card .heart');p.wait_for_timeout(300);red=p.evaluate("document.querySelector('.heart').ariaPressed");p.click('#card .shut');p.wait_for_timeout(300)
+    kept=p.evaluate("shelf.get('touched').map(one=>[!!one.piece.loved,one.picture.length>99])");check('a loved one is kept first, and once',red=='true' and kept[0]==[True,True] and sum(v for v,_ in kept)==1,kept)
     k=size();p.click('#rail [data-topic=Yours]');p.click('.album button >> nth=0');p.wait_for_timeout(200)
     check('a kept piece comes back',size()==k+1 and p.evaluate("essence(toys.get(toys.all().at(-1)))===essence(shelf.get('touched')[0].piece)"));p.keyboard.press('Control+z');p.wait_for_timeout(200)
     # panels
@@ -131,6 +133,8 @@ def desktop(b,url):
     p.click('#rail [data-topic=Water]');p.get_by_role('slider',name='Colour').fill('120');p.wait_for_timeout(400);p.get_by_role('slider',name='Colour').dblclick();check('double click resets',p.evaluate('world.hue')==0)
     p.click('#rail [data-topic=Light]');p.click('#sky [value=day]');p.wait_for_timeout(500);p.click('#sky [value=night]')
     p.click('#close');p.wait_for_timeout(1700)
+    # A bath bomb would go on dissolving meanwhile.
+    p.evaluate("toys.drop(toys.all().filter(id=>toys.get(id).kind===bombKind))")
     before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
     # A shake may throw balls over the rim, so it comes after the count.
     p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
@@ -138,10 +142,13 @@ def desktop(b,url):
     # Soap piles its foam up while it is there, and the foam goes once it is not.
     k=size();p.click('[aria-label="Add Soap"]');p.mouse.click(620,380);p.wait_for_timeout(1500);p.keyboard.press('Escape')
     check('soap goes in',size()==k+1 and p.evaluate("toys.all().some(id=>toys.get(id).kind===soapKind)"),size())
+    k=size();bomb=p.evaluate("toys.add([{kind:bombKind,x:.3,y:.3,r:.2}])[0]");p.wait_for_timeout(2500);r=p.evaluate("id=>toys.get(id).r",bomb)
+    p.evaluate("id=>toys.change([id],{r:.057})",bomb);p.wait_for_timeout(3000);left=size();p.evaluate("()=>{toys.undo();toys.undo()}");p.wait_for_timeout(400)
+    check('a bath bomb dissolves and is gone',.18<r<.2 and left==k and size()==k,(r,left-k,size()-k))
     high=p.evaluate("""()=>{const f=createBowlFlow([1.6,1],96),s=createSuds([1.6,1],96),p=new Float32Array([0,0,.13,0,.1]),last=p.slice();
      const run=(t,soaps)=>{for(let i=0;i<30*t;i++){f.step(p,last,1/30,1);s.step(p,soaps,f,1/30);s.wander(f,1/30)}return s.tallest()};
      const outside=()=>Math.max(...[-1.6,0,1.6].flatMap(x=>[s.depth(x,1.2),s.depth(x,-1.2)]),s.depth(1.85,0),s.depth(-1.85,0));
-     const out=[run(3,[]),run(20,[0]),outside()];p.set([0,.8],0);last.set(p);run(25,[0]);out.push(outside(),s.bubbles.length);
+     const out=[run(3,[]),run(20,[[0,1]]),outside()];p.set([0,.8],0);last.set(p);run(25,[[0,1]]);out.push(outside(),s.bubbles.length);
      let burst=0;for(let k=0;k<9&&s.tallest();k++)burst=run(30,[]);out.push(burst,outside());run(30,[]);return [...out,s.bubbles.length]}""")
     check('foam stacks up, washes over the rim and dissolves',high[0]==0 and .4<high[1]<=1.4 and high[2]==0 and high[3]>.02 and high[4]>0 and high[5]==0 and high[6]==0 and high[7]==0,[round(v,3) for v in high])
     p.evaluate("()=>{window.jelly=toys.add([{kind:slimeKind,x:0,y:0,r:.3,weight:1,charge:0}])[0]}")
