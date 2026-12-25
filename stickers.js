@@ -79,7 +79,7 @@ function createStickers({host,shelf,toys,water,tell,start,hold}){
  }
  // ---- On the way to its place
  const over=()=>at[1]>document.querySelector('#tray').getBoundingClientRect().top;
- const look=()=>Promise.race([water.spot(...at),new Promise(done=>setTimeout(done,500,null))]);
+ const look=()=>Promise.race([water.spot(...at),new Promise(done=>setTimeout(done,3000,null))]);
  const layer=()=>({...plainLayer,stencil:carried.stencil,colours:[...carried.colours],stuck:1,size:Math.max(0,Math.min(1,(.16+carried.size)*size-.16)),
   turn:((Math.round(aim.turn+turn)+540)%360)-180,part:aim.part,across:aim.across,up:aim.up});
  function point({event}){at=[event.clientX,event.clientY];ghost.style.transform=`translate(${at[0]}px,${at[1]}px)`}

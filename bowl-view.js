@@ -1017,12 +1017,11 @@ async function createBowlView(canvas){
   const ask=asks.shift();
   if(!ask)return;
   if(!peep){
-   peep={...g.target(wide1,wide1,'RGBA16F'),buffer:gl.createBuffer(),data:new Float32Array(4*wide1*wide1)};
-   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);gl.bufferData(gl.PIXEL_PACK_BUFFER,peep.data.byteLength,gl.STREAM_READ)
+   peep={...g.target(wide1,wide1,'RGBA16F'),buffer:gl.createBuffer(),data:new Float32Array(4*wide1*wide1)}
   }
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.bindFramebuffer(gl.FRAMEBUFFER,peep.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   lay({fb:peep.fb,x:(wide1>>1)-Math.floor(ask.x*scene.w),y:(wide1>>1)-Math.floor((1-ask.y)*scene.h),w:scene.w,h:scene.h},1);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,peep.fb);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,peep.fb);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);gl.bufferData(gl.PIXEL_PACK_BUFFER,peep.data.byteLength,gl.STREAM_READ);
   gl.readPixels(0,0,wide1,wide1,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
   due={done:ask.done,ids:[...drawn],kinds:pieces.map(p=>p.kind),sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)};gl.flush()
  }
