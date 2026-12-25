@@ -183,11 +183,11 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  document.addEventListener('touchmove',event=>{
   if(!apart||event.touches.length!==2)return;
   const now=spread(event);
-  widen(60*Math.log2(apart/now));apart=now
+  widen(36*Math.log2(apart/now));apart=now
  },{passive:true});
  document.addEventListener('keydown',event=>{
   if(!playing()||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('input'))return;
-  const by={'-':10,'_':10,'=':-10,'+':-10}[event.key];
+  const by={'-':5,'_':5,'=':-5,'+':-5}[event.key];
   if(by)widen(by)
  });
  // A wheel zooms. Over the picked ball it blows it up or lets it down.
@@ -195,7 +195,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   if(!playing()||event.ctrlKey||event.target.closest('.ui,#action'))return;
   event.preventDefault();
   const [x,y]=water.point(event),id=picked;
-  if(id===null||water.pick(x,y)!==id){widen(event.deltaY*(event.deltaMode?1:.05));return}
+  if(id===null||water.pick(x,y)!==id){widen(event.deltaY*(event.deltaMode?.4:.02));return}
   toys.change([id],p=>({r:p.r*Math.exp(-event.deltaY*.0012)}),'wheel');
   refresh()
  },{passive:false});

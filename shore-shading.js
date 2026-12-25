@@ -240,7 +240,62 @@ function shoreShaders(g,common,lighting){
  float lie(vec2 p){
   vec2 q=p/bounds;
   float beach=dot(q,vec2(-.82,.57)),banks=abs(q.x*.93+q.y*.37)-.72,round=length(q*q)-.8,coasts=abs(q.x*.6-q.y*.8)-1.;
-  return beach*while1(-1.,0.,6.,8.5)+banks*while1(6.,8.5,10.,12.)+round*while1(10.,12.,14.,16.)+coasts*while1(14.,16.,18.,20.)+.02*smoothstep(18.,20.,zoom);
+  return beach*while1(-1.,0.,6.,8.5)+banks*while1(6.,8.5,10.,12.)+round*while1(10.,12.,14.,16.)+coasts*while1(14.,16.,18.,20.)+.02*smoothstep(18.,20.,zoom)
+   -.25*while1(2.,4.,12.,13.)-2.4*while1(13.4,14.2,16.8,17.9);
+ }
+ // Walls of rock along some sides of the pool, as far off as they are large:
+ // they come in from the edges of the picture and sink away as it widens. One
+ // number for each doubling, few of them: how tall, for its size.
+ const float walls[22]=float[22](0.,0.,0.,0.,0.,0.,0.,0.,0.,2.,0.,0.,2.3,0.,0.,0.,0.,0.,0.,0.,0.,0.);
+ float crag(vec2 p,int n){
+  float d=wall(p)-.1,sum=0.;int whole=int(floor(zoom));
+  if(d<0.)return 0.;
+  for(int k=max(0,whole-1);k<=min(21,whole+3);k++){
+   float tall=walls[k],size=exp2(float(k)-zoom);
+   if(tall==0.||d<size*.12)continue;
+   vec2 q=p/size+float(k)*vec2(3.7,1.9)+seed;uint own=uint(1000+k*9);
+   float way1=-1.57+1.2*sin(seed*3.1+float(k)*2.3);
+   float edge=d/size-.5+.3*noise(q*.9,own)-1.1*smoothstep(.15,-.45,dot(normalize(p/bounds),vec2(cos(way1),sin(way1))));
+   if(edge<-.12)continue;
+   // Buttresses and gullies down its face.
+   edge+=.075*(1.-2.*abs(noise(q*4.3,own+1u)))+(n>4?.02*noise(q*13.,own+2u):0.);
+   float up=.72*smoothstep(.0,.07,edge)+.28*smoothstep(.13,.24,edge),ridge=1.-1.5*abs(noise(q*1.5,own+4u));
+   sum+=tall*size*.62*up*mix(1.,.45+.8*ridge*smoothstep(0.,.5,edge),smoothstep(8.,10.,float(k)))*smoothstep(.25,.5,size);
+  }
+  sum*=smoothstep(0.,.1,d);
+  return sum>.6?.6+.35*(1.-exp((.6-sum)/.35)):sum;
+ }
+ // What people have built. All of it is ground, in metres: x out from the rim,
+ // y along it, on the side where the window has room.
+ float metres(){return 1.5*exp2(zoom);}
+ vec2 beside(vec2 p,float hand1){
+  hand1*=fract(seed*5.7)<.5?-1.:1.;
+  return (bounds.x>bounds.y?vec2(p.x*hand1-bounds.x,p.y):vec2(-p.y*hand1-bounds.y,p.x))*metres();
+ }
+ float slab(vec2 p,vec2 b,float r){vec2 e=abs(p)-b+r;return length(max(e,0.))+min(max(e.x,e.y),0.)-r;}
+ bool skating(){return zoom>2.4&&zoom<4.4;}
+ bool urban(){return zoom>4.3&&zoom<10.5;}
+ bool lofty(){return zoom>3.6&&zoom<8.5;}
+ vec2 parkAt(vec2 p){return beside(p,1.)-vec2(2.5,-2.);}
+ // The city lies far below the roof, so it looks smaller than what stands up
+ // here, and the less so the higher the eye goes.
+ float fallen1(){return metres()+330.;}
+ vec2 cityAt(vec2 p){return mat2(.985,.174,-.174,.985)*(p*fallen1()+vec2(40.,25.));}
+ // Past the parapet when over nothing. The deck grows out from under the rim,
+ // and once it is wider than the picture it stays as large as it is.
+ float ledgeOf(vec2 p){return wall(p)*metres()-46.*smoothstep(3.65,4.25,zoom);}
+ float parkEdge(vec2 w){return slab(w-vec2(11.,0.),vec2(11.,18.),2.5);}
+ float cityEdge(vec2 w){float a=seed*2.7;return length(w-420.*vec2(cos(a),sin(a)))-1500.+260.*noise(w/520.,1200u);}
+ // A road on pillars, round the tower.
+ float ringRoad(vec2 p){return (wall(p)*fallen1()-215.-45.*noise(p*1.1+seed,1201u))/3.3;}
+ // How much of a place they have taken.
+ float claimed(vec2 p){
+  float c=0.;
+  if(skating())c=smoothstep(7.,1.,parkEdge(parkAt(p)));
+  if(urban())c=max(c,smoothstep(120.,10.,cityEdge(cityAt(p))));
+  if(urban())c=max(c,smoothstep(7.,4.2,abs(ringRoad(p))));
+  if(lofty())c=max(c,smoothstep(3.,0.,ledgeOf(p)));
+  return c;
  }
  float country(vec2 p,int n){
   float d=max(0.,wall(p)-.1),way=lie(p)+.55*octaves(p*1.6+seed,3u,min(n,4))+.12;
@@ -248,18 +303,116 @@ function shoreShaders(g,common,lighting){
   float hills=smoothstep(3.,10.,zoom)*smoothstep(.0,.12,rise*d);
   float h=-.105+rise*d/(1.+1.6*d)+(.03+.1*hills)*(relief1+hills*(.25-abs(relief1)))*smoothstep(0.,.12,d);
   // The shelf falls away.
-  return h<0.?h*(1.+5.*smoothstep(1.,8.,zoom)):h;
+  h=h<0.?h*(1.+5.*smoothstep(1.,8.,zoom)):h;
+  float rock1=crag(p,n);
+  h=mix(h,max(h,.04),smoothstep(0.,.03,rock1))+rock1;
+  return mix(h,.035,claimed(p));
  }`;
  // Plan: height, what stands there (rock 1, crown .7, roof .45), light in the
  // windows, and a number of its own.
- const terrain=()=>g.pass(common+realm+`
+ const built=`
+ // A kidney of a pool let into the deck: how far it is to its lip.
+ float kidney(vec2 w){float a=length(w-vec2(7.,-10.))-5.,b=length(w-vec2(12.5,-4.6))-4.3,k=clamp(.5+.5*(b-a)/2.4,0.,1.);return mix(b,a,k)-2.4*k*(1.-k);}
+ float curved(float d,float r){return d<0.?0.:d>r?r:sqrt(r*r-sq(r-d));}
+ // Concrete, in metres over the ground about it.
+ float concrete(vec2 w){
+  float h=2.5-curved(-kidney(w),2.3);
+  // A quarter pipe along the back, a bank at the end.
+  if(w.y>1.&&w.y<16.5){float f=w.x-17.2;h+=f<0.?0.:f>1.8?1.8:1.8-sqrt(max(0.,3.24-f*f));}
+  h+=1.2*clamp((w.y-14.5)/2.,0.,1.)*step(w.x,16.)*step(5.,w.x);
+  // A pyramid with a ledge along its top, blocks, a rail.
+  vec2 f=abs(w-vec2(10.5,7.5));
+  h+=1.*clamp((3.6-max(f.x,f.y))/1.8,0.,1.);
+  if(f.x<.25&&f.y<2.6)h=max(h,3.85);
+  if(slab(w-vec2(4.3,9.),vec2(.45,2.6),.05)<0.)h+=.55;
+  if(slab(w-vec2(15.2,1.6),vec2(1.4,.45),.05)<0.)h+=.45;
+  if(slab(w-vec2(6.2,1.2),vec2(.11,2.6),.05)<0.)h+=.65;
+  // Steps down to the water, with a ledge beside them.
+  if(w.y>3.&&w.y<14.&&w.x<2.6)h-=.4*floor(clamp((2.6-w.x)/.5,0.,5.));
+  if(abs(w.y-8.5)<.3&&w.x<2.9)h=max(h,2.9-.8*max(0.,2.6-w.x));
+  return h;
+ }
+ vec2 lampOf(vec2 w){return vec2(w.x<11.?.9:21.2,w.y<-6.?-16.6:w.y<6.?0.:16.6);}
+ const vec2 BLOCK=vec2(118.,86.);
+ // To the kerb of the nearest street, both ways: under nothing it is roadway.
+ vec2 kerb(vec2 w){vec2 c=floor(w/BLOCK),l=w-(c+.5)*BLOCK;return .5*BLOCK-abs(l)-vec2(mod(c.x,3.)==0.?12.:8.,8.);}
+ vec3 rainbow(float i){
+  if(fract(seed*3.3)<.4){i=abs(i-2.);return i<.5?vec3(.95):i<1.5?vec3(.96,.55,.68):vec3(.3,.7,.95);}
+  return i<.5?vec3(.86,.06,.08):i<1.5?vec3(.96,.4,.03):i<2.5?vec3(.98,.82,.08):i<3.5?vec3(.03,.45,.14):i<4.5?vec3(.02,.2,.75):vec3(.35,.04,.5);
+ }`;
+ const terrain=()=>g.pass(common+realm+built+`
  void main(){
   vec2 p=plane(uv*2.-1.);
   // The pool hides what is under it.
   if(wall(p)<0.){color=vec4(-.5,0.,0.,.5);return;}
-  float h=country(p,9),kind=0.,lit=0.,own=.5;
+  bool taken=claimed(p)>.999;
+  float h=taken?.035:country(p,9),kind=0.,lit=0.,own=.5,M=metres();
+  if(skating()){
+   vec2 w=parkAt(p);float e=parkEdge(w);
+   if(e<0.){
+    vec2 post=w-lampOf(w);
+    kind=2.;h=.035+(concrete(w)*1.35-1.)/M;lit=.2*exp(-.12*dot(post,post));
+    if(length(post)<.3){h=.035+8.5/M;kind=5.;lit=1.;}
+   }
+  }
+  if(urban()){
+   vec2 w=cityAt(p);
+   if(cityEdge(w)<0.){
+    vec2 k=kerb(w),block1=floor(w/BLOCK);
+    kind=3.;
+    float tall=0.;
+    if(min(k.x,k.y)>0.){
+     kind=3.5;
+     vec2 l=w-block1*BLOCK,lot=floor(l/BLOCK*vec2(3.,2.)),at=block1*vec2(3.,2.)+lot,a=roll(at,1210u),b=roll(at,1211u);
+     vec2 size=BLOCK/vec2(3.,2.),m=abs(l-(lot+.5)*size),half1=.5*size-vec2(3.5)-6.*b;
+     float core=exp(-sq(length(w)/650.));
+     if(roll(block1,1212u).x>.9){
+      // A square with trees.
+      float tree=.8-length(fract(w/13.)-.5)*2.;
+      if(tree>0.){kind=.7;tall=9.*sqrt(tree);own=a.x;}else kind=0.;
+     }else if(min(k.x,k.y)>3.&&m.x<half1.x&&m.y<half1.y){
+      kind=4.;own=a.x;
+      tall=mix(9.,24.,a.y)+core*(12.+300.*b.x*b.x*b.x*b.x);
+      // Towers step in as they rise, and carry their machines on the roof.
+      vec2 in1=m/half1;float inner=max(in1.x,in1.y);
+      if(tall>80.)tall*=inner>.82?.42:inner>.6?.8:1.;
+      if(inner<.3)tall+=5.;
+     }
+    }else{
+     vec2 lane=abs(mod(w,26.)-13.);
+     lit=.16*exp(-.07*sq(k.x<0.?lane.y:lane.x))+step(.93,roll(floor(w/5.),1213u).x)*.5;
+    }
+    // Seen from so high, all of it is flatter.
+    h=.035+min(.85,tall*4.*M/sq(fallen1()));
+   }
+  }
+  float loop1=abs(ringRoad(p));
+  if(urban()&&loop1<4.2){kind=3.;h=.045;own=.2;lit=.5*step(abs(loop1-3.8),.4)*step(.7,fract(dot(p,vec2(.8,.6))*fallen1()/40.));}
+  if(lofty()){
+   float e=ledgeOf(p),out1=wall(p)*M;
+   if(e<0.){
+    vec2 w=p*M,at=floor(w/9.),l=w-(at+.5)*9.,a=roll(at,1250u);
+    vec2 pad=beside(p,1.)-vec2(25.,0.);
+    float R=length(pad),up=0.;
+    kind=6.;own=0.;lit=0.;
+    if(e>-1.6){up=1.6;own=.1;lit=.75*exp(-1.4*dot(vec2(mod(w.x+w.y,6.)-3.,e+.8),vec2(mod(w.x+w.y,6.)-3.,e+.8)));}
+    else if(R<13.){up=.5;own=.2;lit=step(abs(R-12.2),.35)*step(.6,fract(atan(pad.y,pad.x)*3.82));}
+    else if(out1>8.&&e<-7.&&R>19.){
+     float box1=slab(l,vec2(3.2,1.5),.3);
+     if(a.x<.13){if(box1<0.){up=1.;own=.3;if(box1<-.4){kind=.7;own=a.y;up=1.6+1.6*max(0.,.7+noise(w*.9,1251u));}}}
+     else if(a.x<.17){if(slab(l,vec2(2.6,2.6),.2)<0.){up=2.6;own=.4;if(length(l)<1.9)up=2.1;}}
+     else if(a.x<.29){
+      // Loungers in pairs, with a parasol between them.
+      vec2 m=vec2(abs(l.x)-1.9,l.y);
+      if(slab(m,vec2(.55,1.3),.15)<0.){up=m.y>.6?1.:.5;own=.5;}
+      if(length(l)<1.25){up=2.8-.5*length(l);own=.6+.09*floor(a.y*4.);}
+     }else if(a.x<.32&&slab(l,vec2(3.4,2.2),.1)<0.){up=.7+.3*abs(l.x);own=.98;lit=.3;}
+    }
+    h=.05+up*1.4/M;
+   }
+  }
   // Boulders, palms and trees, huts, each at its own true size in metres.
-  for(int layer=0;layer<6;layer++){
+  for(int layer=taken?6:0;layer<6;layer++){
    float size=layer==0?2.:layer==1?7.:layer==2?9.:layer==3?26.:layer==4?60.:3.4,cell=size/(1.5*exp2(zoom));
    if(cell<.012||cell>.2)continue;
    float shown=smoothstep(.012,.02,cell)*smoothstep(.2,.12,cell);
@@ -271,6 +424,9 @@ function shoreShaders(g,common,lighting){
     if(b.x>(hut||shade?.55:layer==0?.6:.87)||length(p-m)>1.35*r)continue;
     float foot=country(m,3);
     if(wall(m)<.1+.45*cell||foot<(layer==0?-.02:.012)||shade&&foot>.05||b.x>(hut||shade?.3:layer==0?.35:.62)+.5*noise(m*3.,320u))continue;
+    if(claimed(m)>.05)continue;
+    // Nothing grows on a wall.
+    if(foot>.06&&abs(country(m+normalize(m)*max(.03,.5*cell),3)-foot)>.05)continue;
     float turn=6.2832*a.x,top=-1.;
     vec2 v=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(p-m)/r;
     float as=0.;
@@ -303,25 +459,44 @@ function shoreShaders(g,common,lighting){
   }
   color=vec4(h,kind,lit,own);
  }`);
- const nation=()=>g.pass(common+realm+carved+`
+ const nation=()=>g.pass(common+realm+built+carved+`
  uniform sampler2D plan;
  uniform float snow,lying;
  layout(location=1) out vec4 lay;
- float high(vec2 p){return textureLod(plan,.5+.5*project(vec3(p,0.)),0.).r;}
+ vec2 spotOf(vec2 p){return .5+.5*project(vec3(p,0.));}
+ float high(vec2 p){return textureLod(plan,spotOf(p),0.).r;}
+ // Walls hang over at the top: below it the rock is hollowed out, and its beds
+ // stand out in ledges.
+ vec2 hang(vec2 p,float z){
+  float bed=z*30.+.8*sin(p.x*2.3+p.y*1.7),up=smoothstep(.05,.25,z)*(while1(8.2,9.,10.6,11.2)+while1(11.2,11.8,13.6,14.4));
+  return p*(1.-up*(.075*smoothstep(.5,.3,z)+.012*smoothstep(-.5,.5,sin(bed)+.7*sin(bed*2.3+1.))));
+ }
  void main(){
-  vec2 p=plane(uv*2.-1.),e=1./vec2(textureSize(plan,0));
+  vec2 p=plane(uv*2.-1.),e=1./vec2(textureSize(plan,0)),rise1=steep(p);
   if(wall(p)<0.){color=lay=vec4(0);return;}
-  vec4 it=textureLod(plan,uv,0.);
-  float h=it.r,X=plane((uv+vec2(e.x,0.))*2.-1.).x-p.x,Y=plane((uv+vec2(0.,e.y))*2.-1.).y-p.y;
-  vec2 fall=vec2((textureLod(plan,uv+vec2(e.x,0.),0.).r-textureLod(plan,uv-vec2(e.x,0.),0.).r)/X,
-                 (textureLod(plan,uv+vec2(0.,e.y),0.).r-textureLod(plan,uv-vec2(0.,e.y),0.).r)/Y)*.5;
-  vec3 n=normalize(vec3(-fall,1.));
+  // Down along the eye until it meets the ground.
+  float TOP=zoom>8.&&zoom<14.5?.96:skating()?.6:.24;
+  const float step1=.024;
+  float z=TOP,low=0.;
+  for(int i=0;i<40&&z>.012;i++){if(high(hang(p-rise1*z,z))>z)break;z-=step1;}
+  if(z>.5*step1){low=z;z+=step1;for(int i=0;i<6;i++){float mid=.5*(z+low);if(high(hang(p-rise1*mid,mid))>mid)low=mid;else z=mid;}}
+  else low=clamp(high(p-rise1*max(0.,high(p))),0.,step1);
+  vec2 flat1=p;p=hang(p-rise1*low,low);
+  vec2 at1=spotOf(p);
+  vec4 it=textureLod(plan,at1,0.);it.gba=texelFetch(plan,ivec2(at1*vec2(textureSize(plan,0))),0).gba;
+  float h=low>0.?low:it.r,X=plane((at1+vec2(e.x,0.))*2.-1.).x-p.x,Y=plane((at1+vec2(0.,e.y))*2.-1.).y-p.y,face=smoothstep(.02,.06,it.r-h)*smoothstep(.05,.12,h);
+  vec2 fall=vec2((textureLod(plan,at1+vec2(e.x,0.),0.).r-textureLod(plan,at1-vec2(e.x,0.),0.).r)/X,
+                 (textureLod(plan,at1+vec2(0.,e.y),0.).r-textureLod(plan,at1-vec2(0.,e.y),0.).r)/Y)*.5;
+  // Beds of rock, some proud of the rest.
+  float bed=h*30.+.8*sin(p.x*2.3+p.y*1.7),ledge=1.4*noise(vec2(bed*.8,1.7+.3*dot(p,vec2(1.,1.3))),981u)+.4*noise(vec2(bed*3.,dot(p,vec2(5.,7.))),982u);
+  vec3 n=normalize(vec3(-fall*(1.+.5*face*ledge),1.+face*(1.1*ledge+.25*cos(bed))));
   float sun=1.;
-  for(int i=1;i<=20;i++){
-   float t=.0025*float(i)+.0003*float(i*i);
+  for(int i=1;i<=24;i++){
+   float t=.0025*float(i)+.0003*float(i*i)+.00005*float(i*i*i);
    sun=min(sun,.5+(h+t*SUN.z/length(SUN.xy)-high(p+t*normalize(SUN.xy)))/(.14*t+.0015));
   }
-  float patch1=octaves(p*4.+seed,500u,7),fine=octaves(p*22.,520u,5);
+  vec2 cloth=p+vec2(.6,1.1)*h;
+  float patch1=octaves(cloth*4.+seed,500u,7),fine=octaves(cloth*22.,520u,5);
   float green=smoothstep(3.,7.,zoom),snow=smoothstep(9.,13.,zoom);
   vec3 sand1=mix(vec3(.86,.68,.45),vec3(.98,.87,.68),clamp(.5+patch1,0.,1.));
   vec3 grass=mix(vec3(.06,.2,.035),vec3(.3,.42,.08),clamp(.5+1.2*patch1+fine,0.,1.));
@@ -330,17 +505,101 @@ function shoreShaders(g,common,lighting){
   float beach=mix(.05,.004,smoothstep(3.,11.,zoom));
   vec3 c=mix(sand1,grass,green*smoothstep(beach,beach*2.+.004,h+.02*fine));
   c=mix(c,stone,green*smoothstep(.86,.62,n.z+.2*fine));
+  vec3 cliff=mix(vec3(.72,.56,.4),mix(vec3(.62,.36,.25),vec3(.42,.38,.38),smoothstep(-.1,.3,ledge)),smoothstep(-.35,.1,ledge))*(.8+.5*fine);
+  cliff=mix(cliff,vec3(.5,.48,.55)*(.8+.6*fine),snow);
+  cliff=mix(cliff,vec3(.12,.2,.07),smoothstep(.1,.45,patch1+fine)*.6*(1.-snow));
+  c=mix(c,cliff,max(face*smoothstep(.06,.14,h),smoothstep(.75,.5,n.z)*smoothstep(.08,.16,h)));
+  // Dark under what hangs over.
+  float shade1=0.;
+  for(int i=1;i<=5;i++){float t=.02*float(i*i)+.01;shade1=max(shade1,smoothstep(.0,.9,(high(p+normalize(p)*t)-h)/t-.6)/(1.+.3*float(i)));}
   c=mix(c,vec3(.6,.66,.75)*(.85+.3*fine),snow*smoothstep(.1,.15,h+.16*patch1+.05*fine)*smoothstep(.45,.75,n.z));
+  // Fields: each its own crop, sown its own way.
+  float farm=while1(9.,9.8,11.,11.8)*smoothstep(.012,.02,h)*smoothstep(.13,.08,h)*step(it.g,.1);
+  if(farm>0.){
+   vec2 w=mat2(.9,.43,-.43,.9)*(p+.05*vec2(noise(p*2.,1220u),noise(p*2.,1221u)))*metres()/vec2(420.,260.),a1=roll(floor(w),1222u),q=min(fract(w),1.-fract(w));
+   vec3 crop=a1.x<.3?vec3(.72,.58,.2):a1.x<.5?vec3(.34,.46,.1):a1.x<.7?vec3(.16,.32,.06):a1.x<.82?vec3(.5,.34,.18):a1.x<.92?vec3(.62,.66,.22):vec3(.5,.36,.66);
+   crop*=.88+.2*sin((a1.y<.5?w.x:w.y)*110.)*smoothstep(11.,9.6,zoom)+.4*fine;
+   c=mix(c,mix(vec3(.05,.13,.03),crop,smoothstep(.015,.035,min(q.x,q.y))),farm*step(.22,a1.y));
+  }
   float gloss=0.;
-  if(it.g>.8)c=stone*(.8+.5*it.a);
+  if(it.g>1.5){
+   float M=metres();
+   if(it.g<2.5){
+    // Poured in squares, stained and skated smooth; the pool is painted.
+    vec2 w=parkAt(p),j=abs(fract(w/3.)-.5)*3.;
+    float k=kidney(w),ink1=.5+.5*fine;
+    c=mix(vec3(.25,.24,.225),vec3(.42,.405,.38),clamp(.5+.9*patch1+.7*fine,0.,1.));
+    c*=1.-.35*smoothstep(1.44,1.48,max(j.x,j.y))*step(0.,k);
+    if(k<0.){vec3 pool1=k>-3.?rainbow(min(5.,floor(-k*2.))):vec3(.3,.66,.8);c=mix(c,pool1*(.75+.35*ink1),.62+.3*ink1);}
+    c=mix(c,vec3(.9,.88,.8),smoothstep(.2,.1,abs(k-.05)));
+    vec2 f=abs(w-vec2(10.5,7.5));float top1=max(f.x,f.y);
+    if(top1<3.6)c=mix(c,(f.x>f.y?vec3(.96,.45,.55):vec3(.98,.72,.25))*(.8+.3*ink1),.7);
+    if(w.x>17.2&&w.y>1.&&w.y<16.5)c=mix(c,vec3(.2,.55,.6)*(.8+.3*ink1),.65*smoothstep(-.1,.25,noise(w*.35,1230u)));
+    float hoop=length(w-vec2(4.4,-16.))-1.1;
+    c=mix(c,vec3(.95),smoothstep(.12,.05,abs(hoop))*.8);
+    gloss=.12;
+   }else if(it.g<3.2){
+    c=vec3(.085,.085,.095)*(1.+.7*fine);
+    float px1=M*1.4/270.,mark1;
+    if(abs(ringRoad(p))<4.3){float r1=ringRoad(p);px1=fallen1()/900.;mark1=max(smoothstep(px1,0.,abs(r1)-.12)*step(.45,fract(dot(p,vec2(.8,.6))*fallen1()/34.)),smoothstep(px1,0.,abs(abs(r1)-3.5)-.1));c=mix(c,vec3(.8,.76,.6),mark1*.8);}
+    else{
+     vec2 w=cityAt(p),k=kerb(w),m1=abs(fract(w/BLOCK+.5)-.5)*BLOCK;
+     bool crossing=k.x<0.&&k.y<0.;
+     float along1=k.x<0.?w.y:w.x,to1=k.x<0.?k.y:k.x;
+     mark1=crossing?0.:max(step(k.x<0.?m1.x:m1.y,1.1)*step(.4,fract(along1/16.)),step(to1,8.)*step(2.,to1)*step(.5,fract((k.x<0.?w.x:w.y)/4.5)));
+     c=mix(c,vec3(.75,.73,.62),mark1*.6*smoothstep(9.8,8.6,zoom));
+    }
+   }else if(it.g<3.8)c=vec3(.6,.57,.52)*(1.+.4*fine);
+   else if(it.g<4.5){
+    vec2 w=cityAt(p);
+    float storey=(h-.035)*sq(fallen1())/(4.*M),o1=it.a;
+    vec3 wall1=o1<.2?vec3(.82,.72,.56):o1<.4?vec3(.66,.36,.26):o1<.55?vec3(.86,.84,.8):o1<.72?vec3(.2,.38,.46):o1<.86?vec3(.72,.5,.52):vec3(.26,.28,.34);
+    vec3 roof1=fract(o1*7.3)<.4?vec3(.6,.27,.16):fract(o1*7.3)<.75?vec3(.6,.58,.54):fract(o1*7.3)<.88?vec3(.2,.42,.16):vec3(.3,.5,.58);
+    c=roof1*(.85+.4*fine);
+    if(face>.3){
+     vec2 q=vec2(abs(n.x)>abs(n.y)==(bounds.x>bounds.y)?w.y:w.x,storey)/vec2(8.,9.),pane=abs(fract(q)-.5);
+     float glass=smoothstep(.4,.3,pane.x)*smoothstep(.38,.28,pane.y)*smoothstep(10.4,9.2,zoom),on1=step(.5,roll(floor(q)+floor(o1*97.),1240u).x);
+     c=mix(wall1*(.85+.3*fine),vec3(.07,.12,.17),glass*.85);
+     it.b=glass*on1*.55;gloss=.3*glass;
+    }
+   }else c=mix(vec3(.3,.32,.36),vec3(1.,.9,.7),smoothstep(7.,8.,(h-.035)*M));
+   if(it.g>5.5){
+    // Boards about the pool, pavers further out.
+    vec2 w=p*M;float o1=it.a,board=fract(w.x/.9),paver=max(abs(fract(w.x/3.)-.5),abs(fract(w.y/3.)-.5));
+    vec3 deck1=mix(vec3(.42,.25,.13),vec3(.62,.41,.23),roll(vec2(floor(w.x/.9),floor(w.y/7.+7.*fract(floor(w.x/.9)*.618))),1260u).x)*(1.-.5*smoothstep(.42,.5,abs(board-.5))*smoothstep(6.6,5.4,zoom));
+    c=mix(deck1,mix(vec3(.2,.2,.195),vec3(.34,.33,.31),clamp(.5+patch1+.5*fine,0.,1.))*(1.-.3*smoothstep(.47,.49,paver)*smoothstep(7.2,6.,zoom)),smoothstep(8.,8.3,wall(p)*M))*(.9+.25*fine);
+    if(o1>.05&&o1<.15)c=vec3(.75,.74,.7);
+    else if(o1<.25&&o1>.15){
+     vec2 pad=beside(p,1.)-vec2(25.,0.);float R=length(pad);
+     c=vec3(.13,.2,.2)*(1.+.4*fine);
+     float H1=min(slab(vec2(abs(pad.x)-2.6,pad.y),vec2(.7,4.2),.05),slab(pad,vec2(2.6,.7),.05));
+     c=mix(c,vec3(.92),max(step(H1,0.),step(abs(R-9.),.5)));c=mix(c,vec3(.95,.72,.1),step(abs(R-12.2),.5));
+    }else if(o1<.35&&o1>.25)c=vec3(.3,.27,.24);
+    else if(o1<.45&&o1>.35){vec2 l=fract(w/9.)*9.-4.5;c=mix(vec3(.58,.6,.6),vec3(.1),step(length(l),1.9)*step(.45,fract(length(l)*2.)));}
+    else if(o1<.55&&o1>.45)c=vec3(.93,.92,.88);
+    else if(o1>.95)c=vec3(.35,.6,.7);
+    else if(o1>.55){vec2 l=fract(w/9.)*9.-4.5;float t=floor(fract(atan(l.y,l.x)/6.2832)*10.);c=mod(t,2.)<.5?vec3(.96):rainbow(mod(floor((o1-.6)/.09+.5)*2.+floor(t*.5),6.));}
+   }
+   gloss=it.b>.02?-it.b:gloss;
+  }else if(it.g>.8)c=stone*(.8+.5*it.a);
   else if(it.g>.6)c=mix(vec3(.03,.13,.02),vec3(.24,.42,.05),clamp(it.a+fine,0.,1.));
   else if(it.g>.3)c=mix(vec3(.62,.2,.1),vec3(.7,.6,.46),step(.5,it.a));
   else if(it.g>.15)c=it.g>.22?vec3(.9,.86,.8):.5+.5*cos(6.2832*(it.a+vec3(0.,.33,.67)));
-  if(it.g>.15)gloss=.05;
+  if(it.g>.15&&it.g<1.5)gloss=.05;
   c=mix(c,vec3(.8,.87,.95),.9*smoothstep(.0,.3,.7*min(1.4,snow*lying)-.55+patch1+.6*fine)*smoothstep(.5,.8,n.z)*smoothstep(.004,.02,h)*step(.001,snow));
-  gloss-=it.b;
-  color=vec4(c,h);
-  lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z))),gloss);
+  if(it.g<1.5){if(face>.5)gloss=.12;else gloss-=it.b*smoothstep(.3,.1,h);}
+  // Streets are lit by the walls about them as well.
+  bool town1=it.g>2.8;
+  if(town1&&it.g<4.8&&lofty()){
+   // Down there it is hazy, and the tower throws its shade over it.
+   float e=ledgeOf(p),over1=ledgeOf(p+normalize(SUN.xy)*.3);
+   c*=(.35+.65*smoothstep(0.,.2*metres(),e))*mix(.4,1.,smoothstep(-6.,6.,over1));
+   c=mix(c,vec3(.42,.52,.62),.42*330./fallen1());
+   it.b*=smoothstep(.0,.05*metres(),e);
+  }
+  if(town1){shade1*=.35;sun=.45+.55*clamp(sun,0.,1.);}
+  color=vec4(c*(1.-.45*shade1),h);
+  lay=vec4(n.xy,(1.-.4*shade1)*(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z))),gloss);
  }`);
  // A frame about the pool, from a line near the wall to the window's edge:
  // eight corners, inner and outer, joined into eight triangles.
@@ -486,10 +745,24 @@ function shoreShaders(g,common,lighting){
   float band=exp(-sq(2.2*dot(p,vec2(.5,.86))-.9));
   return sum+band*vec3(.012,.01,.028)*smoothstep(.35,.75,texture(grain,p*.8).r);
  }
+ // Rolling water, kept by its true size as the ground is: how high it stands,
+ // then which way it falls. Crests are narrow and troughs are wide.
+ vec3 rolling(vec2 p){
+  float whole=floor(zoom),part=zoom-whole;vec3 sum=vec3(0);
+  for(int m=0;m<3;m++){
+   float k=whole-float(m),size=exp2(k-zoom)*2.4,much=size*(m==0?part:m==1?1.-.6*part:.4*(1.-part));
+   for(int i=0;i<2;i++){
+    float a=2.4*k+1.1*float(i)+.6,f=(i==0?6.2832:9.7)/size;vec2 d=vec2(cos(a),sin(a));
+    float x=dot(p,d)*f-clock*(i==0?.8:1.1)+1.4*sin(dot(p,d.yx*vec2(1.,-1.))*f*.31+k),e=exp(1.7*(sin(x)-1.))*much*(i==0?.5:.16);
+    sum+=vec3(e,e*1.7*cos(x)*f*d);
+   }
+  }
+  return sum;
+ }
  void main(){
   ivec2 here=ivec2(gl_FragCoord.xy);
   color=vec4(0);
-  if(texelFetch(wood,here,0).a>.996)return;
+  if(textureLod(wood,ashore(uv),0.).a>.996)return;
   vec2 p=plane(uv*2.-1.);
   vec4 film=texture(skin,uv);
   float d=wall(p),fine1=log2(1740.*fwidth(p.x));
@@ -497,16 +770,26 @@ function shoreShaders(g,common,lighting){
   // Bent by the surface, more where it is deeper.
   vec2 tilt=film.xy;
   vec4 beneath=texture(under,uv);
-  vec2 there=uv-tilt*.3*clamp(beneath.a,0.,.3)*vec2(.5,-.5)*camera.x/bounds;
+  vec2 there=ashore(uv-tilt*.3*clamp(beneath.a,0.,.3)*vec2(.5,-.5)*camera.x/bounds),was=ashore(uv);
   vec4 ground1=texture(coast,there),it=texture(lay,there);
   float depth=tide(p,film.z)*(1.-.85*grown(2.,10.))-ground1.a;
   float under1=smoothstep(0.,.006,depth),damp=smoothstep(.034,.012,ground1.a),stone=max(0.,it.a);
   vec3 n=vec3(it.xy,sqrt(max(.05,1.-dot(it.xy,it.xy)))),dir=normalize(vec3(p,0.)-vec3(0.,camera.yz)/camera.w);
   vec3 base=ground1.rgb*mix(1.,mix(.62,.9,under1),damp);
   float sun=max(0.,dot(n,SUN))*it.z;
-  vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*skylight*it.z*(.6+.4*n.z);
+  vec3 sky1=mix(vec3(.34,.45,.55),vec3(.016,.026,.085),night)*skylight*mix(it.z,.55+.45*it.z,smoothstep(.05,.2,ground1.a))*(.6+.4*n.z);
   vec3 prism=mix(vec3(1.),beneath.rgb,smoothstep(0.,.05,depth));
-  vec3 spill=pool*(.75+.8*max(0.,texelFetch(warm,here,0).a*2.-1.))*mix(.35,1.5,night);
+  vec3 spill=pool*(.75+.8*max(0.,textureLod(warm,was,0.).a*2.-1.))*mix(.35,1.5,night);
+  float tall1=smoothstep(.05,.16,ground1.a);
+  if(tall1>0.){
+   // What stands up takes the light of the whole pool on the side that faces it.
+   vec2 foot1=p-steep(p)*ground1.a,near1=clamp(foot1,-.9*bounds,.9*bounds);
+   vec3 from1=normalize(vec3(near1*.6-foot1,.35-.5*ground1.a));
+   float face1=max(0.,.15+.85*dot(n,from1))*exp(-.8*length(foot1-near1));
+   vec3 net1=caustic(foot1*.9+vec2(0.,ground1.a),vec2(.008));
+   vec3 lit1=(diffuse(near1)*.9+diffuse(near1*.6)*.9)*mix(.8,2.6,night);
+   spill=mix(spill,(lit1+net1*net1*(lit1*1.2+key*.25))*face1+pool*.15,tall1);
+  }
   c=base*(key*sun*prism+sky1+spill);
   // Dry and drowned, the sand glistens.
   if(abs(it.a)<.01&&zoom<4.)c+=(1.-grown(1.,4.))*(glitter(p,215.,tilt*under1)+.8*glitter(p.yx+3.1,121.,tilt*under1))*it.z*(key*2.6*prism+spill*2.)*mix(1.,.8,under1);
@@ -516,16 +799,39 @@ function shoreShaders(g,common,lighting){
   vec3 r=reflect(dir,normalize(n+vec3(0.,0.,.6)));
   c+=damp*(1.-under1)*(.05+.3*stone)*key*pow(max(0.,dot(r,SUN)),mix(24.,60.,stone))*it.z*3.;
   if(depth>0.){
+   // Out in deep water it rolls: low in a lagoon, tall on the open sea.
+   vec3 roll1=vec3(0);
+   float open1=(.05*grown(1.5,3.5)+.3*grown(12.2,13.4))*(1.-grown(16.8,18.))*smoothstep(.03,.4,d)*smoothstep(.02,.16,depth);
+   if(open1>.002){
+    vec2 lean3=steep(p)+vec2(0.,-.25);float z1=0.;
+    for(int i=0;i<3;i++){roll1=rolling(p-lean3*z1);z1=mix(z1,roll1.x*open1,.75);}
+    roll1*=open1;tilt-=roll1.yz*.1;
+   }
    vec3 clear=exp(-absorb()*depth*mix(1.5,2.1,night));
    vec3 body=mix(vec3(.06,.95,.98),vec3(.012,.08,.34),night);
    body=mix(body,mix(vec3(.012,.1,.3),vec3(.005,.02,.1),night),grown(1.,7.)*(1.-exp(-5.*depth)))*(.55+.3*film.z)*skylight+spill*.25;
+   // Light comes through where it is thin, and foam slides down from the crests.
+   float crest=roll1.x/max(open1,.002),slope1=1.;
+   if(open1>.002){
+    vec3 m1=normalize(vec3(-roll1.yz*1.6,1.));
+    float lit1=max(0.,dot(m1,SUN)),tall1=min(1.,open1*5.);
+    vec2 near1=clamp(p,-.9*bounds,.9*bounds);
+    slope1=mix(1.,.12+1.25*lit1*lit1+.75*smoothstep(.1,1.2,crest),tall1);
+    body+=(mix(vec3(.02,.5,.46),vec3(.03,.12,.36),night)*skylight*(.4+.6*lit1)+spill*.5)*smoothstep(.35,1.4,crest)*tall1;
+    body+=diffuse(near1)*max(0.,dot(m1.xy,normalize(near1*.6-p)))*exp(-1.1*length(p-near1))*tall1*mix(.7,2.2,night);
+   }
    c=c*clear+body*(1.-exp(-4.2*depth))*.62;
    c=mix(c,tinged(c,p),under1*(1.-grown(1.5,5.)));
-   vec3 up=normalize(vec3(-1.9*tilt-.5*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
+   vec3 up=normalize(vec3(-(1.9-1.2*min(1.,open1*4.))*tilt-(.5-.36*min(1.,open1*4.))*(texture(grain,p*2.3+.021*clock).rg-.5),1.)),back=reflect(dir,up);
    float fresnel=.025+.5*smoothstep(.1,.36,1.-max(0.,-dot(dir,up))),toward=max(0.,dot(back,SUN));
    vec3 above=mix(vec3(.5,.9,1.05),vec3(.05,.1,.36),night)*skylight+spill*.2;
    c=mix(c,above,fresnel*.6*under1);
    c+=key*under1*(.03*pow(toward,14.)+.9*smoothstep(.993,.998,toward));
+   c*=slope1;
+   if(open1>.06){
+    float lace1=textureLod(foam,p*1.3-.05*roll1.yz+.02*clock,fine1).r;
+    c+=(key*.35+sky1+spill)*smoothstep(.62,1.05,crest+.6*(lace1-.5))*smoothstep(.3,.6,lace1)*.9;
+   }
    c=mix(c,tone(c),under1);
   }
   // The last of each wave: lace on the sand, a thread round every stone.
@@ -550,11 +856,12 @@ function shoreShaders(g,common,lighting){
  uniform sampler2D sea,wood,warm;
  void main(){
   ivec2 here=ivec2(gl_FragCoord.xy);
-  vec4 timber=texelFetch(wood,here,0);
+  vec2 was=ashore(uv);
+  vec4 timber=textureLod(wood,was,0.);
   vec2 p=plane(uv*2.-1.);
   float d=wall(p);
   if(timber.a==0.&&d>.1){color=vec4(texelFetch(sea,here,0).rgb,1.);return;}
-  vec4 glowing=texelFetch(warm,here,0);
+  vec4 glowing=textureLod(warm,was,0.);
   timber.rgb+=diffuse(p)*glowing.rgb;
   // The rim's shadow falls into the pool as well.
   float outside=smoothstep(0.,.092,d),shade=max(0.,1.-2.*glowing.a);

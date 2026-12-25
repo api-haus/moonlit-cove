@@ -88,6 +88,7 @@ function bowlShaders(g){
  const common=`
  uniform vec2 bounds;
  uniform vec4 camera;
+ uniform float laid1;
  uniform float extent,clock,relief,night,seed,ultra,zoom;
  // The sun or the moon: where it stands, the drift of its rays per unit of
  // depth once the surface has bent them, the sides of its window, its colour.
@@ -158,6 +159,11 @@ function bowlShaders(g){
   float w=1.-dot(camera.yz,p.yz)*camera.w;
   return vec2(p.x,p.z*camera.y-p.y*camera.z)*camera.x/(bounds*w)+vec2(0.,camera.y*camera.w*bounds.y*.9);
  }
+ // Eye to ground: how far a point moves, on the ground below it, for each unit
+ // it stands up. What is tall is seen from closer by than the pool is.
+ vec2 steep(vec2 p){return (p*3.-vec2(0.,min(camera.y/camera.w,2.9*bounds.y)))*camera.w/camera.z;}
+ // The shore is laid for one camera and may be seen by the next.
+ vec2 ashore(vec2 at){float off=.5+.45*camera.y*camera.w*bounds.y;vec2 mid=vec2(.5,off);return mid+(at-mid)/laid1;}
  vec2 plane(vec2 screen){
   screen.y-=camera.y*camera.w*bounds.y*.9;
   vec2 v=screen*bounds/camera.x;
@@ -778,7 +784,7 @@ function bowlShaders(g){
   if(d>.1){
    // Only for the third of the lagoon that is drawn next.
    if(third>=0&&abs(uv.y-(float(third)+.5)/3.)>.187){color=vec4(0);return;}
-   vec3 net=caustic(p*1.35+.1*film.xy,vec2(.005));color=vec4(.5+3.1*net*net,tide(p,film.z)-texture(coast,uv).a);return;
+   vec3 net=caustic(p*1.35+.1*film.xy,vec2(.005));color=vec4(.5+3.1*net*net,tide(p,film.z)-texture(coast,ashore(uv)).a);return;
   }
   float height=film.z,deep=grown(1.5,5.),shadow=zoom>6.?1.-.55*cloudy(p+.12*SUN.xy):1.;
   // From far off the bed is out of reach: turquoise by the rim, then the deep.
@@ -2637,7 +2643,7 @@ function bowlShaders(g){
   uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.1;
   spot=it.xy+it.w*(mat2(cos(it.z),sin(it.z),-sin(it.z),cos(it.z))*uv);
   // None over the beach.
-  float deep=wall(it.xy)<0.?1.:smoothstep(-.02,-.035,textureLod(coast,.5+.5*project(vec3(it.xy,0.)),0.).a);
+  float deep=wall(it.xy)<0.?1.:smoothstep(-.02,-.035,textureLod(coast,ashore(.5+.5*project(vec3(it.xy,0.))),0.).a);
   floe=vec4(it.xy,it.z,deep*(1.-grown(.3,1.4)));
   gl_Position=vec4(project(vec3(spot,.008)),.9998,1.);
  }`);

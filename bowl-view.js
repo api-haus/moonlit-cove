@@ -1,20 +1,23 @@
-function bowlCamera(bounds){
+// pull: how much smaller the pool looks than it does up close.
+function bowlCamera(bounds,pull=0){
  const s=Math.sin(.29),c=Math.cos(.29),inv=1/(6.8*Math.max(...bounds));
- return [.835*(1-s*inv*bounds[1]),s,c,inv]
+ return [.835*(1-pull)*(1-s*inv*bounds[1]),s,c,inv]
 }
 // How far from the middle of the pool the water is in view, along each side.
-function bowlScope([bx,by]){
- const [scale,s,c,inv]=bowlCamera([bx,by]),at=[-1,1].map(up=>{
+function bowlScope([bx,by],pull=0){
+ const [scale,s,c,inv]=bowlCamera([bx,by],pull),at=[-1,1].map(up=>{
   const v=(up-s*inv*by*.9)*by/scale,y=-v/(c-s*inv*v);
   return [bx/scale*(1-s*inv*y),Math.abs(y)]
  });
  return [0,1].map(i=>.04+Math.max(at[0][i],at[1][i]))
 }
+// Where the camera rests: a little further off once the picture widens.
+const restingPull=zoom=>{const t=Math.max(0,Math.min(1,zoom-1));return .16*t*t*(3-2*t)};
 // How fast time goes in the picture. The bowl's own keeps step: see bowlGiant.
 const slowness=zoom=>1-.45*Math.min(1,zoom/21);
 // The part of a picture that a box on the water covers, up to a height over it.
-function boxRect([x0,y0,x1,y1],high,bounds,{w,h}){
- const [scale,s,c,inv]=bowlCamera(bounds),X=[],Y=[];
+function boxRect([x0,y0,x1,y1],high,bounds,[scale,s,c,inv],{w,h}){
+ const X=[],Y=[];
  for(const x of [x0,x1])for(const y of [y0,y1])for(const z of [0,high]){
   const far=1-(s*y+c*z)*inv;
   X.push(.5*w*(1+x*scale/(bounds[0]*far)));Y.push(.5*h*(1+(z*s-y*c)*scale/(bounds[1]*far)+s*inv*bounds[1]*.9))
@@ -23,14 +26,13 @@ function boxRect([x0,y0,x1,y1],high,bounds,{w,h}){
  return [l,b,at(Math.ceil(Math.max(...X)),w)-l,at(Math.ceil(Math.max(...Y)),h)-b]
 }
 // The part of a picture that the pool covers, as x, y, width and height.
-function poolRect([bx,by],{w,h}){
- const [scale,s,c,inv]=bowlCamera([bx,by]),X=bx+.06,Y=by+.06;
+function poolRect([bx,by],[scale,s,c,inv],{w,h}){
+ const X=bx+.06,Y=by+.06;
  const side=.5*w*Math.min(1,X*scale/(bx*(1-s*Y*inv)));
  const [low,high]=[Y,-Y].map(y=>.5*h*(1+Math.max(-1,Math.min(1,s*inv*by*.9-y*c*scale/(by*(1-s*y*inv))))));
  return [Math.floor(.5*w-side),Math.floor(low),Math.ceil(2*side)+1,Math.ceil(high-low)+1]
 }
-function bowlPointer(x,y,bounds){
- const [scale,s,c,inv]=bowlCamera(bounds);
+function bowlPointer(x,y,bounds,[scale,s,c,inv]=bowlCamera(bounds)){
  y+=s*inv*bounds[1]*bounds[1]*.9;
  const Y=y/(scale*c+y*s*inv);
  return [x*(1-Y*s*inv)/scale,Y]
@@ -315,7 +317,7 @@ async function createBowlView(canvas){
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[];
- const params={zoom:0,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const params={zoom:0,pull:0,laid1:1,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -349,7 +351,7 @@ async function createBowlView(canvas){
   [420000,64,30,48,15],[700000,128,30,64,24],
   [1100000,128,60,96,30],[1800000,256,60,128,30]
  ];
- let tier=2,previous,hrc,fluid,config='',seeded,coast,wide,laying,sunlit,lastLight,lastWater,lastDraw,foam;
+ let tier=2,previous,hrc,fluid,config='',seeded,coast,wide,laying,sunlit,lastLight,lastWater,lastDraw,foam,away=0,laidFrom,planned,shore1;
  let late=0,stable=0,nextDraw=0,drawn=[],scene,before,between,waterStep=1;
  const stains=[0,1].map(()=>g.target(384,240)),inks=new Map(),seeping=row(30);let bathed=-1e3,flows=0;
  params.stain=stains[0];params.bath=0;
@@ -425,30 +427,43 @@ async function createBowlView(canvas){
   }
   coast=false;
   follow(shown,old,bounds);follow(swept,old,bounds);
-  params.bounds=bounds;params.camera=bowlCamera(bounds);params.pool=poolRect(bounds,scene);params.extent=extent;params.scope=scope;params.lightSize=n;
+  params.bounds=bounds;params.camera=bowlCamera(bounds,params.pull);params.pool=poolRect(bounds,params.camera,scene);params.extent=extent;params.scope=bowlScope(bounds,params.pull);params.lightSize=n;
   canvas.dataset.quality=String(tier)
  }
  // Lay out the shore round the pool, once for a window.
  function survey(){
   const {w,h}=scene;
-  for(const name of ['beach','plan'])room(name,w,h);
-  if(params.coast?.w!==w||params.coast.h!==h){
-   g.release(params.coast);g.release(params.lay);
+  if(params.sea?.w!==w||params.sea.h!==h){
+   for(const of of shore1||[])for(const t of [of.plan,of.beach,of.coast,of.lay])g.release(t);
+   // The ground is kept twice: sharp, and at half the size for while it moves.
+   shore1=[1,.5].map(k=>{
+    const size=[Math.ceil(w*k),Math.ceil(h*k)],[coast,lay]=g.layers(2,...size);
+    return {coast,lay,plan:g.target(...size),beach:g.target(...size)}
+   });
    g.release(params.wood);g.release(params.warm);g.release(params.sea);params.sea=g.target(w,h,'R11F_G11F_B10F');
-   [params.coast,params.lay]=g.layers(2,w,h);[params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
+   [params.wood,params.warm]=g.layers(2,w,h,'RGBA8')
   }
-  g.draw(shader.land,params.beach,params)
+  for(const of of shore1)of.sanded=undefined;
+  plot(shore1[0])
+ }
+ // Lay out the ground for where the camera is.
+ function plot(of){
+  if(far&&params.zoom)g.draw(far.terrain,of.plan,params);
+  if(params.zoom<1.2&&params.pull!==of.sanded){g.draw(shader.land,of.beach,params);of.sanded=params.pull}
+  of.from=params.camera;planned=of;
+  return {...params,plan:of.plan,beach:of.beach}
  }
  // What is seen from further off comes over the lagoon in the first doubling
  // and a bit, and then stands alone.
  function shine(from){
   const part=far?Math.min(1,from.zoom/1.2):0;
-  if(part<1)g.draw(shader.strand,params.coast,{...from,plan:params.beach});
+  if(part<1)g.draw(shader.strand,planned.coast,{...from,plan:planned.beach});
   if(part){
    gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,part);
-   g.draw(far.nation,params.coast,from);gl.disable(gl.BLEND)
+   g.draw(far.nation,planned.coast,{...from,plan:planned.plan});gl.disable(gl.BLEND)
   }
-  g.draw(shader.timbered,params.wood,from)
+  g.draw(shader.timbered,params.wood,from);
+  Object.assign(params,{coast:planned.coast,lay:planned.lay});laidFrom=from.camera
  }
  // Move pieces to the same places in a bowl of another shape.
  function follow(poses,from,to){
@@ -760,26 +775,43 @@ async function createBowlView(canvas){
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const goal1=far?light.zoom||0:0,step1=goal1-params.zoom;
-  if(step1){params.zoom=Math.abs(step1)<.004||still||!dt1?goal1:params.zoom+step1*(1-Math.exp(-dt1/.16));wide=false}
+  // A control that was moved asks for a picture at once, so there may be no
+  // time since the last one. Only the first ever goes straight to its place.
+  const lapse=dt1||1/60;
+  if(step1){params.zoom=Math.abs(step1)<.004||still||laidFrom===undefined?goal1:params.zoom+step1*(1-Math.exp(-lapse/.3));wide=false}
+  // Zooming draws the camera back; let go, it slowly settles round the pool.
+  const rush=far&&!still?Math.min(1,Math.abs(step1)*2):0;
+  away+=(rush-away)*(1-Math.exp(-lapse/(rush>away?.35:1.1)));if(still||!rush&&away<.004)away=0;
+  const pull=restingPull(params.zoom)+.15*away;
+  // Going out, the ground is laid anew. Coming back it is all there already, so
+  // it is only laid once more, sharp, when the camera stands still.
+  const swift=!still&&(Math.abs(step1)>.04||pull>params.pull+1e-3);
+  if(pull>params.pull+1e-5||planned&&!swift&&(planned!==shore1[0]||pull===params.pull&&planned.from!==params.camera))wide=false;
+  if(pull!==params.pull){
+   params.pull=pull;params.third=params.half1=-1;
+   params.camera=bowlCamera(bounds,pull);params.pool=poolRect(bounds,params.camera,scene);params.scope=bowlScope(bounds,pull)
+  }
   const land=params.relief+'/'+bounds;
   if(land!==laid){g.draw(shader.ground,params.ground,params);laid=land}
   if(!coast){survey();coast=true;wide=false;laying=null;sunlit=-1}
   // While it widens, the ground is laid in one frame and lit in the next.
   if(laying){shine(laying);laying=seen=null}
-  else if(!wide){if(far&&params.zoom)g.draw(far.terrain,params.plan,params);wide=true;if(sunlit===params.night)laying={...params}}
+  else if(!wide){
+   const next=plot(shore1[+swift]);wide=true;if(sunlit===params.night)laying=next}
   // The shore keeps its shadows. They are cast again a strip at a time, so
   // the whole of it follows the lamp once every few seconds.
   if(sunlit!==params.night){
-   shine(params);
+   shine({...params,camera:planned.from});
    sunlit=params.night;sweep=0;seen=null
-  }else if(!still&&light.pace!==0&&!(beat=(beat+1)%4)){
+  }else if(!still&&light.pace!==0&&laidFrom===planned.from&&!(beat=(beat+1)%4)){
    const line=Math.ceil(scene.h/100);
    if(sweep>=scene.h||!seen){sweep=0;seen={...sky,lying:params.lying}}
    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,sweep,scene.w,line);
-   const then={...params,...seen};
+   const then={...params,...seen,camera:planned.from};
    shine(then);
    gl.disable(gl.SCISSOR_TEST);sweep+=line
   }
+  params.laid1=params.camera[0]/laidFrom[0];
   for(let i=0;i<params.count;i++){
    const key=look.subarray(4*i,4*i+3).join();
    if(worn[i]===key)continue;
@@ -877,7 +909,7 @@ async function createBowlView(canvas){
   if(params.tall&&params.half1!==0){
    g.draw(shader.heap,params.heap,params);
    gl.bindFramebuffer(gl.FRAMEBUFFER,params.suds1.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,params.suds1));
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,params.camera,params.suds1));
    g.draw(shader.trace,params.suds1,params);
    gl.disable(gl.SCISSOR_TEST)
   }
@@ -940,7 +972,7 @@ async function createBowlView(canvas){
   if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);
   gl.disable(gl.DEPTH_TEST);
   if(params.tall){
-   gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,scene));
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(...boxRect(foam.box(),params.tall,bounds,params.camera,scene));
    g.draw(shader.suds,scene,params);
    gl.disable(gl.SCISSOR_TEST)
   }
@@ -987,6 +1019,7 @@ async function createBowlView(canvas){
  const dressed=Promise.all([reach(),dress()].map(p=>p.catch(e=>console.warn('Far or worn',e.message))));
  return {render,locate,dressed,
   touch(...args){fluid?.touch(...args)},
+  get camera(){return params.camera},
   // Where a tool points, and which: see gadgets.js. Nothing for none.
   beam(spot){aimed=spot??null},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},

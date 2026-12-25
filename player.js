@@ -297,7 +297,7 @@ const water={
  size:waterSize,
  point(e){
   const [w,h]=waterSize(),flat=(v,size)=>Math.max(-1,Math.min(1,2*v/size-1));
-  return bowlPointer(w*flat(e.clientX,innerWidth),h*flat(e.clientY,innerHeight),[w,h])
+  return bowlPointer(w*flat(e.clientX,innerWidth),h*flat(e.clientY,innerHeight),[w,h],scene?.camera)
  },
  pick:(x,y)=>scene?.pick(x,y)??null,
  // The nearest place in the pool.
