@@ -36,8 +36,8 @@ function createBowlFlow(bounds,longSide,old){
    mass[i]+=l;mass[i+1]+=r;mass[j]+=d;mass[j+1]+=f
   }
  }
- function gather(a,change,value,damping,ox,oy){
-  const flip=.91,rest=1-flip;
+ function gather(a,change,value,damping,flip,ox,oy){
+  const rest=1-flip;
   for(let k=0;k<count;k++){
    const X=x[k]+ox,Y=y[k]+oy,I=X|0,J=Y|0,i=I+J*w,j=i+w,s=X-I,t=Y-J,g=1-s,h=1-t;
    const gained=(change[i]*g+change[i+1]*s)*h+(change[j]*g+change[j+1]*s)*t;
@@ -51,15 +51,15 @@ function createBowlFlow(bounds,longSide,old){
   return (a[i]*(1-s)+a[i+1]*s)*(1-t)+(a[i+w]*(1-s)+a[i+w+1]*s)*t
  }
  // Both faces of a moving bead disturb the water in opposite directions.
- function push(X,Y,r,dx,dy,wake,dt){
+ function push(X,Y,r,dx,dy,wake,dt,beat){
   const cx=(X+bx)*scale+.5,cy=(Y+by)*scale+.5,R=Math.max(2,r*scale);
-  const a=limit(dx,2),b=limit(dy,2),churn=dt*3*Math.min(1,Math.max(0,Math.hypot(a,b)-.16)*1.6+.05*wake);
+  const a=limit(dx,2),b=limit(dy,2),grip=1-.64**beat,churn=dt*3*Math.min(1,Math.max(0,Math.hypot(a,b)-.16)*1.6+.05*wake);
   for(let j=Math.max(1,Math.floor(cy-R));j<=Math.min(ny,cy+R);j++){
    for(let i=Math.max(1,Math.floor(cx-R));i<=Math.min(nx,cx+R);i++){
     const k=j*w+i,s=(i-cx)/R,t=(j-cy)/R,q=1-s*s-t*t;
     if(q<=0)continue;
-    u[k]+=q*.36*(a-u[k]);v[k]+=q*.36*(b-v[k]);
-    rate[k]+=q*(.076*(s*a+t*b)+.014*wake*(1-2*q));
+    u[k]+=q*grip*(a-u[k]);v[k]+=q*grip*(b-v[k]);
+    rate[k]+=beat*q*(.076*(s*a+t*b)+.014*wake*(1-2*q));
     foam[k]+=churn*q*(1-q)*4
    }
   }
@@ -74,7 +74,10 @@ function createBowlFlow(bounds,longSide,old){
   hand=[X,Y]
  }
  // last holds the poses of the previous step, piece for piece.
+ // beat is the length of the step in thirtieths of a second, which every rate
+ // below is per. The waves run the same at any step and in slowed time.
  function step(poses,last,dt,viscosity){
+  const beat=dt*30;
   // Staggered grid. The first interior cell is centred at (1,1).
   u.fill(0);v.fill(0);massU.fill(0);massV.fill(0);density.fill(0);
   scatter(u,massU,vx,.5,0);
@@ -86,11 +89,11 @@ function createBowlFlow(bounds,longSide,old){
   }
   du.set(u);dv.set(v);
   for(let i=0;i<poses.length;i+=5){
-   push(poses[i],poses[i+1],poses[i+2]*1.55,(poses[i]-last[i])/dt,(poses[i+1]-last[i+1])/dt,poses[i+4],dt)
+   push(poses[i],poses[i+1],poses[i+2]*1.55,(poses[i]-last[i])/dt,(poses[i+1]-last[i+1])/dt,poses[i+4],dt,beat)
   }
   last.set(poses);
   if(stroke){
-   push(stroke[0],stroke[1],.29,stroke[2]/dt,stroke[3]/dt,1,dt);stroke=null
+   push(stroke[0],stroke[1],.29,stroke[2]/dt,stroke[3]/dt,1,dt,beat);stroke=null
   }
   // The fence is open. A slow tide comes in on one side and leaves on the
   // other, and turns.
@@ -103,7 +106,7 @@ function createBowlFlow(bounds,longSide,old){
   pressure.fill(0);
   for(let pass=0;pass<7;pass++){
    for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
-    const div=u[k+1]-u[k]+v[k+w]-v[k]-.011*(density[k]-2);
+    const div=u[k+1]-u[k]+v[k+w]-v[k]-.011*beat*(density[k]-2);
     const p=-1.55*div/((i>1?1:0)+(i<nx?1:0)+(j>1?1:0)+(j<ny?1:0));
     if(i>1)u[k]-=p;if(i<nx)u[k+1]+=p;
     if(j>1)v[k]-=p;if(j<ny)v[k+w]+=p;
@@ -111,9 +114,9 @@ function createBowlFlow(bounds,longSide,old){
    }
   }
   for(let k=0;k<size;k++){du[k]=u[k]-du[k];dv[k]=v[k]-dv[k]}
-  const damping=Math.exp(-dt*viscosity*1.3),travel=dt*scale,across=nx-.002,down=ny-.002;
-  gather(u,du,vx,damping,.5,0);
-  gather(v,dv,vy,damping,0,.5);
+  const damping=Math.exp(-dt*viscosity*1.3),travel=dt*scale,flip=.91**beat,across=nx-.002,down=ny-.002;
+  gather(u,du,vx,damping,flip,.5,0);
+  gather(v,dv,vy,damping,flip,0,.5);
   for(let i=0;i<count;i++){
    const X=x[i]+travel*vx[i],Y=y[i]+travel*vy[i];
    // What leaves with the tide comes back in with it.
@@ -127,7 +130,7 @@ function createBowlFlow(bounds,longSide,old){
   for(let i=0,k=(ny+1)*w;i<w;i++,k++){height[i]+=speed*(height[i+w]-height[i]);height[k]+=speed*(height[k-w]-height[k])}
   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
    const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
-   rate[k]=limit((rate[k]+lap*speed*speed+pressure[k]*.003-height[k]*.026)*damping,.23)
+   rate[k]=limit((rate[k]+(lap*speed*speed/beat+pressure[k]*.003-height[k]*.026*beat))*damping,.23)
   }
   // Foam rides the flow. Steep, fast water makes it and time takes it away.
   const fade=Math.exp(-dt/1.1);
@@ -138,7 +141,7 @@ function createBowlFlow(bounds,longSide,old){
   }
   [foam,drift]=[drift,foam];
   for(let k=w;k<size-w;k++){
-   height[k]=limit(height[k]+rate[k],1)
+   height[k]=limit(height[k]+beat*rate[k],1)
   }
   show()
  }

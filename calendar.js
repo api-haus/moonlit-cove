@@ -34,9 +34,9 @@ function until(ms){
 function createCalendar({host,controls,shelf,tell}){
  const day=864e5,dated=at=>at.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  const next=make('div',{class:'next'}),strip=make('div',{class:'year'}),list=make('ul',{class:'coming'}),where=make('select',{id:'country','aria-label':'Holidays of'});
- const pill=make('button',{id:'soon',class:'ui',hidden:true,onclick:()=>controls.show('Year')}),last=make('div',{id:'last','aria-hidden':'true'});
+ const last=make('div',{id:'last','aria-hidden':'true'});
  controls.section('Year').prepend(next,strip,list,make('label',{class:'where'},'Holidays of',where));
- host.append(pill,last);
+ host.append(last);
  let ahead=[],known={},drawnFor='';
  const text=(node,v)=>{if(node.textContent!==v)node.textContent=v};
  function draw(){
@@ -67,6 +67,14 @@ function createCalendar({host,controls,shelf,tell}){
    make('b',{},h.name),make('time',{},until(h.at-now)),make('span',{},(h.own?h.own+' · ':'')+h.at.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(h.off?h.some?' · holiday in some regions':' · holiday':'')))));
   tick()
  }
+ // On the day itself, the one after it takes over in the afternoon.
+ const nearest=now=>ahead[0].at>now||now.getHours()<12?ahead[0]:ahead[1]??ahead[0];
+ // Says once what the week has in store.
+ function announce(){
+  if(!ahead[0]||world.countdown==='never')return;
+  const now=new Date(),{name,at}=nearest(now),left=at-now;
+  if(left<=7*day)tell(name+(left>0?' in '+until(left):' is today'))
+ }
  // Once a second, and nothing is written unless it changed.
  function tick(){
   const now=new Date();
@@ -77,11 +85,7 @@ function createCalendar({host,controls,shelf,tell}){
   if(!next.firstChild)next.append(make('b'),make('time'),make('span'));
   text(next.children[0],first.name);text(next.children[1],said);
   text(next.children[2],(first.own?first.own+' · ':'')+dated(first.at)+(first.off?first.some?' · holiday in some regions':' · official holiday':''));
-  // On the day itself, the one after it takes over the pill in the afternoon.
-  const shown=left>0||now.getHours()<12?first:ahead[1]??first,far=shown.at-now;
-  pill.hidden=world.countdown==='never'||far>7*day;
-  if(!pill.hidden)text(pill,shown.name+(far>0?' in '+until(far):' is today'));
-  const final=shown.id&&far>0&&far<=6e4&&world.countdown!=='never'?String(Math.ceil(far/1000)):'';
+  const shown=nearest(now),far=shown.at-now,final=shown.id&&far>0&&far<=1e4&&world.countdown!=='never'?String(Math.ceil(far/1000)):'';
   if(last.textContent!==final){
    if(last.textContent==='1'&&!final)tell(shown.cheer??first.cheer??'It is time.');
    last.textContent=final;last.classList.remove('on');void last.offsetWidth;last.classList.toggle('on',!!final)
@@ -105,5 +109,5 @@ function createCalendar({host,controls,shelf,tell}){
  where.onchange=()=>load(where.value);
  draw();load(shelf.get('days')?.chosen||'');
  setInterval(()=>{if(!document.hidden)tick()},1000);
- return {draw,tick}
+ return {draw,tick,announce}
 }

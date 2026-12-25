@@ -109,17 +109,17 @@ header button{width:44px;height:44px}
 .chips button{flex:1;height:40px;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap}
 .pole{display:block;width:20px;height:20px;border-radius:50%;border:2px solid #fff8}.pole.red{background:#ff4a2a}.pole.blue{background:#1c8dff}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 8px}
-.tiles button{height:48px}.tiles canvas{width:42px;height:42px}
+.tiles button{height:48px}.tiles .face{width:42px;height:42px}
 .tiles.marks{grid-template-columns:repeat(8,1fr)}.tiles.marks button{height:38px}
 .tiles.dots button{height:38px}.tiles.dots button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--dot);box-shadow:inset 0 0 0 1.5px #ffffff3d}
 .tiles.kinds button[aria-pressed=true],.tiles.dots button[aria-pressed=true]{background:#ffdbac38;box-shadow:inset 0 0 0 2.5px var(--gold)}
 .shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .shelf button{height:78px;background:#1a2150;gap:2px;align-content:center;font-size:13px;font-weight:600}
 .shelf button:hover{background:#28307a}
-.shelf i{display:flex}.shelf canvas{width:34px;height:34px;margin:0 -5px}
+.shelf i{display:flex}.shelf .face{width:34px;height:34px;margin:0 -5px}
+.face{display:block;border-radius:50%;background:url(textures/faces.avif) calc(100%*var(--kind)/24)/2500% 100%}
 .ui .wide{width:100%;height:46px;margin-top:6px;background:#1a2150;font-weight:600;font-size:15px}.ui .wide:hover{background:#28307a}
-#soon{position:absolute;z-index:3;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);height:40px;padding:0 18px;border-radius:20px;background:#0b1030d9;border:1px solid #8c9cff2e;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-#soon:hover{color:var(--gold)}body:not(.playing) :is(#soon,#last){display:none}
+body:not(.playing) #last{display:none}
 #last{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:min(30vmin,260px);font-weight:200;font-variant-numeric:tabular-nums;color:#fff4dc;text-shadow:0 0 60px #ffcf8a88;opacity:0}
 #last.on{animation:breath 1s ease-in-out}
 @keyframes breath{0%{opacity:0;scale:.96}35%{opacity:.75;scale:1}100%{opacity:0;scale:1.04}}
@@ -139,15 +139,21 @@ body:not(.playing) #tray{display:none}
 #tray button{min-width:58px;height:68px;align-content:center;gap:4px;flex:none}
 #tray .toys{display:flex;gap:1px;overflow-x:auto;scrollbar-width:none;border-inline:1px solid #8c9cff2e;padding-inline:6px;touch-action:pan-x}
 #tray .toys button{flex:1 0 60px;min-width:0;max-width:66px;padding-inline:0;touch-action:pan-x;cursor:grab}
-#tray .toys canvas{width:44px;height:44px;transition:transform .18s cubic-bezier(.3,1.6,.6,1);pointer-events:none}
-#tray .toys button:hover canvas{transform:translateY(-3px) scale(1.12)}
+#tray .toys .face{width:44px;height:44px;transition:transform .18s cubic-bezier(.3,1.6,.6,1);pointer-events:none}
+#tray .toys button:hover .face{transform:translateY(-3px) scale(1.12)}
 #tray .toys span{font-size:11px;letter-spacing:-.02em;white-space:nowrap}
 #ring{position:absolute;z-index:2;left:0;top:0;width:0;height:0;pointer-events:none}
 #ring::before{content:"";position:absolute;inset:calc(-1*var(--r) - 7px);border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 1.5px #0a0f2caa,0 0 22px #ffcf8a88}
 #ring button{position:absolute;left:calc(var(--r)*.7071 + 5px);top:calc(var(--r)*.7071 + 5px);width:44px;height:44px;margin:-22px;padding:0;pointer-events:auto;touch-action:none;cursor:nwse-resize}
 #ring button::before{content:"";display:block;width:22px;height:22px;margin:11px;border-radius:50%;background:var(--gold);border:3px solid #0a0f2c}
-#say{position:absolute;z-index:6;left:50%;bottom:112px;transform:translate(-50%,8px);margin:0;padding:10px 18px;max-width:92vw;width:max-content;border-radius:16px;background:#0b1030f2;border:1px solid #8c9cff2e;font-size:15px;font-weight:550;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
-#say.on{opacity:1!important;transform:translate(-50%,0)}
+#say,#wait{position:absolute;z-index:6;left:50%;bottom:112px;transform:translateX(-50%);margin:0;max-width:92vw;width:max-content;color:#fff8ea;font-size:16px;font-weight:550;text-align:center;text-shadow:0 1px 2px #050a1ce6,0 0 12px #050a1cb3;pointer-events:none}
+#say{opacity:0;transition:opacity .3s}
+/* Drops that bob while the bowl is made. Only transforms, so they move while the page works. */
+#wait{display:none;justify-items:center;gap:12px}.opening #wait{display:grid}
+#wait i{display:flex;gap:9px}#wait b{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 1px 3px #050a1ccc;animation:drop 1.2s ease-in-out infinite}
+#wait b:nth-child(2){animation-delay:.16s}#wait b:nth-child(3){animation-delay:.32s}
+@keyframes drop{0%,60%,100%{transform:none}30%{transform:translateY(-11px)}}
+#say.on{opacity:1!important}
 .playing #action{left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:58px;height:58px;transform:none;--mark:78px;opacity:1;border-radius:20px;background:#0b1030f2;border:1px solid #8c9cff2e;z-index:3}
 .playing #action .glow{display:none}
 .playing #action .ink{inset:50% auto auto 50%;margin:calc(var(--mark)/-2);opacity:1!important}
@@ -155,17 +161,16 @@ body:not(.playing) #tray{display:none}
  #tray{flex-wrap:wrap;justify-content:space-between;width:calc(100vw - 20px)}
  #tray .toys{order:-1;width:100%;border:0;padding:0}
  #tray .group button{min-width:60px;height:54px}
- #say{bottom:172px}
+ #say,#wait{bottom:172px}
 }
 @media (max-width:640px){
  #rail{display:flex;gap:0;padding:4px;left:82px;justify-content:space-between}#rail button{flex:1;width:auto;min-width:0;height:54px}#rail span{font-size:11px}
- #soon{top:calc(max(14px,env(safe-area-inset-top)) + 76px)}main:has(#panel:not([hidden])) #soon{display:none}
  .playing #action{height:64px}
  #panel{top:calc(max(14px,env(safe-area-inset-top)) + 72px);right:10px;left:10px;width:auto;max-height:56dvh}
  #card{left:10px!important;right:10px;top:auto!important;bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-height:48dvh}
  .editing #tray{display:none}
 }
-@media (max-height:560px){#rail button{height:48px}#tray button{height:56px}#tray .toys canvas{width:34px;height:34px}}
+@media (max-height:560px){#rail button{height:48px}#tray button{height:56px}#tray .toys .face{width:34px;height:34px}}
 .blackout *{transition:none!important;animation:none!important}
 .blackout #sea,.blackout main{visibility:hidden}
 </style>
@@ -204,6 +209,7 @@ body:not(.playing) #tray{display:none}
 <div id="ring" hidden><button class="ui" aria-label="Pull to resize"></button></div>
 <aside id="card" class="ui" hidden aria-label="This ball"></aside>
 <p id="say" role="status"></p>
+<p id="wait" role="status"><i aria-hidden="true"><b></b><b></b><b></b></i>Filling the bowl</p>
 <p id="error" role="alert"></p>
 </main>
 <script id="instrument" type="application/octet-stream">%%KERNEL%%</script>

@@ -44,12 +44,12 @@ const bowls=[
  {name:'A handful',kinds:[3,9,5],deal:{count:12,spread:1.4,magnets:.2}}
 ];
 function createSandbox({host,water,toys,controls,playing}){
- let tool='hand',press=null,picked=null,scope='one',portraits=[],quiet;
+ let tool='hand',press=null,picked=null,scope='one',quiet;
  const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
  function tell(text){
   say.textContent=text;say.classList.add('on');
-  clearTimeout(quiet);quiet=setTimeout(()=>say.classList.remove('on'),3200)
+  clearTimeout(quiet);quiet=setTimeout(()=>say.classList.remove('on'),2800)
  }
  // One in three stands out, half of those light and half heavy.
  const heft=(kind=Math.random(),much=Math.random())=>kind<.16?.32+.25*much:kind>.84?1.9+1.3*much:.86+.3*much;
@@ -196,7 +196,7 @@ function createSandbox({host,water,toys,controls,playing}){
  },{passive:false});
 
  // ---- The tray
- const face=kind=>make('canvas',{width:112,height:112,class:'face','data-kind':kind});
+ const face=kind=>make('i',{class:'face',style:'--kind:'+kind});
  const button=(name,icon,onclick,more={})=>make('button',{title:name,'aria-label':name,innerHTML:drawn(icon)+`<span>${more.label??name}</span>`,onclick,...more.set});
  const hand=button('Hand','<path d="M8 12V5.500a1.5 1.5 0 0 1 3 0V11m0-6.500a1.5 1.5 0 0 1 3 0V11m0-4.500a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-7-5l-1.5-3a1.5 1.5 0 0 1 2.7-1.300L8 13"/>',()=>choose('hand'),{set:{'data-tool':'hand'}});
  const scoop=button('Scoop out','<path d="m14 10 7-7M4 11l9 9c-3 2-6 1-8-1s-3-5-1-8Z"/><path d="m7 9 8 8"/>',()=>choose(tool==='scoop'?'hand':'scoop'),{label:'Scoop',set:{'data-tool':'scoop'}});
@@ -360,12 +360,5 @@ function createSandbox({host,water,toys,controls,playing}){
    if(picked!==null){pick(null);return true}
    if(tool!=='hand'){choose('hand');return true}
    return false
-  },
-  // Small pictures of each kind, taken from the real renderer.
-  portraits(canvases){
-   for(const c of document.querySelectorAll('canvas.face')){
-    const to=c.getContext('2d');
-    to.clearRect(0,0,c.width,c.height);to.drawImage(canvases[c.dataset.kind],0,0,c.width,c.height)
-   }
   }}
 }

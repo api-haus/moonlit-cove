@@ -103,6 +103,7 @@ function state(next){
  action.setAttribute('aria-label',({idle:'Play Moonlit Cove',blocked:'Tap anywhere to listen',loading:'Opening…',live:'Pause',paused:'Resume',stopping:'Fading…'})[mode]);
  action.disabled=mode==='loading'||mode==='stopping';
  document.body.classList.toggle('playing',mode==='live');
+ document.body.classList.toggle('opening',mode==='loading'||mode==='live'&&!broken&&!document.body.classList.contains('lagoon'));
  window.dispatchEvent(new Event('cove-layer'));
  stop.disabled=!['paused','live'].includes(mode);
  if(mode!=='live'){freeScreen();sandbox.release()}
@@ -134,7 +135,7 @@ async function keep(){
   const w=await navigator.wakeLock.request('screen');
   if(!visualsOn||document.hidden||mode!=='live'||world.awake!=='yes'||wakeLock){await w.release();return}
   wakeLock=w;w.addEventListener('release',()=>{if(wakeLock===w)wakeLock=null})
- }catch{ controls.set('awake','no',true); report('The browser declined to keep the display awake. Playback can still continue.') }
+ }catch{ controls.set('awake','no',true); sandbox.tell('This browser lets the screen sleep.') }
 }
 function finish(s,warning=''){
  if(s!==session)return;
@@ -194,7 +195,7 @@ async function begin(){
     return
    }
    if(data.roster){toys.adopt(data.roster);toys.dress(season())}
-   if(data.ready){toys.dress(season());state('live');welcome();return}
+   if(data.ready){toys.dress(season());state('live');return}
    if(data.error){finish(s,'Could not load the instrument. Try a recent desktop browser.');return}
    if('away' in data)toys.lose(data.away);
    if(!visualsOn||!data.poses)return;
@@ -361,15 +362,20 @@ function forget(){clearTimeout(bowlTimer);bowlTimer=0;clearTimeout(worldTimer);s
 function welcome(){
  if(shelf.get('met'))return;
  shelf.set('met',1);
- sandbox.tell('Tap a ball to change it. Pull new ones up from the tray.')
+ sandbox.tell('Tap a ball to change it. Pull new ones up from the tray.');
+ return true
 }
 for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
-createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
+const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
 
 // ---- Drawing
 function lost(error){
  console.warn('Bowl',error);
- preparing=scene=null;broken=true;
+ preparing=scene=null;
+ document.body.classList.remove('opening');
+ // On the title page nobody has asked for it yet, and a press tries again.
+ if(mode==='idle')return;
+ broken=true;
  document.body.classList.remove('lagoon');
  window.dispatchEvent(new Event('cove-layer'));
  report('The bowl cannot be drawn right now. The sound keeps playing.')
@@ -380,7 +386,6 @@ function prepareScene(){
  request.then(ready=>{
   if(preparing!==request)return;
   preparing=null;report('');
-  sandbox.portraits(ready.portraits(beadKinds.length,bowlLight()));
   scene=ready;wakeBowl()
  },error=>{if(preparing===request)lost(error)})
 }
@@ -400,11 +405,16 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit})});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit})});
+  const show=()=>{scene?.wake();wakeBowl()};
+  // The first picture waits until it is whole.
+  if(lacks&&document.body.classList.contains('opening')){lacks.then(show,lost);return}
   sandbox.follow();
+  document.body.classList.remove('opening');
   if(!document.body.classList.contains('lagoon')){
    document.body.classList.add('lagoon');
-   window.dispatchEvent(new Event('cove-layer'))
+   window.dispatchEvent(new Event('cove-layer'));
+   if(!welcome())calendar.announce()
   }
   if(!calm.matches)wakeBowl()
  }catch(error){lost(error)}
@@ -412,3 +422,5 @@ function drawBowl(now){
 
 state('idle');
 if(document.hidden)visibility();
+// The bowl is made ready behind the title page.
+if(!document.hidden)requestAnimationFrame(()=>setTimeout(prepareScene));

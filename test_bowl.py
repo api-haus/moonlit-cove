@@ -120,7 +120,7 @@ def desktop(b,url):
     before=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");go();after=p.evaluate("[toys.size,session.seed,toys.all().map(id=>toys.get(id).kind).sort().join()]");check('your bowl comes back',before==after,(before[0],after[0]))
     # A shake may throw balls over the rim, so it comes after the count.
     p.click('[aria-label="Shake"]');p.wait_for_timeout(1700)
-    p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',41<=size()<=58 and p.evaluate('session.seed')!=before[1],size())
+    p.click('#rail [data-topic=Rest]');p.click('text=Put everything back');p.wait_for_timeout(1900);go();check('fresh after putting back',28<=size()<=48 and p.evaluate('session.seed')!=before[1],size())
     # Soap piles its foam up while it is there, and the foam goes once it is not.
     k=size();p.click('[aria-label="Add Soap"]');p.mouse.click(620,380);p.wait_for_timeout(1500);p.keyboard.press('Escape')
     check('soap goes in',size()==k+1 and p.evaluate("toys.all().some(id=>toys.get(id).kind===soapKind)"),size())

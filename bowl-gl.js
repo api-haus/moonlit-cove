@@ -3,7 +3,7 @@
 function bowlGL(gl){
  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))
   throw Error('Half-float render targets unavailable');
- const shaders=new Map();
+ const shaders=new Map(),proven=new Set();
  const vertex=`
  out vec2 uv;
  void main(){
@@ -13,17 +13,25 @@ function bowlGL(gl){
  // The same, behind everything that writes depth.
  const behind=vertex.replace('0.,1.)','.9999,1.)');
  const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+ // Programs are built one after another in the background. What a frame lacks
+ // goes first.
+ const waiting=[],lacking=new Set();
+ let building=0;
  function pass(body,vs=vertex){
   if(shaders.has(body))return shaders.get(body);
-  const program=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+body]]){
+  const shader={body,vs,program:null,uniforms:null};
+  shader.done=new Promise((built,failed)=>Object.assign(shader,{built,failed}));
+  shader.done.catch(()=>{});
+  shaders.set(body,shader);waiting.push(shader);return shader
+ }
+ function submit(shader){
+  const program=shader.program=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,shader.vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+shader.body]]){
    const s=gl.createShader(type);
    gl.shaderSource(s,header+src);gl.compileShader(s);
    gl.attachShader(program,s);gl.deleteShader(s)
   }
-  gl.linkProgram(program);
-  const result={program,uniforms:null};
-  shaders.set(body,result);return result
+  gl.linkProgram(program)
  }
  function reflect(shader){
   const {program}=shader;
@@ -38,21 +46,34 @@ function bowlGL(gl){
   }
   shader.uniforms=uniforms
  }
- // Submit all programs before asking for any results. On implementations
- // without parallel compilation, spread blocking queries across frames.
- async function ready(){
+ // Asking about a program stops the page until the driver gets to it, so a
+ // fence tells first when it has.
+ async function lane(){
   const ext=gl.getExtension('KHR_parallel_shader_compile');
-  const pending=[...shaders.values()].filter(s=>!s.uniforms);
-  while(pending.length){
-   await new Promise(resolve=>requestAnimationFrame(resolve));
-   if(gl.isContextLost())throw Error('WebGL context lost');
-   while(pending.length){
-    const shader=pending.at(-1);
-    if(ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR))break;
-    reflect(pending.pop());
-    if(!ext)break
-   }
-  }
+  building++;
+  for(let shader;shader=waiting.shift();)try{
+   submit(shader);
+   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   gl.flush();
+   do{
+    await new Promise(resolve=>setTimeout(resolve));
+    if(gl.isContextLost())throw Error('WebGL context lost')
+   }while(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED||ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR));
+   gl.deleteSync(fence);reflect(shader);shader.built()
+  }catch(error){shader.failed(error)}
+  building--
+ }
+ // Settles once all of these are built, which come before all others.
+ function ready(list=[...shaders.values()]){
+  const first=waiting.filter(s=>list.includes(s)),rest=waiting.filter(s=>!list.includes(s));
+  waiting.splice(0,waiting.length,...first,...rest);
+  while(building<4&&waiting.length)lane();
+  return Promise.all(list.map(s=>s.done))
+ }
+ // What was asked to draw since the last call and could not, once it can.
+ function lacked(){
+  const list=[...lacking];lacking.clear();
+  return list.length?ready(list):null
  }
  function texture(w,h,data=null,repeat=false,format='RGBA8'){
   const tex=gl.createTexture();
@@ -86,7 +107,9 @@ function bowlGL(gl){
    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,t.depth)
   }
-  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete light buffer');
+  // Asked once of each kind: the answer waits for all that was sent before.
+  if(!proven.has(format+depth)&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete light buffer');
+  proven.add(format+depth);
   return t
  }
  // Pictures of one size, drawn together.
@@ -107,9 +130,9 @@ function bowlGL(gl){
  }
  // Instances are strips of four corners, or triangles when told how many.
  function draw(shader,dest,params,instances,corners){
+  if(!shader.uniforms){lacking.add(shader);return}
   gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);
   gl.viewport(dest?.x??0,dest?.y??0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
-  if(!shader.uniforms)reflect(shader);
   gl.useProgram(shader.program);
   let unit=0;
   for(const {key,loc,type} of shader.uniforms){
@@ -130,5 +153,5 @@ function bowlGL(gl){
   else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,behind,layers,target,texture,sheet,draw,release,ready}
+ return {pass,behind,layers,target,texture,sheet,draw,release,ready,lacked,building:()=>building>0}
 }

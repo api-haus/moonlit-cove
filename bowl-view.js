@@ -292,7 +292,9 @@ async function createBowlView(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
  const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after);
- const [{n,grain}]=await Promise.all([prepareBowlMaps(),g.ready()]);
+ const [{n,grain}]=await Promise.all([prepareBowlMaps(),
+  // What is drawn once and kept, and the last step of every frame.
+  g.ready([...['cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish])]);
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
@@ -440,6 +442,7 @@ async function createBowlView(canvas){
  // bowl: {ids, pieces, poses, surface}, one entry each per piece, and the
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
+ // Gives a promise if something was not built yet, for when it is.
  function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
@@ -448,7 +451,7 @@ async function createBowlView(canvas){
   nextDraw=now+interval-Math.max(0,Math.min(interval*.5,now-nextDraw));
   lastDraw=now;
   // Hysteresis keeps the cost of reallocating targets off the hot path.
-  if(elapsed>0&&elapsed<500&&!still){
+  if(elapsed>0&&elapsed<500&&!still&&!g.building()){
    late=Math.max(0,late+(elapsed>interval*1.48?3:-1));
    stable=elapsed<interval*1.22?stable+1:0;
    if(late>22&&tier>0){tier--;late=stable=0}
@@ -887,7 +890,8 @@ async function createBowlView(canvas){
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
-  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[])
+  frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
+  return g.lacked()
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
@@ -898,31 +902,13 @@ async function createBowlView(canvas){
   const [x,y,z,r]=params.sphere.subarray(k,k+4),w=1-(s*y+c*z)*inv;
   return [.5+.5*x*scale/(bx*w),.5-.5*((z*s-y*c)*scale/(by*w)+s*inv*by*.9),.5*r*scale/w]
  }
- // One picture of each kind, drawn by the same shaders under the same light.
- // They sit in the bowl for a few frames, until the light has settled.
- function portraits(count,light){
-  const [bx,by]=waterSize(),cols=Math.ceil(Math.sqrt(count*bx/by)),rows=Math.ceil(count/cols);
-  const r=.4*Math.min(2*bx/cols,2*by/rows)*.9,ids=[...Array(count).keys()].map(i=>-1-i);
-  const pieces=ids.map((id,kind)=>({look:3*kind+7,kind,stone:0,tint:null,mark:kind===1?1:-1,dye:-1,glow:1}));
-  const poses=new Float32Array(ids.flatMap((id,i)=>[bx*.92*((2*(i%cols)+1)/cols-1),by*.92*((2*(i/cols|0)+1)/rows-1),r,0,0]));
-  const bowl={ids,pieces,poses,surface:new Float32Array(4*count).fill(0)};
-  for(let k=0;k<6;k++){nextDraw=0;render(1000+17*k,bowl,{seed:37,palette:makeBowlPalette(37)},light)}
-  const all=ids.map((id,i)=>{
-   const face=document.createElement('canvas'),c=face.getContext('2d'),[x,y,size]=locate(id);
-   const R=size*Math.min(canvas.width,canvas.height);
-   face.width=face.height=128;
-   c.beginPath();c.arc(64,64,62,0,2*Math.PI);c.clip();
-   c.drawImage(canvas,x*canvas.width-R,y*canvas.height-R,2*R,2*R,0,0,128,128);
-   return face
-  });
-  memory.follow([]);config='';lastDraw=lastLight=lastWater=undefined;nextDraw=0;params.clock=0;hour=undefined;
-  return all
- }
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
- async function dress(){
+ async function reach(){
   const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights'].map(name=>[name,(shader[name]||after[name])()]));
-  await g.ready();far=made;nextDraw=0;
+  await g.ready();far=made;nextDraw=0
+ }
+ async function dress(){
   const answer=await fetch('./textures/wear.avif');
   if(!answer.ok)return;
   const image=await createImageBitmap(await answer.blob());
@@ -930,8 +916,9 @@ async function createBowlView(canvas){
   scuff(image.width,image);image.close();
   sunlit=-1;lastDraw=undefined;nextDraw=0
  }
- const dressed=dress().catch(e=>console.warn(e));
- return {render,locate,portraits,dressed,
+
+ const dressed=Promise.all([reach(),dress()].map(p=>p.catch(e=>console.warn('Far or worn',e.message))));
+ return {render,locate,dressed,
   touch(...args){fluid?.touch(...args)},
   wake(){lastDraw=lastLight=undefined;nextDraw=0},
   // The piece seen at a spot, by id: the kernel's order may have changed since.

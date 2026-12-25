@@ -14,7 +14,7 @@ typedef struct {
  float weight,bounce,lowered,draw[3],homeX,homeY;
  double flipAt;
  U fieldSeed;
- float fieldStrength,reach;
+ float fieldStrength,reach,pole; // pole follows the polarity.
  float doze,roused,breath,lungs; // Asleep, seconds until then, share of a breath, breaths a second.
  float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget,bodyGain;
  Mode body,edge,grain;
@@ -70,11 +70,11 @@ static float cover(void){
  return sum;
 }
 // How far to stretch every radius. A crowd past 22 grows towards a full bowl,
-// where 64 pieces would cover 87% of the water side by side. They cannot, so
-// a few ride on top. Fewer pieces keep that size and leave water between them.
+// where all cover 76% of the water. Any more could not lie side by side. Fewer
+// pieces keep their size and leave water between them.
 static float crowding(float x,float y){
  float covered=cover();
- float most=.87f*4*x*y/covered,least=crowd*4*x*y;
+ float most=.76f*4*x*y/covered,least=crowd*4*x*y;
  least=(least>1?least:1)*girth*girth;
  return __builtin_sqrtf(most<least?most:least);
 }
@@ -626,6 +626,7 @@ static void poolStep(void){
    float dwell=rand1(&b->fieldSeed);
    b->flipAt=t+1.4+8*dwell*dwell;
   }
+  b->pole+=.02f*(b->polarity-b->pole);
   if(i==grabbed){
    // Held past the rim, it is lifted over.
    float nx,ny,d=past(px+grabX,py+grabY,&nx,&ny);
@@ -676,7 +677,9 @@ static void poolStep(void){
    x/=d;y/=d;
    float w=heavy(j)/(heavy(j)+heavy(i));
    if(polarity){
-    float pull=-polarity*.13f*b->fieldStrength*c->fieldStrength*s(1-(d-r)/reach);
+    // Poles turn over within a second, and what has met no longer pulls.
+    float pull=-b->pole*c->pole*.13f*b->fieldStrength*c->fieldStrength*s(1-(d-r)/reach);
+    if(pull>0)pull*=s((d-r)/.06f);
     b->dx+=w*pull*x;b->dy+=w*pull*y;
     c->dx-=(1-w)*pull*x;c->dy-=(1-w)*pull*y;
    }

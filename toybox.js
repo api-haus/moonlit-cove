@@ -10,9 +10,9 @@ const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitc
 // How large a piece is as what a feast makes of it, against how it was dealt.
 const festiveSize={Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
 const magnetKind=10,mostPieces=96;
-// How many pieces a new bowl gets. 58 crowd the water. Most bowls cover about 60
-// to 80% as much of it, with 41 to 51, and one in five holds more, up to 58.
-const bowlful=()=>Math.round(Math.random()<.2?51+7*Math.random():41+10*Math.random());
+// How many pieces a new bowl gets. Most cover half to two thirds of the water,
+// and one in eight is as full as it goes without them pushing each other about.
+const bowlful=()=>Math.round(Math.random()<.125?40+8*Math.random():28+10*Math.random());
 function createToybox({send,changed}){
  // Pieces sent and not yet heard back about, and pieces the kernel may still
  // report once after they were taken out.

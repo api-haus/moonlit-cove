@@ -7,7 +7,7 @@ with sync_playwright() as p:
  page=b.new_page()
  page.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
  for name in ('bowl-gl.js','radiance.js'):page.add_script_tag(path=name)
- result=page.evaluate('''()=>{
+ result=page.evaluate('''async()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
  const n=64,h=createRadiance(g,n);
  const shader=g.pass(`uniform float glass;void main(){
@@ -16,6 +16,7 @@ with sync_playwright() as p:
  if(abs(uv.x-.55)<.02&&abs(uv.y-.5)<.08)color=vec4(0,0,0,glass);
  }`);
  const params={swirl:g.texture(1,1),bounds:[1,1],extent:2,scope:[1,1],glass:0};
+ await g.ready();
  h.update(shader,params);
  const data=new Float32Array(4);
  // Readings stay on the 0 to 255 scale the bounds below were set in.
@@ -44,9 +45,10 @@ with sync_playwright() as p:
  page.add_script_tag(path="fluff-shading.js")
  page.add_script_tag(path="hair-shading.js")
  page.add_script_tag(path="bowl-shading.js")
- error,profiles=page.evaluate('''()=>{
+ error,profiles=page.evaluate('''async()=>{
  const gl=document.createElement('canvas').getContext('webgl2'),g=bowlGL(gl);
  const shaders=bowlShaders(g),programs=radiancePrograms(g);
+ await g.ready();
  const neutral=g.texture(1,1,new Uint8Array([128,128,128,128])),still=g.texture(1,1);
  function sample(n){
   const h=createRadiance(g,n,programs);

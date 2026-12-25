@@ -51,7 +51,11 @@ function place(t){
  }
 }
 let view,index=0;
-async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed}
+async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed;
+ const g=plainGL(gl);
+ filler={g,pass:g.pass(`void main(){float x=uv.x;for(int i=0;i<400;i++)x=sin(x*1.7+uv.y);color=vec4(x);}`),dest:g.target(1024,1024,'RGBA8')};
+ await g.ready()
+}
 function frame(quality){
  const t=index/60,[bx,by]=waterSize();place(t);
  if(index%6===0)view.touch(.7*bx*Math.sin(t*2.1),.62*by*Math.cos(t*1.7));
@@ -74,9 +78,6 @@ const tick=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;
 // slow its clock, and the same work would take longer the less there was.
 let filler;
 function fill(rounds){
- filler??={g:plainGL(gl)};
- filler.pass??=filler.g.pass(`void main(){float x=uv.x;for(int i=0;i<400;i++)x=sin(x*1.7+uv.y);color=vec4(x);}`);
- filler.dest??=filler.g.target(1024,1024,'RGBA8');
  for(let k=0;k<rounds;k++)filler.g.draw(filler.pass,filler.dest,{})
 }
 // Two frames in flight. With the GPU saturated its clocks stay up and the
