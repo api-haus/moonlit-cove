@@ -443,7 +443,7 @@ window.addEventListener('resize',()=>{
 });
 function wakeBowl(){if(!frame)frame=requestAnimationFrame(drawBowl)}
 // What the living took in of the sprinkles, by id.
-const grownBy=eaten=>eaten.forEach((many,id)=>toys.change([id],p=>({r:Math.min(.48,p.r*1.0015**many)}),'sprinkles',true));
+const grownBy=eaten=>eaten.forEach((many,id)=>toys.change([id],p=>({r:Math.min(Math.max(p.r,.48),p.r*1.0015**many)}),'sprinkles',true));
 function drawBowl(now){
  frame=0;
  if(mode!=='live'||document.hidden||!visualsOn||document.body.classList.contains('dark'))return;

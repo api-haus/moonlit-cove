@@ -11,8 +11,8 @@ const again=(hold,id,wait)=>{
  hold.due.set(id,now+wait);return true
 };
 // As large as a thing can be, it outgrows the world: the view widens and all
-// the rest dwindles.
-const mostR=.479,outgrown=by=>82*Math.log(by);
+// the rest dwindles. Where the way out ends, it grows itself, and fills the pond.
+const mostR=.479,outgrow=(r,by,widen)=>Math.min(Math.max(r,spanR),r*by*Math.exp(-widen(82*Math.log(by))/82));
 const dwindle=(id,by,{toys,key})=>{
  const rest=toys.all().filter(other=>other!==id&&toys.get(other).r>.0201);
  if(rest.length)toys.change(rest,q=>({r:q.r/by,born:q.born&&{...q.born,r:q.born.r/by}}),key,true);
@@ -55,7 +55,7 @@ function flow(){
  for(const [id,part] of into){
   const p=toys.get(id),owed=owes.get(id)??1,k=Math.cbrt(1+part/owed**3/p.r**3),own=Math.min(k,Math.max(1,mostR/(p.full||p.r))),over=k/own;
   sizes.set(id,p.r*own);
-  if(over>1){widen(outgrown(over));owes.set(id,owed*over)}
+  if(over>1){sizes.set(id,outgrow(p.r*own,over,widen));owes.set(id,owed*over)}
  }
  for(const m of unions.values())if(m.done<1||ended.includes(m))sizes.set(m.gone,Math.cbrt(m.left));
  for(const [id,d] of dyeing){
@@ -95,7 +95,7 @@ const gadgets={
    if(p.kind!==slimeKind&&neverIced.includes(p.kind))tell(p.kind===fluffKind?'Too fluffy to freeze.':p.kind===birdKind?'It shakes the ice off.':'Too slippery to freeze.');
    else toys.change([p.id],{ice:1},key,true)
   }},
- grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow. It never ends.',reach:.26,
+ grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow, in the end as large as the pond.',reach:.26,
   icon:'<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
   sweep(near,{toys,key,dt,widen}){
    // It keeps to one thing for as long as it is held.
@@ -103,7 +103,7 @@ const gadgets={
    if(!p)return;
    this.one=p.id;
    if((p.full||p.r)<mostR)return toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true);
-   widen(outgrown(Math.exp(.17*dt)));this.owed=(this.owed??0)+dt;
+   const r=outgrow(p.r,Math.exp(.17*dt),widen);if(r>p.r+1e-5)toys.change([p.id],{r},key,true);this.owed=(this.owed??0)+dt;
    if(!again(this,'rest',110))return;
    dwindle(p.id,Math.exp(.17*this.owed),{toys,key});this.owed=0
   }},

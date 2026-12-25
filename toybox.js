@@ -9,7 +9,8 @@
 // it was dealt, see stencils.js, and a null mix likewise, see mixing.js. loved is a mark of its own for each loved one,
 // or 0. flown is how many merges the flag has been through, see since in
 // merging.js. flownBy packs it.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,flown:0,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,char:null,loved:0,full:0,born:null};
+// The largest a piece gets: more than fills any pond.
+const spanR=1.6,plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,flown:0,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,char:null,loved:0,full:0,born:null};
 const nameOf=p=>p.name||kindName(p);
 const kindName=p=>titleOf(p)||materialName(p);
 const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return !mix?own:mix.kind===p.kind?own:p.kind===sweetBody&&mix.kind>=sweetFrom&&coated1(mix)?stuffOf(mix).name:stuffOf(mix).name+' '+own.toLowerCase()};
@@ -142,8 +143,8 @@ function createToybox({send,changed,day=()=>today}){
     const own=typeof patch==='function'?patch(p):patch,n={...p,...own};
     // Remade by hand, it is no longer the season's to change.
     if('kind' in own||'r' in own&&!('born' in own))n.born=null;
-    n.r=clip(n.r,.02,.48);
-    if(n.kind===birdKind)n.full=clip(n.r/birdSize(grown),.04,.48);
+    n.r=clip(n.r,.02,spanR);
+    if(n.kind===birdKind)n.full=clip(n.r/birdSize(grown),.04,spanR);
     return n
    }));
    const same=which.join();

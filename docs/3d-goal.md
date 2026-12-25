@@ -116,6 +116,15 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
   1. CUT-IN, 3.6 s: `portray` draws the bird alone, large. `cutin` lays it in a band over everything, clouds too. Lines and words are on a page layer above.
   2. DUST, from 5 to 13 s: `dust2` eats the solid from the feet up. 20,000 grains leave from one picture of it, each when its spot goes, along the way the bird rose.
   3. AFTER: about one grain in thirty stays. Each bird that has gone adds 120 faint grains to the far sky, kept in the browser for up to 40 birds.
+- **Giants** ([`gadgets.js`](../gadgets.js), [`bowl.h`](../bowl.h)). `outgrow` splits growth past 0.48 between the way out and the piece: the view widens as far as it can, and the piece takes the rest, up to `spanR`.
+
+  | Part | Rule |
+  | --- | --- |
+  | Radius in the kernel | Up to 76% of the pond covered, see `crowding` |
+  | Walls | `berth`: 0.98 the short way, r² / 0.98 the long way |
+  | Small pieces | `high`: they go in under the curve of a giant |
+  | Picture | Row 33 of the piece presses it flat. `pulled` applies it in every pass that draws a piece, its height or its contact |
+
 - **Merging** ([`merging.js`](../merging.js)). What moves is where each spot came from, not its colour, so any surface flows and stays sharp.
   1. IMPACT: the piece that stays as seen, on one equal-area disc. Its rim is one spot at the back, so nothing moves there. The smaller is a cap on the ball, at the side it came from.
   2. FLUID: `createBowlFlow`, the solver of the pool, 40 cells across, struck by three jets. 150 steps, shown in 2.5 s. Thick as chocolate: each step spreads the picture by a texel, so strands stay fat.

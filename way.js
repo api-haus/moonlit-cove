@@ -1,7 +1,7 @@
 // The way out: a slider down the side of the screen that only goes where one
 // has already been. Rolling on past there opens the rest. It moves as far as
 // one rolls and stops when one stops.
-//   roll(by)  go so far
+//   roll(by)  go so far. Gives back how much of it there was way for
 //   know(v)   it is known up to here
 function createWay({name,max,value,show,change,marks,explored}){
  const read=make('output'),row=make('div',{id:'way',class:'ui',role:'slider',tabindex:0,'aria-label':name,'aria-orientation':'vertical','aria-valuemin':0},
@@ -20,9 +20,9 @@ function createWay({name,max,value,show,change,marks,explored}){
   if(v!==sent){sent=v;change(v)}
  }
  function roll(by){
-  at=Math.max(0,Math.min(max,at+by));
+  const from=at;at=Math.max(0,Math.min(max,at+by));
   if(at>far){far=at;clearTimeout(telling);telling=setTimeout(()=>explored(far),400)}
-  put()
+  put();return at-from
  }
  // To where it is touched. Close to home or to the edge of what is known, right
  // to it.

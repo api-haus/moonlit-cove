@@ -79,15 +79,28 @@ static float crowding(float x,float y){
  least=(least>1?least:1)*girth*girth;
  return __builtin_sqrtf(most<least?most:least);
 }
-static float radius(int i){float r=given[i]*stretch;return r<.6f?r:.6f;}
+// Past .48 only what outgrew the world, and that goes on until it fills the pond.
+static float radius(int i){
+ float r=given[i]*stretch,most=given[i]>.48f?1.25f*given[i]:.6f;
+ return r<most?r:most;
+}
+// How far the middle of a piece can be from that of the pond. A giant is held by
+// the walls and pressed flat between them: .98 the short way, where half is 1,
+// and so much the longer the other.
+static float berth(float half,float r){
+ float wide=r<.98f?r:half>1?r*r/.98f:.98f;
+ return half-wide>.001f?half-wide:.001f;
+}
+// How high its middle is. What is small goes in under the curve of a giant.
+static float high(int i){float over=poses[i].r-.6f;return lift[i]+(over>0?1.6f*over:0);}
 // Preserve relative position on rotation without imparting velocity.
 void bounds(float x,float y){
  stretch=crowding(x,y);
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;
   float r=radius(i);
-  p->x*=(x-r)/(halfX-p->r);
-  p->y*=(y-r)/(halfY-p->r);
+  p->x*=berth(x,r)/berth(halfX,p->r);
+  p->y*=berth(y,r)/berth(halfY,p->r);
   p->r=r;
  }
  halfX=x;halfY=y;held=0;grabbed=-1;dragX=dragY=0;
@@ -540,15 +553,15 @@ static void uncrowd(void){
    FloatPose *p=poses+i;
    for(int j=i+1;j<beadCount;j++){
     FloatPose *q=poses+j;
-    float x=q->x-p->x,y=q->y-p->y,z=lift[j]-lift[i],r=p->r+q->r,d2=x*x+y*y+z*z;
+    float x=q->x-p->x,y=q->y-p->y,z=high(j)-high(i),r=p->r+q->r,d2=x*x+y*y+z*z;
     if(d2>=r*r||d2==0)continue;
     float d=__builtin_sqrtf(d2),w=heavy(j)/(heavy(i)+heavy(j)),push=.8f*(r-d)/d;
     p->x-=w*push*x;p->y-=w*push*y;lift[i]-=w*push*z;
     q->x+=(1-w)*push*x;q->y+=(1-w)*push*y;lift[j]+=(1-w)*push*z;
    }
    if(wood[i].out)continue;
-   p->x=bounded(p->x,p->r-halfX,halfX-p->r);
-   p->y=bounded(p->y,p->r-halfY,halfY-p->r);
+   p->x=bounded(p->x,-berth(halfX,p->r),berth(halfX,p->r));
+   p->y=bounded(p->y,-berth(halfY,p->r),berth(halfY,p->r));
    lift[i]=bounded(lift[i],0,.85f*p->r);
   }
  }
@@ -567,7 +580,7 @@ static void roam(int i,float ux,float uy){
    *vx+=.12f*more*nx;*vy+=.12f*more*ny;
   }
   if(living(i)&&!b->called&&i!=grabbed&&d>.047f&&outward){b->called=1;cry(i,__builtin_sqrtf(*vx**vx+*vy**vy));}
-  if(b->keen<=0&&d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
+  if(b->keen<=0&&d<-bounded(p->r,0,.8f)&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
   else if(b->keen>=0&&d>.094f+.8f*p->r){b->out=2;if(open1<.5f)plop(i,1);}
   return;
  }
@@ -643,14 +656,14 @@ static void poolStep(void){
    roams|=d<0;
    if(!b->out&&roams&&d>.047f)b->out=1;
    float far=b->out?2:0;
-   b->dx=followGrab(p->x,b->dx,px+grabX,halfX+far-p->r,b->mass);
-   b->dy=followGrab(p->y,b->dy,py+grabY,halfY+far-p->r,b->mass);
+   b->dx=followGrab(p->x,b->dx,px+grabX,far+berth(halfX,p->r),b->mass);
+   b->dy=followGrab(p->y,b->dy,py+grabY,far+berth(halfY,p->r),b->mass);
    aimed[i]=1;
    b->homeX=p->x;b->homeY=p->y;
   }else if(b->out);
   else if(b->still){
-   b->dx=followGrab(p->x,b->dx,b->homeX,halfX-p->r,.5f);
-   b->dy=followGrab(p->y,b->dy,b->homeY,halfY-p->r,.5f);
+   b->dx=followGrab(p->x,b->dx,b->homeX,berth(halfX,p->r),.5f);
+   b->dy=followGrab(p->y,b->dy,b->homeY,berth(halfY,p->r),.5f);
   }else{
    b->dx+=b->drag*(.018f*(b->drift*vx-b->dx*floorDrag+push*x)+.185f*b->drift*catchment*ux);
    b->dy+=b->drag*(.018f*(b->drift*vy-b->dy*floorDrag+push*y)+.185f*b->drift*catchment*uy);
@@ -686,7 +699,7 @@ static void poolStep(void){
    float x=q->x-p->x,y=q->y-p->y,d=__builtin_sqrtf(x*x+y*y),r=p->r+q->r;
    if(d==0)continue;
    // Where one rides over the other, they meet closer in plan.
-   float above=lift[j]-lift[i];
+   float above=high(j)-high(i);
    if(above)r=__builtin_sqrtf(r*r>above*above?r*r-above*above:0);
    int polarity=b->polarity*c->polarity;
    unsigned long long contact=1ull<<(j&63),*latch=&magneticLatch[i][j>>6];
@@ -737,7 +750,7 @@ static void poolStep(void){
   }
   for(int axis=0;axis<2&&!b->out;axis++){
    float *coord=axis?&p->y:&p->x,*velocity=axis?&b->dy:&b->dx;
-   float sign=*coord<0?-1:1,limit=(axis?halfY:halfX)-p->r;
+   float sign=*coord<0?-1:1,limit=berth(axis?halfY:halfX,p->r);
    if(*coord*sign<=limit)continue;
    *coord=sign*limit;
    float v=sign * (*velocity);

@@ -411,7 +411,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  knob.onpointermove=e=>{
   if(!knob.pull)return;
   const [,,shown,r]=knob.pull,[x,y]=water.locate(picked);
-  scaled('r',Math.max(.05,Math.min(.48,r*Math.max(12,Math.hypot(e.clientX-x,e.clientY-y)-8)/shown)),'size')
+  scaled('r',Math.max(.05,Math.min(Math.max(r,.48),r*Math.max(12,Math.hypot(e.clientX-x,e.clientY-y)-8)/shown)),'size')
  };
  knob.onpointerup=knob.onpointercancel=()=>{knob.pull=null};
  knob.onkeydown=e=>{

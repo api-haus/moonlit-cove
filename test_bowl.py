@@ -141,6 +141,10 @@ def desktop(b,url):
     sizes="[world.scale,...vast.map(id=>toys.get(id).r)]";before=p.evaluate(sizes);p.click('.kit [data-tool=grow]');x,y=p.evaluate("water.locate(vast[0]).slice(0,2)")
     p.mouse.move(x,y);p.mouse.down();p.wait_for_timeout(1800);p.mouse.up();p.wait_for_timeout(120);after=p.evaluate(sizes);p.keyboard.press('Control+z');p.wait_for_timeout(250);undone=p.evaluate(sizes)
     check('the grow ray goes on past the largest size',after[0]>8 and after[1]>.479 and after[2]<.115 and abs(undone[2]-.13)<.001 and abs(undone[1]-.47)<.001,(before,after,undone))
+    # Where the way out ends it grows itself, till it reaches from wall to wall.
+    p.evaluate("()=>{controls.set('scale',210)}");p.wait_for_timeout(300);x,y=p.evaluate("water.locate(vast[0]).slice(0,2)");wide="(()=>{const f=toys.frame(),i=f.ids.indexOf(vast[0]),r=f.poses[5*i+2];return [r,Math.max(...f.bounds??water.size()),Math.abs(f.poses[5*i]),Math.abs(f.poses[5*i+1]),toys.get(vast[0]).r]})()"
+    p.mouse.move(x,y);p.mouse.down();p.wait_for_function("toys.get(vast[0]).r>1.55",timeout=20000);p.wait_for_timeout(1200);full=p.evaluate(wide);p.mouse.up();p.wait_for_timeout(120);p.keyboard.press('Control+z');p.wait_for_timeout(300);back=p.evaluate("toys.get(vast[0]).r")
+    check('at the end of the way out it fills the pond, and one step undoes it',full[0]**2/.98>.93*full[1] and full[2]+full[0]**2/.98<full[1]+.003 and full[3]+.98<1.003 and abs(back-.47)<.001,(full,back))
     p.evaluate("()=>{controls.set('scale',0);toys.drop(vast)}");p.wait_for_timeout(200)
     p.click('.kit [data-tool=dry]');out=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').getBoundingClientRect().bottom-document.querySelector('#tray').getBoundingClientRect().top]")
     p.click('#tray .pull');p.wait_for_timeout(600);back=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').inert,getComputedStyle(document.querySelector('.kit')).visibility]")

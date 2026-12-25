@@ -103,6 +103,12 @@ function bowlShaders(g){
  // turned, and its eight nearest neighbours.
  uniform sampler2D pieces;
  vec4 sphere(int i){return texelFetch(pieces,ivec2(i,0),0);}
+ // Drawn out toward what it takes in, or pressed flat by the walls, as full as before.
+ vec3 pulled(int i,vec3 p){
+  vec4 t=texelFetch(pieces,ivec2(i,33),0);
+  vec3 o=p-sphere(i).xyz;
+  return p+1.45*vec3(mat2(t.xyyz)*o.xy,0.)-.45*(t.x+t.z)*o;
+ }
  vec4 finish(int i){return texelFetch(pieces,ivec2(i,1),0);}
  vec4 pigment(int i){return texelFetch(pieces,ivec2(i,2),0);}
  // How wide a piece is where it stands in the water, against its ball.
@@ -632,7 +638,7 @@ function bowlShaders(g){
   }
   vec3 e=normalize(vec3(0.,camera.yz)/camera.w-b.xyz),u=normalize(cross(vec3(0.,1.,0.),e)),v=cross(e,u);
   float a=float(side)*.5235988,t=ring[level];
-  p=b.xyz+(b.w*grow+border)*(sin(t)*(cos(a)*u+sin(a)*v)+cos(t)*e);
+  p=pulled(gl_InstanceID,b.xyz+(b.w*grow+border)*(sin(t)*(cos(a)*u+sin(a)*v)+cos(t)*e));
   return vec4(project(p),-.7*dot(p.yz+e.yz*b.w*lead,camera.yz)/max(bounds.x,bounds.y),1.);
  }`;
  // What each floating piece does to the surface: the light it blocks, its
@@ -659,7 +665,7 @@ function bowlShaders(g){
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   // A piece riding on others barely touches the water.
   piece=vec3(finish(gl_InstanceID).z,1.-smoothstep(.3,.9,b.z/b.w-.15),gl_InstanceID);
-  gl_Position=vec4((b.xy+uv*b.w*2.4*vec2(1.,foot.y))/bounds,0.,1.);
+  gl_Position=vec4((b.xy+pulled(gl_InstanceID,sphere(gl_InstanceID).xyz+vec3(uv*b.w*2.4*vec2(1.,foot.y),0.)).xy-sphere(gl_InstanceID).xy)/bounds,0.,1.);
  }`);
 
  // The same for pieces adrift past the rim, laid straight on the open water:
@@ -1042,12 +1048,7 @@ function bowlShaders(g){
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
- // Drawn out toward what it takes in, as full as before.
- vec3 twitched(vec3 p){
-  vec4 t=texelFetch(pieces,ivec2(bead,33),0);
-  vec3 o=p-b.xyz;
-  return p+1.45*vec3(mat2(t.xyyz)*o.xy,0.)-.45*(t.x+t.z)*o;
- }
+ vec3 twitched(vec3 p){return pulled(bead,p);}
  // What it wears goes in before it.
  vec3 tucked(vec3 p){return twitched(mix(p,b.xyz,texelFetch(pieces,ivec2(bead,33),0).w));}
  void place(int i){
@@ -2842,7 +2843,7 @@ function bowlShaders(g){
   vec2 way=vec2(dot(vec3(cos(f.y),sin(f.y),0.),U),dot(vec3(cos(f.y),sin(f.y),0.),V));
   form=vec4(f.x,normalize(way),0.);
   uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.5;
-  gl_Position=${ownOutline.map(k=>`f.x==${k}.`).join('||')}?vec4(2.):vec4(project(b.xyz+b.w*(uv.x*U+uv.y*V)),0.,1.);
+  gl_Position=${ownOutline.map(k=>`f.x==${k}.`).join('||')}?vec4(2.):vec4(project(pulled(gl_InstanceID,b.xyz+b.w*(uv.x*U+uv.y*V))),0.,1.);
  }`);
  // Then where each ray meets the heap, and the light there.
  const trace=g.pass(common+lighting+heaped+oily+`

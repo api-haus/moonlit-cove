@@ -56,7 +56,7 @@ function married(who,other,{way,came,how,ink}={}){
  const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),...ink?{ink}:{},how,much:ink?1:Math.min(.88,Math.max(.12,share)),way,came,
   seed:Math.random()*1e6|0,even:0,wither:0,under:base,within:ink||coated1(worn)?null:worn});
  impacts.set(mix,performance.now());
- return {r:Math.min(.48,Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
+ return {r:Math.min(Math.max(who.r,.48),Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
   hat:who.hat<1&&other.hat>=1?other.hat:who.hat,hair:who.hair<6&&other.hair>=6?other.hair:who.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
 }
 // Any fur in a mix, for who is drawn with a coat.

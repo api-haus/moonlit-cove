@@ -595,7 +595,10 @@ async function createBowlView(canvas){
   }
   for(let i=0;i<params.count;i++){
    const k=4*i,most=.3/Math.max(.3,Math.abs(pulls[k]+pulls[k+2]));
-   for(let c=0;c<4;c++)drawnOut[k+c]+=(pulls[k+c]*(c<3?most:1)-drawnOut[k+c])*(memory.fresh[i]||c>2?1:1-Math.exp(-pace/35))
+   // Too large for the short way across the pond, it spreads along the other.
+   const over=Math.max(1,poses[5*i+2]/.98),[a,b]=params.bounds.map(v=>v>1?over-1:1/over-1);
+   pulls[k]=pulls[k]*most+(a+.45*b)/.7975;pulls[k+1]*=most;pulls[k+2]=pulls[k+2]*most+(b+.45*a)/.7975;
+   for(let c=0;c<4;c++)drawnOut[k+c]+=(pulls[k+c]-drawnOut[k+c])*(memory.fresh[i]||c>2?1:1-Math.exp(-pace/35))
   }
   const waterHz=still?6:profile[4];
   if(!lastWater||now-lastWater>=1000/waterHz-1){
