@@ -66,6 +66,8 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 
 **287 days worth marking** lean the mix as well: visibility and awareness days, holidays of many peoples, the sky and its creatures. Each gathers for a few days, brings more of its own flags, stickers, colours and things, and lets go again while others come in. At least half of what is dealt is always left to the tides. The greater ones hang up lights in their colours. On quiet days of remembrance the bright ones step back and only small lights are added. **Year** names what is in the mix today. Press a day there to see its bowl now.
 
+**The coffee cup** keeps the picture from going dark when you leave it alone, and the display awake. It glows for as long as it does. It is the same as **Never** and **Yes** under **Rest**.
+
 **Tools** in the drawer. One hold is one step for **Undo**.
 
 | Tool | While held |

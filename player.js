@@ -78,6 +78,13 @@ function bare(on){
 }
 peek.onclick=()=>bare(!document.body.classList.contains('bare'));
 id('lights').onclick=sleep;
+// Coffee is the two settings under Rest that keep it from going dark, in one.
+const cup=id('coffee'),awake=()=>world.screen==='1';
+cup.onclick=()=>{
+ const on=!awake();
+ controls.set('screen',on?'1':'20');controls.set('awake',on?'yes':'no');
+ sandbox.tell(on?'Wide awake: it will not go dark.':'It goes dark again when left alone.')
+};
 id('sea').addEventListener('transitionend',e=>{
  if(e.target===id('sea')&&e.propertyName==='opacity'&&document.body.classList.contains('dark'))picture(false)
 });
@@ -342,7 +349,7 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),side:document.q
  else if(key==='purr')send({purr:purrDepth()});
  else if(key==='character')send({color:tint()});
  else if(key==='length')send({timer:seconds()});
- else if(key==='screen')reveal();
+ else if(key==='screen'){cup.setAttribute('aria-pressed',awake());reveal()}
  else if(key==='awake'){if(value==='yes')keep();else freeScreen()}
  else{
   if(key==='scale')send({shore:surf()});

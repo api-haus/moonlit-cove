@@ -92,8 +92,17 @@ with sync_playwright() as pw:
     assert fast[0] == 8e6 and fast[1] == 2, sizes
     assert 1.6e6 < middling[0] <= 2e6 and middling[1] <= 3, sizes
     assert slow == [1e6, 1] and silent == [1e6, 1], sizes
+    # Coffee keeps it awake, shows it once the tools have faded, and is remembered.
+    lit = lambda: page.evaluate("[coffee.getAttribute('aria-pressed'),world.screen,getComputedStyle(quick).opacity,getComputedStyle(peek).visibility]")
+    page.evaluate("coffee.click()")
+    page.wait_for_function("document.body.classList.contains('dim')", timeout=15000)
+    page.wait_for_timeout(700)
+    assert lit() == ['true', '1', '1', 'hidden'], lit()
     page.reload()
     assert far() == 150 and at() <= 150, (at(), far())
+    assert lit()[:2] == ['true', '1'], lit()
+    page.evaluate('coffee.click()')
+    assert lit()[:2] == ['false', '20'], lit()
     assert not errors, errors
     print('Wheel, keys, pinch, the way out and pixels passed')
     browser.close()
