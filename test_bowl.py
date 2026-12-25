@@ -1,5 +1,5 @@
 """Every gesture in the bowl, by mouse and by finger, on the real page."""
-import json, sys
+import json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -187,12 +187,46 @@ def phone(b,url):
     check('phone page fits',p.evaluate('document.documentElement.scrollWidth')<=390 and not e,e[:3])
     c.close()
 
+def stickers(b,url):
+    c=b.new_context(viewport=dict(width=1280,height=800));p=c.new_page();e=[]
+    p.set_default_timeout(8000);p.on('pageerror',lambda x:e.append(x.stack or str(x)))
+    def go():
+        p.goto(url);p.click('#action');p.wait_for_function("document.body.classList.contains('lagoon')",timeout=30000);p.wait_for_timeout(900)
+    go();p.evaluate("()=>{toys.drop(toys.all());window.two=toys.add([{kind:7,x:-.4,y:0,r:.24,ice:-1,layers:[]},{kind:11,x:.4,y:0,r:.24,ice:-1,layers:[],hat:-2,hair:-2}])}");p.wait_for_timeout(900)
+    p.click('#tray [title=Stickers]');p.wait_for_timeout(500)
+    shown=lambda:p.locator('.sheet button').all_inner_texts()
+    everything=len(shown())
+    p.fill('[aria-label="Search stickers"]','cat');found=shown();p.fill('[aria-label="Search stickers"]','');p.click('.labels >> text=animals');sorted1=shown();p.click('.labels >> text=animals')
+    check('stickers are found by name and by label','Cat' in found and len(found)<6 and 'Paw' in sorted1 and 'Cupcake' not in sorted1 and len(shown())==everything>30,(found,sorted1))
+    # At hand: named, labelled, stuck by a tap.
+    p.click('.sheet [title=Heart]');p.fill('[aria-label="Sticker name"]','Big love');p.fill('[aria-label="Sticker labels"]','Love, mine too');p.wait_for_timeout(100)
+    spot=lambda i,dx=0,dy=0:p.evaluate("([i,dx,dy])=>{const [x,y,r]=water.locate(two[i]);return [x+dx*r,y+dy*r]}",[i,dx,dy])
+    layers=lambda i:p.evaluate("i=>toys.get(two[i]).layers??[]",i)
+    p.mouse.click(*spot(0));p.wait_for_function("(toys.get(two[0]).layers??[]).length===1");check('a tap sticks the one at hand',len(layers(0))==1,layers(0))
+    p.click('.stickers [title=Done]');p.fill('[aria-label="Search stickers"]','mine too');check('its new name and labels find it',shown()==['Big love'],shown());p.fill('[aria-label="Search stickers"]','')
+    # Pulled onto a slime, sized by the wheel on the way.
+    q=p.locator('.sheet [title=Cat]').bounding_box();p.mouse.move(q['x']+30,q['y']+30);p.mouse.down();p.mouse.move(q['x']+30,q['y']-10,steps=3);x,y=spot(1,.3,.45);p.mouse.move(x,y,steps=4);p.mouse.wheel(0,-300);p.wait_for_timeout(500)
+    trying=layers(1);p.mouse.up();p.wait_for_function("(toys.get(two[1]).layers??[]).length===1");l=layers(1)[0]
+    check('a sticker pulled from the drawer stays where it is let go',trying==[] and l['size']>.45 and l['across']>0 and l['up']<0,l)
+    p.keyboard.press('Control+z');p.wait_for_timeout(300);check('and is one step back',layers(1)==[] and len(layers(0))==1)
+    # One of the player's own, from the card of a piece.
+    x,y=spot(0,.0,.8);p.mouse.click(x,y);p.wait_for_timeout(300);p.click('#card .layers button >> nth=0');p.click('#card [title="Keep in the sticker drawer"]');check('a card puts the drawer away',p.evaluate("!document.body.dataset.drawer"));own=p.evaluate("shelf.get('stickers').own.length")
+    go();p.click('#tray [title=Stickers]');p.wait_for_timeout(500);kept=shown()
+    check('names and own stickers are kept',own==1 and 'Big love' in kept and len(kept)==everything+1 and not e,(own,len(kept),e[:2]))
+    p.click('.sheet button >> nth=0');p.click('.stickers [title="Throw this sticker away"]');check('an own sticker can go',len(shown())==everything)
+    for size in [(390,844),(844,390),(640,900)]:
+        p.set_viewport_size(dict(width=size[0],height=size[1]));p.wait_for_timeout(500)
+        box=p.evaluate("(()=>{const d=document.querySelector('.stickers').getBoundingClientRect(),s=document.querySelector('.sheet button').getBoundingClientRect();return [d.left>=0,d.right<=innerWidth,d.top>=0,s.bottom<=d.bottom+1,document.documentElement.scrollWidth<=innerWidth]})()");check('the drawer fits %d x %d'%size,all(box),box)
+        if os.environ.get('LOOK'):p.screenshot(path=os.environ['LOOK']+'%d.png'%size[0])
+    c.close()
+
 with sync_playwright() as pw:
     exe=next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'),None)
     b=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--mute-audio']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
     resizing(b,url)
     desktop(b,url)
     phone(b,url)
+    stickers(b,url)
     b.close()
 assert not bad,bad
 print('Every gesture passed')

@@ -207,7 +207,7 @@ function hairShaders(g,surface,placed,gelled,heaped1){
   c=c*(1.-.7*fresnel)+room*fresnel*.8+window(mirror1,.05)*(fresnel+.05);
   c+=key.rgb*.7*pow(max(0.,dot(n,normalize(lampward-ahead))),70.);
   // It runs into the head without a seam.
-  color=vec4(stored(c),cover*smoothstep(-.01,.07,head(p)));
+  color=shown(c,cover*smoothstep(-.01,.07,head(p)));
  }`,rooted);
  // Hair stands clear of the clouds and the foam. See stand.
  const tresses=g.pass(combed+`

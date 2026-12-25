@@ -88,7 +88,7 @@ function bathShaders(g,{common,surface,worn,outline}){
   c=mix(c,c*c/(.25+c)*1.15+near*.2*col,wet*.8);
   float fizz=smoothstep(.5,.72,texture(grain,n.xy*1.9+vec2(.09,-.07)*clock).r*.55+texture(grain,n.yx*4.3-vec2(.05,.11)*clock).g*.4+.28*exp(-sq((lap+.05)*9.)));
   c=mix(c,(key.rgb*.5+near+room)*mix(vec3(.95),col,.3),fizz*exp(-sq((lap+.02)*6.)));
-  color=vec4(stored(c),cover);
+  color=shown(c,cover);
  }`,outline('','','1.05'));
  return {seep,bleed,bombs}
 }

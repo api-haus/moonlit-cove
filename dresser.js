@@ -1,13 +1,10 @@
 // The layers of the picked piece, on its card: what lies on what, and the
 // pattern or emblem, colours, part and place of the one being worked on.
 //
-// edit(list, key) puts a new list of layers on what is being changed.
-function createDresser({edit}){
+// edit(list, key) puts a new list of layers on what is being changed, and
+// collect(layer) takes one into the drawer of stickers.
+function createDresser({edit,collect}){
  let list=[],kind=0,at=-1,ink=0;
- const art=({stencil,colours})=>`<svg class="art" viewBox="0 0 24 24" aria-hidden="true">${stencils[stencil].art.map((path,i)=>{
-  const [,wide,line]=/^(?:~([\d.]+) )?(.*)$/.exec(path);
-  return `<path d="${line}" ${wide?`style="stroke:${colours[i]};stroke-width:${wide}"`:`style="fill:${colours[i]};stroke:none"`}/>`
- }).join('')}</svg>`;
  const change=(patch,key)=>edit(list.map((layer,i)=>i===at?{...layer,...patch}:layer),key);
  const inks=()=>stencils[list[at].stencil].art.length;
  const strip=make('div',{class:'tiles layers'}),editor=make('div',{class:'layer',hidden:true});
@@ -20,6 +17,7 @@ function createDresser({edit}){
  const down=tool('Move it under','<path d="M12 5v14M6 13l6 6 6-6"/>',()=>move(-1)),up=tool('Move it over','<path d="M12 19V5M6 11l6-6 6 6"/>',()=>move(1));
  const again=tool('Copy this layer','<rect x="4" y="4" width="11" height="11" rx="3"/><path d="M9 19h7a4 4 0 0 0 4-4V8"/>',()=>{const next=[...list];next.splice(at+1,0,list[at]);at++;edit(next)});
  const bin=tool('Remove this layer','<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',()=>{const next=list.filter((_,i)=>i!==at);at=Math.min(at,next.length-1);edit(next)});
+ const save=tool('Keep in the sticker drawer','<path d="M20 12V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5ZM12 20c0-5 3-8 8-8"/>',()=>collect(list[at]));
  // Stencils, by how many colours they take.
  const groups=['One colour','Two colours','Three colours'].map((title,n)=>{
   const tiles=make('div',{class:'tiles stencils'},...stencils.flatMap(({name,art:paths},stencil)=>{
@@ -38,7 +36,7 @@ function createDresser({edit}){
  const parts=make('div');
  const percent=v=>Math.round(v)+'%',bars={};
  const bar=(field,by,options)=>(bars[field]={by,...createBar({id:'layer-'+field,value:options.min,change:v=>change({[field]:v/by},'layer-'+field),...options})}).row;
- editor.append(make('div',{class:'group'},down,up,again,bin),...groups.flat(),make('h3',{},'Its colours'),wells,dots,finish.row,parts,spread.row,
+ editor.append(make('div',{class:'group'},down,up,again,save,bin),...groups.flat(),make('h3',{},'Its colours'),wells,dots,finish.row,parts,spread.row,
   bar('size',100,{name:'Scale',min:0,max:100,show:percent,home:50}),
   bar('turn',1,{name:'Turn',min:-180,max:180,step:5,show:v=>v+'°',home:0}),
   bar('across',100,{name:'Across',min:-100,max:100,show:percent,home:0}),
@@ -50,12 +48,12 @@ function createDresser({edit}){
  }});
  let shownKind=-1;
  function draw(){
-  strip.replaceChildren(...list.map((layer,i)=>make('button',{title:stencils[layer.stencil].name,'aria-label':'Layer '+(i+1)+': '+stencils[layer.stencil].name,'aria-pressed':String(i===at),innerHTML:art(layer),onclick(){at=i===at?-1:i;ink=0;draw()}})),...(list.length<mostLayers?[add]:[]));
+  strip.replaceChildren(...list.map((layer,i)=>make('button',{title:stencils[layer.stencil].name,'aria-label':'Layer '+(i+1)+': '+stencils[layer.stencil].name,'aria-pressed':String(i===at),innerHTML:layerArt(layer),onclick(){at=i===at?-1:i;ink=0;draw()}})),...(list.length<mostLayers?[add]:[]));
   const layer=list[at];
   editor.hidden=!layer;
   if(!layer)return;
-  down.disabled=at===0;up.disabled=at===list.length-1;again.disabled=list.length>=mostLayers;
-  for(const [,tiles] of groups)for(const b of tiles.children){b.innerHTML=art({...layer,stencil:b.stencil});b.setAttribute('aria-pressed',String(b.stencil===layer.stencil))}
+  down.disabled=at===0;up.disabled=at===list.length-1;again.disabled=list.length>=mostLayers;save.hidden=layer.stencil<firstEmblem;
+  for(const [,tiles] of groups)for(const b of tiles.children){b.innerHTML=layerArt({...layer,stencil:b.stencil});b.setAttribute('aria-pressed',String(b.stencil===layer.stencil))}
   [...wells.children].forEach((b,i)=>{b.hidden=i>=inks();b.style.setProperty('--dot',layer.colours[i]);b.setAttribute('aria-checked',String(i===ink))});
   any.value=layer.colours[ink];
   finish.set(layer.stuck);spread.set(layer.spread);spread.row.hidden=layer.stencil<firstEmblem;

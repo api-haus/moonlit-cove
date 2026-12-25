@@ -317,7 +317,7 @@ async function createBowlView(canvas){
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[];
- const params={zoom:0,pull:0,laid1:1,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const params={zoom:0,asked:0,pull:0,laid1:1,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -965,14 +965,19 @@ async function createBowlView(canvas){
    gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
   }
   params.soft=2*dot;
-  params.first=0;
   const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs],laid1=row(16);
-  runs.forEach((n,i)=>{
-   if(n)g.draw(by[i%kindsApart],scene,params,n,30);
-   if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,scene,params,n,6);
-   if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,scene,params,n,30);
-   params.first+=n
-  });
+  const lay=(to,asked)=>{
+   params.first=0;params.asked=asked;
+   runs.forEach((n,i)=>{
+    if(n)g.draw(by[i%kindsApart],to,params,n,30);
+    if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
+    if(!asked&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,to,params,n,30);
+    params.first+=n
+   });
+   params.asked=0
+  };
+  lay(scene,0);
+  answer(lay,pieces);
   if(params.raised&&params.zoom<1.6)g.draw(shader.iron,scene,params,1,792);
   gl.disable(gl.DEPTH_TEST);
   if(params.tall){
@@ -996,6 +1001,30 @@ async function createBowlView(canvas){
   frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
   meter.end();
   return g.lacked()
+ }
+ // What lies under a spot of the canvas, for whoever asks: the pieces are drawn
+ // once more, a few pixels of them, and each says where on it that is. The
+ // answer is fetched a frame or two later, when it is ready.
+ const asks=[],wide1=9;let peep,due=null;
+ function answer(lay,pieces){
+  if(due){
+   if(gl.clientWaitSync(due.sync,0,0)===gl.TIMEOUT_EXPIRED)return;
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,peep.data);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteSync(due.sync);
+   const mid=wide1>>1,cell=(x,y)=>peep.data.subarray(4*(y*wide1+x)),[across,up,code]=cell(mid,mid),of=Math.floor(code),same=[mid+3,mid-3].map(y=>cell(mid,y)).map(c=>seatOf(...Math.floor(c[2])===of?c:[across,up]));
+   const part=Math.round(4*(code-of)),id=due.ids[of-1],kind=due.kinds[of-1];
+   due.done(of>0&&id!==undefined?{id,across,up,part:kind in partsOf?part:0,turn:uprightTurn(seatOf(across,up),...same)}:null);due=null
+  }
+  const ask=asks.shift();
+  if(!ask)return;
+  if(!peep){
+   peep={...g.target(wide1,wide1,'RGBA16F'),buffer:gl.createBuffer(),data:new Float32Array(4*wide1*wide1)};
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);gl.bufferData(gl.PIXEL_PACK_BUFFER,peep.data.byteLength,gl.STREAM_READ)
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.bindFramebuffer(gl.FRAMEBUFFER,peep.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  lay({fb:peep.fb,x:(wide1>>1)-Math.floor(ask.x*scene.w),y:(wide1>>1)-Math.floor((1-ask.y)*scene.h),w:scene.w,h:scene.h},1);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,peep.fb);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,peep.buffer);
+  gl.readPixels(0,0,wide1,wide1,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+  due={done:ask.done,ids:[...drawn],kinds:pieces.map(p=>p.kind),sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)};gl.flush()
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
  // in shares of the shorter side.
@@ -1023,6 +1052,7 @@ async function createBowlView(canvas){
 
  const dressed=Promise.all([reach(),dress()].map(p=>p.catch(e=>console.warn('Far or worn',e.message))));
  return {render,locate,dressed,
+  spot:(x,y)=>new Promise(done=>asks.push({x,y,done})),
   touch(...args){fluid?.touch(...args)},
   get camera(){return params.camera},
   // Where a tool points, and which: see gadgets.js. Nothing for none.

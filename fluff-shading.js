@@ -113,7 +113,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
     float bent=dot(pull,pull),crop=(1.-.3*clamp(-dot(swing,n),0.,1.))*inversesqrt(1.+.3*bent);
     pull*=inversesqrt(1.+.6*bent);
     zone=ear>.5?2:1;
-    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=hued(ear>.5?vec3(0.,.8,.5):r);
+    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=hued(r);
     // Cropped about the face.
     if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));
     // One step slices through hairs. It sees them drawn out along the slice, or
@@ -218,7 +218,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
   vec3 c=sum/cover;
   float under=smoothstep(.02,-.05,mid.z);
   c=mix(c,c*.5+diffuse(mid.xy)*.35*one,under);
-  color=vec4(stored(c),cover);
+  color=shown(c,cover);
  }`,stands(.36,'shade.a==1.||shade.a==2.?1.5:shade.a==3.?1.4:1.26'));
  return {pelt,fluffs}
 }

@@ -84,7 +84,12 @@ const emblems=[
  {name:'Wheelchair',fond:'everyone getting in',art:['~2.300 M9 8.500v6.500h6.200l3 6H21M9 11h5','M6.8 4A2.2 2.2 0 1 1 11.2 4A2.2 2.2 0 1 1 6.8 4ZM17.8 9.2C13.3 6.2 14.5 3.2 17.8 5C21.1 3.2 22.3 6.2 17.8 9.2Z','~2.100 M6.400 11.600a5.700 5.700 0 1 0 8 7.200']},
  {name:'Cup',fond:'a warm cup',art:['M3.500 9h14v5.500a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6Z','~2.200 M17.500 11h1a2.700 2.700 0 0 1 0 5.400H17M3 22.500h15','~1.700 M8 6.500c-1.600-2 1.600-2.500 0-4.700M13 6.500c-1.600-2 1.600-2.500 0-4.700']}
 ];
-const stencils=[...patterns,...emblems],firstEmblem=patterns.length,mostLayers=6;
+const stencils=[...patterns,...emblems],firstEmblem=patterns.length,mostLayers=16;
+// A layer as a drawing.
+const layerArt=({stencil,colours})=>`<svg class="art" viewBox="0 0 24 24" aria-hidden="true">${stencils[stencil].art.map((path,i)=>{
+ const [,wide,line]=/^(?:~([\d.]+) )?(.*)$/.exec(path);
+ return `<path d="${line}" ${wide?`style="stroke:${colours[i]};stroke-width:${wide}"`:`style="fill:${colours[i]};stroke:none"`}/>`
+}).join('')}</svg>`;
 // What the other parts of a piece are called, where it has any.
 const partsOf={11:['Hair','Hat'],15:['Ribbon'],16:['Cap'],17:['Stalk'],22:['Cup'],24:['Ears']};
 const plainLayer={stencil:0,colours:['#ff5fa8','#ffd84a','#4ad8ff'],part:0,stuck:0,spread:0,size:.5,turn:0,across:0,up:0};

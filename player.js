@@ -313,6 +313,8 @@ const water={
   return bowlPointer(w*flat(e.clientX,innerWidth),h*flat(e.clientY,innerHeight),[w,h],scene?.camera)
  },
  pick:(x,y)=>scene?.pick(x,y)??null,
+ // Which piece, which part of it, and where on it, is seen at a spot of the page.
+ spot:async(x,y)=>scene?.spot(x/innerWidth,y/innerHeight)??null,
  // The nearest place in the pool.
  within:at=>waterSize().map((w,i)=>Math.max(-w,Math.min(w,at[i]))),
  stir(x,y,down){if(down)scene?.touch(...water.within([x,y]));else scene?.touch();send({stir:[x,y,down]})},
@@ -358,7 +360,11 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),side:document.q
  }
  keepWorld()
 }});
-const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,playing:()=>mode==='live'&&visualsOn,keep:(...one)=>album.keep(...one)});
+const shelf={
+ get(key){try{return JSON.parse(localStorage.getItem('cove-'+key))}catch{return null}},
+ set(key,v){try{if(v==null)localStorage.removeItem('cove-'+key);else localStorage.setItem('cove-'+key,JSON.stringify(v))}catch{}}
+};
+const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,shelf,playing:()=>mode==='live'&&visualsOn,keep:(...one)=>album.keep(...one)});
 setInterval(()=>{if(session&&mode==='live')toys.dress(season())},36e5);
 const busy=()=>controls.open!==null||sandbox.busy||sandbox.held;
 const stop=make('button',{class:'wide',onclick(){controls.show(null);end()}},'End playback');
@@ -366,10 +372,6 @@ controls.section('Rest').append(stop,make('button',{class:'wide',onclick(){forge
 
 // ---- What stays for next time. Settings once touched, and a bowl once
 // changed by hand. An untouched bowl is a new one every time.
-const shelf={
- get(key){try{return JSON.parse(localStorage.getItem('cove-'+key))}catch{return null}},
- set(key,v){try{if(v==null)localStorage.removeItem('cove-'+key);else localStorage.setItem('cove-'+key,JSON.stringify(v))}catch{}}
-};
 let worldTimer,bowlTimer;
 function keepWorld(){
  clearTimeout(worldTimer);

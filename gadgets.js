@@ -14,7 +14,7 @@ const sprinkled=['#ff5fa8','#ffd84a','#4ad8ff'];
 // Two pieces become one: as much stuff as both, the larger one's make, and what
 // each of them wore.
 function married(a,b){
- const layers=[...layersOf(a).slice(0,mostLayers/2),...layersOf(b).slice(0,mostLayers/2)],scheme=[a,b].map(schemeOf).find(s=>s>=0)??-2;
+ const layers=[...layersOf(a).slice(-mostLayers/2),...layersOf(b).slice(-mostLayers/2)],scheme=[a,b].map(schemeOf).find(s=>s>=0)??-2;
  const [one,two]=[a,b].map(p=>p.name||personOf(p)?.name||'');
  return {r:Math.cbrt(a.r**3+b.r**3),weight:(a.weight*a.r**3+b.weight*b.r**3)/(a.r**3+b.r**3),layers,scheme,
   hat:a.hat>=1?a.hat:b.hat,hair:a.hair>=6?a.hair:b.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
@@ -86,7 +86,7 @@ const gadgets={
    if(!again(this,p.id,1500+900*Math.random()))return;
    nudge(p.id,.1*x,.1*y,1);
    const own=layersOf(p),stencil=patterns.findIndex(s=>s.name==='Confetti');
-   toys.change([p.id],{r:Math.min(.48,p.r*1.03),layers:own.length<mostLayers&&!own.some(l=>l.stencil===stencil)?[...own,{...plainLayer,stencil,colours:sprinkled,size:.35}]:own},key,true)
+   toys.change([p.id],{r:Math.min(.48,p.r*1.03),layers:own.length<6&&!own.some(l=>l.stencil===stencil)?[...own,{...plainLayer,stencil,colours:sprinkled,size:.35}]:own},key,true)
   }}
 };
 const gadgetNames=Object.keys(gadgets);
