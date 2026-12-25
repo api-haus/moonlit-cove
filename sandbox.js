@@ -48,7 +48,7 @@ const bowls=[
 // keep(piece, picture) hears of every piece somebody has changed, once done.
 function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  let tool='hand',press=null,picked=null,scope='one',quiet;
- const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:rare<.235?bombKind:Math.random()*10|0;
+ const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:rare<.235?bombKind:rare<.241?birdKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
  function tell(text){
   say.textContent=text;say.classList.add('on');
@@ -56,7 +56,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  }
  // One in three stands out, half of those light and half heavy.
  const heft=(kind=Math.random(),much=Math.random())=>kind<.16?.32+.25*much:kind>.84?1.9+1.3*much:.86+.3*much;
- const newcomer=(kind,x,y)=>({...sweetBall(kind),x,y,r:(kind===slimeKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
+ const newcomer=(kind,x,y)=>({...sweetBall(kind),x,y,r:(kind===slimeKind?2.6:kind===birdKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
  function anywhere(){
   const [w,h]=water.size();
   const p=newcomer(Math.random()<.08?sweetTool+(3*Math.random()|0):anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85));

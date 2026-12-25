@@ -3,7 +3,7 @@
 //
 // A mix: {kind, stone, ink, much}, much from 0 to 1. A piece's own mix may be
 // null for what it was dealt, or 0 for none.
-const living=[slimeKind,fluffKind],alive=p=>living.includes(p.kind);
+const alive=p=>living.includes(p.kind);
 // Who leads when two become one: the living before what once lived, that
 // before things, and between equals the larger.
 const lively=p=>alive(p)?2:+(p.kind===specimenKind);
@@ -41,7 +41,7 @@ function married(who,other){
 }
 // How each kind takes the light: gloss, metal, its own light, softness.
 const surfaces=[[.3,0,0,0],[.35,0,0,0],[.35,0,0,0],[.4,0,0,0],[.3,0,0,0],[.8,0,.05,.3],[.5,0,0,.3],[.9,0,0,.1],[1,.25,0,0],[1.2,0,.2,0],[1,1,0,0],[1.3,0,.1,.5],[.5,0,.03,.6],[.4,0,.9,.2],[.5,0,.8,.2],[.35,0,0,0],[1,.75,0,0],[.35,0,0,.1],[.35,0,0,.2],[.08,0,0,0],[.05,0,0,0],[.1,0,.12,.1],[1.1,0,.12,.4],[.9,.5,0,.1],[0,0,0,1],[.05,0,0,.4],
- ...sweets.map(({sort})=>[[.8,0,0,1],[1.05,0,0,.5],[.2,0,0,.8]][sort])];
+ [.3,0,0,.3],...sweets.map(({sort})=>[[.8,0,0,1],[1.05,0,0,.5],[.2,0,0,.8]][sort])];
 const inkOf1=hex=>'vec3('+[1,3,5].map(c=>((parseInt(hex.slice(c,c+2),16)/255)**2.2*.95+.012).toFixed(4)).join()+')';
 const mixing=`
  const vec4 ways[${surfaces.length}]=vec4[${surfaces.length}](${surfaces.map(v=>`vec4(${v.map(n=>n.toFixed(2)).join()})`).join()});

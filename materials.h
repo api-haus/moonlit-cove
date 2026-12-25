@@ -1,7 +1,7 @@
 // Relative coefficients for the reduced model. These are voiced by ear,
 // with the mass order and finish informed by the named materials.
 enum { MAPLE, BLACKWOOD, COCOBOLO, GOLDEN_BURL, REDWOOD, JADE,
-       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, PUMPKIN, EGG, TOMBSTONE, MOAI, LEAF_LANTERN, DRINK, SPECIMEN, FLUFF, BATH_BOMB, MATERIAL_COUNT };
+       IVORY, CERAMIC, OBSIDIAN, FACETED_GLASS, MAGNET, SLIME, SOAP, GLOW, NIGHTLIGHT, GIFT, ORNAMENT, PUMPKIN, EGG, TOMBSTONE, MOAI, LEAF_LANTERN, DRINK, SPECIMEN, FLUFF, BATH_BOMB, BIRD, MATERIAL_COUNT };
 typedef struct {
  float mass, mobility, pitch, bandwidth, edge, bounce;
 } BeadMaterial;
@@ -33,4 +33,5 @@ static const BeadMaterial materials[MATERIAL_COUNT]={
  { .70f, 1.05f, 1.10f, 1.30f,  .60f,.34f}, // Specimen, a small living thing
  { .42f, 1.20f,  .72f, 2.40f,  .10f,.16f}, // Fluff
  { .60f, 1.02f,  .68f, 2.40f,  .16f,.14f}, // Bath bomb, pressed powder
+ { .50f, 1.12f,  .74f, 2.40f,  .10f,.16f}, // Bird, all feathers
 };

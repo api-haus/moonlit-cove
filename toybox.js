@@ -8,7 +8,7 @@
 // it", and a null tint keeps the material's own colour. Null layers are the ones
 // it was dealt, see stencils.js, and a null mix likewise, see mixing.js. loved is a mark of its own for each loved one,
 // or 0.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,born:null};
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,full:0,born:null};
 const nameOf=p=>p.name||kindName(p);
 const kindName=p=>titleOf(p)||materialName(p);
 const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return !mix?own:p.kind===sweetBody&&mix.kind>=sweetFrom&&coated1(mix)?stuffOf(mix).name:stuffOf(mix).name+' '+own.toLowerCase()};
@@ -17,7 +17,7 @@ const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??be
 const whole=piece=>({...plainPiece,...piece,...(piece.hat>5?{hat:-1,hair:piece.hat}:{})});
 const essence=({id,x,y,still,born,...own})=>JSON.stringify(own);
 // How large a piece is as what a feast makes of it, against how it was dealt.
-const festiveSize={'Bath bomb':look=>1.2+.4*((look*.4142+.3)%1),Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
+const festiveSize={'Bath bomb':look=>1.2+.4*((look*.4142+.3)%1),Bird:look=>2.5+.5*((look*.4142+.3)%1),Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
 const magnetKind=10,mostPieces=96;
 // How many pieces a new bowl gets. Most cover half to two thirds of the water,
 // and one in eight is as full as it goes without them pushing each other about.
@@ -28,6 +28,10 @@ function createToybox({send,changed,day=()=>today}){
  const known=new Map(),waiting=new Set(),leaving=new Map(),past=[];
  // How one of them would look, while somebody is still deciding.
  let trial=null;
+ // How far birds have grown up, as they do on the way out. full is how large
+ // one gets.
+ let grown=0;
+ const raised=p=>p.kind!==birdKind?p:p.full?{...p,r:p.full*birdSize(grown)}:{...p,full:p.r,r:p.r*birdSize(grown)};
  let ids=[],poses=new Float32Array(0),surface,naps,bounds,crowd=0,next=0,fizzed=0;
  const clip=(v,low,high)=>Math.max(low,Math.min(high,v));
  function where(id){
@@ -44,7 +48,7 @@ function createToybox({send,changed,day=()=>today}){
   if(past.length>200)past.shift()
  }
  function put(list){
-  const room=mostPieces-toys.size,fitting=list.slice(0,Math.max(0,room));
+  const room=mostPieces-toys.size,fitting=list.slice(0,Math.max(0,room)).map(raised);
   for(const piece of fitting){known.set(piece.id,piece);waiting.add(piece.id)}
   if(fitting.length)send({add:fitting});
   return fitting
@@ -61,8 +65,10 @@ function createToybox({send,changed,day=()=>today}){
  // so it is not a step to take back.
  function fizz(){
   const now=performance.now(),dt=Math.min(1,(now-fizzed)/1000);
-  if(dt<.5)return;
+  if(dt<.1)return;
   fizzed=now;
+  const young=[...known.values()].filter(p=>p.kind===birdKind&&!waiting.has(p.id)&&Math.abs(raised(p).r-p.r)>.003);
+  if(young.length)reshape(young.map(raised));
   const bombs=[...known.values()].filter(p=>p.kind===bombKind&&!waiting.has(p.id)).map(p=>({...p,r:p.r-dt*(.0012+.005*p.r)}));
   const spent=bombs.filter(p=>p.r<=.055);
   if(bombs.length>spent.length)reshape(bombs.filter(p=>p.r>.055));
@@ -75,6 +81,7 @@ function createToybox({send,changed,day=()=>today}){
   get:id=>known.get(id),where,
   all:()=>[...known.keys()],
   try(id,patch){const p=known.get(id);trial=p?{...p,...patch(p)}:null},
+  raise(zoom){grown=birdGrown(zoom)},
   // Everything the view needs for a frame, in the kernel's order.
   frame:()=>({ids,pieces:ids.map(id=>trial?.id===id?trial:known.get(id)??leaving.get(id)),poses,surface,naps,bounds}),
   // Snapshots from the kernel. A piece it no longer has is gone.
@@ -104,6 +111,8 @@ function createToybox({send,changed,day=()=>today}){
     known.set(id,{...plainPiece,id,look:Math.random()*997|0,day:day(),kind,r,charge,born:{kind,r}})
    });
    next=Math.max(next,from+beads.length);
+   // One bowl in fifteen has a bird in it.
+   if(beads.length&&Math.random()<1/15){const id=from+Math.floor(Math.random()*beads.length);if(known.get(id).kind<magnetKind)reshape([raised({...known.get(id),kind:birdKind,r:.38+.08*Math.random(),born:null})])}
    changed()
   },
   add(wishes,key){
@@ -129,6 +138,7 @@ function createToybox({send,changed,day=()=>today}){
     // Remade by hand, it is no longer the season's to change.
     if('kind' in own||'r' in own)n.born=null;
     n.r=clip(n.r,.05,.48);
+    if(n.kind===birdKind)n.full=clip(n.r/birdSize(grown),.12,.48);
     return n
    }));
    const same=which.join();

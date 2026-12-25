@@ -354,7 +354,7 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),side:document.q
  else if(key==='screen'){cup.setAttribute('aria-pressed',awake());reveal()}
  else if(key==='awake'){if(value==='yes')keep();else freeScreen()}
  else{
-  if(key==='scale')send({shore:surf()});
+  if(key==='scale'){toys.raise(value/10);send({shore:surf()})}
   if(key==='season'&&session)toys.dress(season());
   send({bowl:bowlTuning(),places:places()});scene?.wake();wakeBowl()
  }

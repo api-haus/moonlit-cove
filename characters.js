@@ -5,7 +5,7 @@ const givenNames='Mochi Papaya Pip Juniper Biscuit Plum Taro Momo Clementine Fer
 const tinted=(h,s,l)=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
 const people=new Map();
 function personOf({look,kind,day}){
- if(kind!==slimeKind&&kind!==fluffKind)return null;
+ if(!living.includes(kind))return null;
  const key=look+'/'+kind+'/'+day;
  if(people.has(key))return people.get(key);
  const roll=rolls(look,977),somebody=roll()<.75,[colour,hue]=fondHues[drawnOf(fondHues.map(h=>h[0]),roll(),day,'hue ')],h=(hue+14*roll()-7+360)%360;

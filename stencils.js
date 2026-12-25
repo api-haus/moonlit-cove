@@ -91,7 +91,7 @@ const layerArt=({stencil,colours})=>`<svg class="art" viewBox="0 0 24 24" aria-h
  return `<path d="${line}" ${wide?`style="stroke:${colours[i]};stroke-width:${wide}"`:`style="fill:${colours[i]};stroke:none"`}/>`
 }).join('')}</svg>`;
 // What the other parts of a piece are called, where it has any.
-const partsOf={11:['Hair','Hat'],15:['Ribbon'],16:['Cap'],17:['Stalk'],22:['Cup'],24:['Ears']};
+const partsOf={11:['Hair','Hat'],15:['Ribbon'],16:['Cap'],17:['Stalk'],22:['Cup'],24:['Ears'],26:['Wings']};
 const plainLayer={stencil:0,colours:['#ff5fa8','#ffd84a','#4ad8ff'],part:0,stuck:0,spread:0,size:.5,turn:0,across:0,up:0};
 // Colours that go together. Flags lend theirs as well.
 const palettes=[['#ff5fa8','#ffd84a','#4ad8ff'],['#ff7a59','#ffe3b3','#2f8f83'],['#8f6bff','#ffb3e6','#fff4e0'],['#13304a','#4ad8ff','#f6fbff'],['#ff3b3b','#fff4e0','#15131f'],['#7ed957','#fff06b','#ff8fc6'],
@@ -106,7 +106,7 @@ function dealtLayers(p){
  if(who)return who.layers;
  const key=look+'/'+kind+'/'+day;
  if(outfits.has(key))return outfits.get(key);
- const roll=rolls(look,101),list=[],colours=palettes[drawnOf(paletteNames,roll(),day,'palette ')],faces=[slimeKind,fluffKind].includes(kind),much=roll()/rising('dress',day,.85,1.25)*(kind===bombKind?.46:1),stuck=rising('stickers',day,.35,.8);
+ const roll=rolls(look,101),list=[],colours=palettes[drawnOf(paletteNames,roll(),day,'palette ')],faces=living.includes(kind),much=roll()/rising('dress',day,.85,1.25)*(kind===bombKind?.46:1),stuck=rising('stickers',day,.35,.8);
  const mixed=()=>{const at=Math.floor(roll()*3);return [0,1,2].map(i=>colours[(at+i)%3])};
  const lay=layer=>list.push({...plainLayer,colours:mixed(),turn:roll()<.5?0:Math.round(360*roll()-180),...layer});
  const pattern=()=>lay({stencil:1+drawnOf(patternNames,roll(),day,'pattern '),size:.35+.4*roll(),part:kind in partsOf&&roll()<.3?1:0,stuck:+(roll()<.4*stuck&&!faces)});

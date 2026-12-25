@@ -71,7 +71,8 @@ function vaporShaders(g,common,lighting){
  // of the water on a dark, rounded base, heaps up into lumps, is bright on its
  // crown and dim on its far side, and throws a shadow on what lies below.
  const vapors=()=>g.pass(common+lighting+ground+clearing+`
- uniform sampler2D stand,gloom;
+ uniform sampler2D stand,gloom,blaze;
+ uniform int nested;
  // Broad billows, crusted with round lumps that meet in creases.
  float heap1(vec2 p,float z){
   vec2 fold=texture(grain,p*.7+z*vec2(.12,-.08)).rg-.5;
@@ -113,6 +114,8 @@ function vaporShaders(g,common,lighting){
    float lit=.2+5.5*(n-puff(p+.05*sun1,run,z))+1.6*(n-.55)+3.*(here.b-texture(vapor,at+.05*sun1/spread).b);
    lit=clamp(lit+.5*rise,.0,1.25)*mix(.2,1.,smoothstep(-.1,.75,rise));
    vec3 c=key*lit*lit*1.25*open+sky1*(.45+.55*lit)+diffuse(p)*.4*(.3+.7*lit);
+   // A bird's fire burns on in it.
+   if(nested>0)c+=texture(blaze,at).rgb*(.35+.9*lit);
    a*=mix(.5,.55,off);
    sum+=clear*a*c;clear*=1.-a;
   }

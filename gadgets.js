@@ -16,7 +16,7 @@ const gadgets={
   icon:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 7l-2.500-2M12 7l2.500-2M12 17l-2.500 2M12 17l2.500 2"/>',
   touch(p,dt,way,far,{toys,key,tell}){
    if(p.ice>0)return;
-   if(p.kind!==slimeKind&&neverIced.includes(p.kind))tell(p.kind===fluffKind?'Too fluffy to freeze.':'Too slippery to freeze.');
+   if(p.kind!==slimeKind&&neverIced.includes(p.kind))tell(p.kind===fluffKind?'Too fluffy to freeze.':p.kind===birdKind?'It shakes the ice off.':'Too slippery to freeze.');
    else toys.change([p.id],{ice:1},key,true)
   }},
  grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow.',reach:.26,
@@ -74,7 +74,7 @@ const gadgets={
  feed:{name:'Sprinkles',label:'Sprinkles',tip:'Slimes and fluffs love them.',reach:.4,
   icon:'<path d="M8 3h8v4H8ZM7 7h10l1 14H6Z"/><path d="M10 11l1.500 1M14 10.500l-1 1.500M10 16l1.500-1M14 15l1 1.500"/>',
   touch(p,dt,[x,y],far,{toys,key,nudge}){
-   if(![slimeKind,fluffKind].includes(p.kind))return;
+   if(!alive(p))return;
    nudge(p.id,-.5*dt*x,-.5*dt*y);
    if(!again(this,p.id,1500+900*Math.random()))return;
    nudge(p.id,.1*x,.1*y,1);

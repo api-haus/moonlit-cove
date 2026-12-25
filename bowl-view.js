@@ -154,12 +154,12 @@ function heavens(night,hour,clock){
 // Wood, polished balls, marbles, cut stones, slimes, soap and what glows are drawn by
 // programs of their own. Deal the order out in layers, each in turn, so that whatever
 // overlaps still goes from the back to the front. Returns how many each layer holds.
-const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15,16],kindsApart=17;
-const outlined=new Set([7,9,10,11,12,13,14,15]);
+const sorts=[0,0,0,0,0,1,1,2,1,3,1,4,5,6,6,7,8,9,10,11,12,12,13,14,15,16,17],kindsApart=18;
+const outlined=new Set([7,9,10,11,12,13,14,15,17]);
 function layPieces(sphere,finish,order,count,[,s,c]){
  const layers=[],placed=[];
  for(let k=0;k<count;k++){
-  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3]*(sort===4||sort===15?1.35:1);
+  const i=order[4*k],a=4*i,sort=sorts[finish[a]],x=sphere[a],y=sphere[a+2]*s-sphere[a+1]*c,r=sphere[a+3]*(sort===17?1.6:sort===4||sort===15?1.35:1);
   let level=0;
   for(const p of placed)if(p.level>=level&&Math.hypot(p.x-x,p.y-y)<1.2*(p.r+r))level=p.level;
   while(level%kindsApart!==sort)level++;
@@ -313,8 +313,8 @@ async function createBowlView(canvas){
  // leans over it, the order of drawing, the place of its card, eight for cut
  // stones, how far it moves before its light is seen, and two for what a slime
  // has swallowed, the colours it wears, and how
- // fast it stains the water.
- const rows=31,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // fast it stains the water. Last the birds: which they are, and how large.
+ const rows=32,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[];
@@ -368,6 +368,7 @@ async function createBowlView(canvas){
  const ice=createFloes(18),laden=memory.hold(1),crowns=memory.hold(3),thaw=memory.hold(1),chill=memory.hold(1),rest=memory.hold(2);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
+ params.nests=new Float32Array(16);params.nested=0;params.spread=[1,1];params.blaze=g.target(4,4);const birdRow=row(31);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -593,6 +594,7 @@ async function createBowlView(canvas){
   const rolled=tumble(poses,moving,fluid,pieces);
   // The age of the light on screen, on average: its solve, its stay and its blend.
   const late1=(profile[2]<60?1:6.3)*interval*.001;
+  let nested=0;
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
    const piece=pieces[i],{kind,tint}=piece,base=parseInt(colourOf(piece).slice(1),16);
@@ -726,6 +728,12 @@ async function createBowlView(canvas){
     }
     if(kind===pumpkinKind||kind===lanternKind)look[k+3]=piece.glow*hang[4]*(kind===lanternKind?.55:.95)*(night?1:.45+.4*dusk)
    }
+   if(kind===birdKind){
+    const own=[...stones.subarray(k,k+2)],pose=birdPose(piece,params.clock,moving,birdGrown(params.zoom));
+    for(let n=0;n<8;n++)stones.set(pose.subarray(4*n,4*n+4),crowd*4*n+k);
+    stones.set(own.map(v=>.6*v),k);
+    if(nested<4)birdRow.set([i,r],4*nested++)
+   }
    if(kind===giftKind){
     // It tips with the swell, and its bow swings behind on a spring.
     const own=38*i,hang=sway.subarray(own,own+38);
@@ -762,7 +770,7 @@ async function createBowlView(canvas){
    }
   }
   for(const id of inks.keys())if(!ids.includes(id))inks.delete(id);
-  params.bath=+(params.clock-bathed<150);
+  params.bath=+(params.clock-bathed<150);params.nested=nested;
   memory.fresh.fill(0,0,params.count);
   const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike,orbit);
   nearestPieces(sphere,row(4,2),params.count);
@@ -847,6 +855,17 @@ async function createBowlView(canvas){
    lastLight=now
   }
   const high=params.zoom>5;
+  if(params.nested){
+   // A colour on the grid of the clouds. See kindle.
+   const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),[scale,s,c,inv]=params.camera;
+   params.spread=[1.42*bx,1.46*by];
+   for(const name of ['blaze','blaze1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
+   for(let n=0;n<params.nested;n++){
+    const [x,y,z,r]=sphere.subarray(4*birdRow[4*n]),w=1-(s*y+c*z)*inv;
+    params.nests.set([x*scale/(bx*w),(z*s-y*c)*scale/(by*w)+s*inv*by*.9,r*scale/(bx*w),r*scale/(by*w)],4*n)
+   }
+   if(moving&&far){g.draw(far.kindle,params.blaze1,{...params,vapor:params.vapor||params.blaze,misty:+(params.zoom>13.5&&!!params.vapor),beat:Math.min(.05,moving)});[params.blaze,params.blaze1]=[params.blaze1,params.blaze]}
+  }
   // Shadows on the water one frame, the light inside it the next.
   gl.blendFunc(gl.ONE,gl.ONE);
   if(params.half1!==0){
@@ -866,11 +885,11 @@ async function createBowlView(canvas){
   }
   // The pieces from the back to the front. asked: 0 as they look, 1 which spot
   // of which piece lies where, 2 the outlines of those that are no balls.
-  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs],laid1=row(16);
+  const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs,far?.birds1],laid1=row(16);
   const lay=(to,asked)=>{
    params.first=0;params.asked=asked;
    runs.forEach((n,i)=>{
-    if(n&&(asked<2||outlined.has(i%kindsApart)))g.draw(by[i%kindsApart],to,params,n,30);
+    if(n&&by[i%kindsApart]&&(asked<2||outlined.has(i%kindsApart)))g.draw(by[i%kindsApart],to,params,n,30);
     // Whatever has fur on it that is no fluff.
     if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
     if(n&&asked<2&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
@@ -1001,6 +1020,7 @@ async function createBowlView(canvas){
    if(params.zoom<5)g.draw(shader.snowfall,scene,params,Math.round(300*params.snow))
   }
   gl.blendFunc(gl.ONE,gl.ONE);
+  if(far&&params.nested)g.draw(far.flames,scene,params,params.nested);
   if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
   if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
@@ -1045,7 +1065,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function reach(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','kindle','flames'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0
  }
  async function dress(){

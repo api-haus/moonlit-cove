@@ -106,7 +106,7 @@ function bowlShaders(g){
  vec4 finish(int i){return texelFetch(pieces,ivec2(i,1),0);}
  vec4 pigment(int i){return texelFetch(pieces,ivec2(i,2),0);}
  // How wide a piece is where it stands in the water, against its ball.
- float girth(float kind){return kind>16.5?float[9](.92,.74,.62,.5,.6,.6,.7,.86,1.)[int(kind-16.5)]:1.;}
+ float girth(float kind){return kind>16.5?float[10](.92,.74,.62,.5,.6,.6,.7,.86,1.,.8)[int(kind-16.5)]:1.;}
  // Half the side of the ice round a piece, in radii of what it holds.
  float iced(int i){return max(0.,-texelFetch(pieces,ivec2(i,26),0).w);}
  float iceHalf(int i){float ice=iced(i);return step(.001,ice)*(.5+.3*pow(ice,.7))/(1.-.24*ice);}
@@ -417,7 +417,9 @@ function bowlShaders(g){
  uniform vec4 wisps[6];
  uniform vec3 wispHues[6];
  uniform int count,lightSize;
- uniform sampler2D irradiance;
+ uniform sampler2D irradiance,blaze;
+ uniform vec2 spread;
+ uniform int nested;
  uniform float feedbackAge;
  void main(){
   vec2 p=(uv-.5)*extent;
@@ -526,6 +528,8 @@ function bowlShaders(g){
    float wide=max(.045,1.3*cell);
    emission+=wispHues[i]*exp(-dot(off,off)/sq(wide))*1.4*cell/wide;
   }
+  // What burns about a bird lights the pool. See kindle.
+  if(nested>0)emission+=texture(blaze,.5+.5*p/spread).rgb*3.*(1.-transmit*.4)*cell*6.;
   color=vec4(emission+strung,transmit);
  }`);
  // Cache the angular integral once per light tick. The next medium
@@ -644,7 +648,7 @@ function bowlShaders(g){
   vec4 b=sphere(gl_InstanceID);
   // What stands upright meets the water at its foot, a ring seen aslant.
   float kind=finish(gl_InstanceID).x;
-  vec2 foot=iced(gl_InstanceID)>0.?vec2(0.,1.):kind==15.?vec2(.26,.45):kind>16.5&&kind<24.?vec2(.26,.42):vec2(0.,1.);
+  vec2 foot=iced(gl_InstanceID)>0.?vec2(0.,1.):kind==15.?vec2(.26,.45):kind>16.5&&kind<24.||kind==26.?vec2(.26,.42):vec2(0.,1.);
   b.y+=foot.x*b.w;
   b.w*=max(girth(kind),iceHalf(gl_InstanceID)*1.08);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
