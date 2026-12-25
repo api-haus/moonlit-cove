@@ -45,8 +45,8 @@ ${grown?' const vec3 size=vec3(1.);':' const vec3 size=vec3(.72,.7,.64);'}
  vec2 lobes[2];
  // Its ears, on a body so many times the size of a cushion.
  void listen1(vec3 p,float by,int pair,inout float d,inout vec3 n,inout vec3 root,inout float ear){
-  vec4 e=earsAt[pair];
-  if(e.z<=0.)return;
+  vec4 e=earsAt[pair];${grown?'e.zw*=texelFetch(pieces,ivec2(bead,34),0).x;':''}
+  if(e.z<=.004)return;
   float side=p.x<0.?-1.:1.;
   vec2 way=lobes[p.x<0.?0:1],far=p.xy*vec2(side,1.)-e.xy-way*e.w*.8;
   vec3 q=vec3(dot(far,vec2(way.y,-way.x))/e.z,dot(far,way)/e.w,p.z/(.6*e.z));
@@ -84,7 +84,7 @@ ${grown?`
  // How far from the middle of a slime's face: one at the rim of its hood.
  float bare1(vec3 p){return tall1>.5&&p.z>0.?length(vec2((atan(p.x,p.z)-.2*sin(clock*.31+own1)+.5*jelly.x)/.76,(p.y-.96-.05*sin(clock*.23+own1))/.43)):9.;}
  float taken1(vec3 r){return furry(r);}
- vec3 furred(vec3 r){vec4 w=worn2(r);return mix(inkOf(mixed.z),w.rgb,(mixed.w>0.?.92:.55)*w.a);}`:''}
+ vec3 furred(vec3 r){vec4 w=worn2(r);return mix(inkOf(mixed.z),w.rgb,(mixed.w>0.&&mixed.y<15.5?.92:.55)*w.a);}`:''}
  // Where a root lies in the picture of the pelt: on one of six sides.
  vec2 parting(vec3 r){
   vec3 a=abs(r);

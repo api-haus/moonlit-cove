@@ -130,7 +130,8 @@ function sortPieces(sphere,near,over,order,count,[,s,c],[X,Y,Z],behind){
   found.sort((a,b)=>a[0]-b[0]);
   for(let k=0;k<4;k++)over[a+k]=found[k]?.[1]??-1
  }
- const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c-9*behind.has(i);
+ // Who is taken in lies right under who takes it.
+ const height=i=>{const [on,deep]=behind.get(i)??[];return on===undefined?sphere[4*i+1]*s+sphere[4*i+2]*c:height(on)-1e-5*deep};
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
 // Where the sun or the moon stands at an hour from 0 to 1, what it sheds, and
@@ -319,7 +320,7 @@ async function createBowlView(canvas){
  // stones, how far it moves before its light is seen, and two for what a slime
  // has swallowed, the colours it wears, and how
  // fast it stains the water. Last the birds: which they are, and how large.
- const rows=34,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ const rows=35,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[],noded=[];
@@ -578,16 +579,23 @@ async function createBowlView(canvas){
   }
   params.accent=session.palette.lampColors[1].map(v=>v/255);
   // What is taken in slides into who takes it, on the side where they met.
-  row(33).fill(0);const behind=new Set();
-  for(const [id,{from,to,gone,soft}] of unions){
-   const i=ids.indexOf(id),j=ids.indexOf(gone),t=(now-from)/1000;
-   if(i<0||t>2.4){unions.delete(id);continue}
-   if(t<0)continue;
-   if(!still)row(33).set([to[0],to[1],soft*twitched(t),0],4*i);
+  // Any number at once, and those on the way into one that is on its way too.
+  const behind=new Map(),pulls=new Float32Array(4*params.count),drawnOut=row(33),deep=m=>{let n=0;for(;m&&n<9;m=unions.get(m.who))n++;return n};
+  for(const m of [...unions.values()].sort((a,b)=>deep(a)-deep(b))){
+   const i=ids.indexOf(m.who),j=ids.indexOf(m.gone),t=(now-m.since)/1000,{to}=m;
+   if(j<0&&m.done===1&&(i<0||t>2.4)){unions.delete(m.gone);continue}
+   if(i<0||t<0)continue;
+   if(!still&&t<2.4)[to[0]*to[0],to[0]*to[1],to[1]*to[1]].forEach((v,c)=>pulls[4*i+c]+=v*m.soft*twitched(t));
    if(j<0)continue;
-   behind.add(j);
-   const e=Math.min(1,t/.8),far=(poses[5*i+2]+poses[5*j+2])*(1-.95*e*e*(3-2*e)),on=Math.min(1,t/.12);
-   for(let c=0;c<2;c++)poses[5*j+c]+=(poses[5*i+c]+to[c]*far-poses[5*j+c])*on
+   behind.set(j,[i,deep(m)]);pulls[4*j+3]=Math.min(1,2.5*m.done);if(m.dons)pulls[4*i+3]=1-m.done;
+   if(m.on!==m.who){m.on=m.who;m.off=[0,1].map(c=>(m.at?.[c]??poses[5*j+c])-poses[5*i+c])}
+   // It only ever comes nearer, by as much as has gone over.
+   const far=Math.hypot(...m.off)||1e-4,most=(poses[5*i+2]+poses[5*j+2])*(1-.95*m.done),by=1-Math.min(Math.max(0,far-most)*(1-Math.exp(-pace/45)),.0018*pace)/far;
+   m.at=m.off.map((v,c)=>poses[5*j+c]=poses[5*i+c]+(m.off[c]=v*by))
+  }
+  for(let i=0;i<params.count;i++){
+   const k=4*i,most=.3/Math.max(.3,Math.abs(pulls[k]+pulls[k+2]));
+   for(let c=0;c<4;c++)drawnOut[k+c]+=(pulls[k+c]*(c<3?most:1)-drawnOut[k+c])*(memory.fresh[i]||c>2?1:1-Math.exp(-pace/35))
   }
   const waterHz=still?6:profile[4];
   if(!lastWater||now-lastWater>=1000/waterHz-1){
@@ -708,7 +716,7 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([2*lean[2*i]+.03*Math.sin(.6*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.5*params.clock+2*piece.look),0,0],k)
    }
-   lead[k+3]=(behind.has(i)?0:hatOf(piece,felt)+16*hairOf(piece))-ice1;
+   lead[k+3]=(behind.get(i)&&pulls[k+3]===1?0:hatOf(piece,felt)+16*hairOf(piece))-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
    const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    // It turns with the piece, and dissolves once it dips into the water. New snow
@@ -776,9 +784,11 @@ async function createBowlView(canvas){
    // What it wears lights the water about it too.
    const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||upright(kind));
    const over=layersOf(piece),other=mixOf(piece),node=mingler.node(other,piece.look);
+   // Its ears come out with the fur, and go in under a coat.
+   const pricked=+!!furShown(other);row(34)[k]+=(pricked-row(34)[k])*(memory.fresh[i]?1:1-Math.exp(-dt1/.16));
    badge.set([scheme,way,stood,over.length+(other?.5:0)],k);
    if(coated[i]!==over||mixed[i]!==other||noded[i]!==node+128*piece.flown){coated[i]=over;mixed[i]=other;noded[i]=node+128*piece.flown;packLayers(over,other,node,piece.flown,coats,i,crowd);recoat=true}
-   if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
+   if(scheme>=0&&way<3&&!(piece.flown&4))for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    // Fresh paint runs for a few seconds, and so does some of what has just
    // come in. A bath bomb never stops. From far off none of it can be seen.
    const dyed1=scheme>=0||over.length||piece.tint!=null;let ink=inks.get(piece.id);
@@ -951,7 +961,7 @@ async function createBowlView(canvas){
     if(n&&by[i%kindsApart]&&(asked<2||outlined.has(i%kindsApart)))g.draw(by[i%kindsApart],to,params,n,30);
     if(n&&far&&i%kindsApart===17)g.draw(far.titans,to,params,n,30);
     // Whatever has fur on it that is no fluff.
-    if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
+    if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&furIn(mixed[v])))g.draw(shader.pelted,to,params,n,30);
     if(n&&asked<2&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
     if(asked!==1&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,to,params,n,30);
     params.first+=n

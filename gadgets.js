@@ -15,42 +15,77 @@ const again=(hold,id,wait)=>{
 const mostR=.479,outgrown=by=>82*Math.log(by);
 const dwindle=(id,by,{toys,key})=>{
  const rest=toys.all().filter(other=>other!==id&&toys.get(other).r>.0201);
- if(rest.length)toys.change(rest,q=>({r:q.r/by,born:q.born&&{...q.born,r:q.born.r/by}}),key,true)
+ if(rest.length)toys.change(rest,q=>({r:q.r/by,born:q.born&&{...q.born,r:q.born.r/by}}),key,true);
+ for(const m of unions.values())if(m.gone!==id)m.left/=by**3
 };
-// One runs into the other while they mix, and neither loses anything: as much
-// as the one shrinks the other grows, past the largest size too.
-const entering=new Set();
-function unite(id,other,dyed,hold){
- const {toys,key,widen}=hold,ticks=24,all=other.r**3;let n=0,owed=1,world=1,left=other.r;
- entering.add(other.id);
- const timer=setInterval(()=>{
-  const p=toys.get(id),o=toys.get(other.id),last=n===ticks;
-  // Taken back meanwhile, or gone.
-  if(last||!p||o?.r>left){clearInterval(timer);entering.delete(other.id);if(last&&p)toys.drop([other.id],key);return}
-  // Another ray may shrink the world too.
-  if(o)world*=o.r/left;
-  const rise=t=>t*t*(3-2*t),e=rise(++n/ticks),more=all*world**3*(e-rise((n-1)/ticks)),size=p.full||p.r,k=Math.cbrt(1+more/size**3),own=Math.min(k,Math.max(1,mostR/size)),over=k/own;
-  owed*=over;world/=over;
-  toys.change([id],{r:p.r*own,...dyed?.(p,e)},key,true);
-  if(o)toys.change([other.id],{r:world*Math.cbrt(all*(1-e))},key,true);
-  if(over>1)widen(outgrown(over));
-  if(owed>1&&(n%4===0||n===ticks)){dwindle(id,owed,hold);owed=1}
-  left=toys.get(other.id)?.r
- },33)
+// Bodies run into each other, any number at once, and into one that is itself
+// being taken in. Nothing is lost: what leaves one arrives in the other, past
+// the largest size too. unions, in merging.js, holds one entry for each of them.
+const entering=id=>unions.has(id),dyeing=new Map(),owes=new Map();let flowing=0,beats=0;
+const painted1=(p,ink)=>{const own=mixOf(p);return coated1(own)?{mix:sameMix(own,{ink})}:{tint:parseInt(ink.slice(1),16)}};
+// Who takes in a colour turns little by little to the one of both.
+function dye(id,ink,weight,beats,toys){
+ const now=shownInk(toys.get(id));
+ dyeing.set(id,{now,to:blended(dyeing.get(id)?.to??now,ink,weight/(1+weight)),beat:0,beats})
+}
+const wears=p=>p.hat>=1||hairOf(p)>0;
+function unite(who,other,to,ink,hold){
+ const size=other.r/who.r;
+ // The larger, the longer it takes.
+ unions.set(other.id,{who:who.id,gone:other.id,to,hold,since:performance.now(),soft:alive(who)?1:.6,dons:!wears(who)&&wears(hold.toys.get(who.id)),done:0,beat:0,beats:Math.round(24*Math.max(.7,Math.min(1.5,other.r/.17))),left:other.r**3});
+ if(ink)dye(who.id,ink,size**3,unions.get(other.id).beats,hold.toys);else if(coated1(mixOf(hold.toys.get(who.id))))dyeing.delete(who.id);
+ flowing||=setInterval(flow,33)
+}
+function flow(){
+ const rise=t=>t*t*(3-2*t),into=new Map(),sizes=new Map(),ended=[],spent=[];let hold;
+ for(const m of unions.values()){
+  const {toys}=m.hold;
+  // What is left is a speck. It goes once the picture has caught up.
+  if(m.done===1){if(toys.get(m.gone)){hold=m.hold;if(++m.beat>m.beats+8)spent.push(m.gone)}continue}
+  hold=m.hold;
+  // Floated away, or taken by another tool.
+  if(!toys.get(m.gone)||!toys.get(m.who)){unions.delete(m.gone);continue}
+  const rest=1-m.done;m.done=++m.beat<m.beats?rise(m.beat/m.beats):1;
+  const part=m.left*(1-(1-m.done)/rest);m.left-=part;
+  const on=unions.get(m.who);
+  if(on?.done<1)on.left+=part;else into.set(m.who,(into.get(m.who)??0)+part);
+  if(m.done===1)ended.push(m)
+ }
+ if(!hold){clearInterval(flowing);flowing=0;dyeing.clear();owes.clear();return}
+ const {toys,key,widen}=hold;beats++;
+ for(const [id,part] of into){
+  const p=toys.get(id),owed=owes.get(id)??1,k=Math.cbrt(1+part/owed**3/p.r**3),own=Math.min(k,Math.max(1,mostR/(p.full||p.r))),over=k/own;
+  sizes.set(id,p.r*own);
+  if(over>1){widen(outgrown(over));owes.set(id,owed*over)}
+ }
+ for(const m of unions.values())if(m.done<1||ended.includes(m))sizes.set(m.gone,Math.cbrt(m.left));
+ for(const [id,d] of dyeing){
+  if(d.beat>=d.beats||!toys.get(id)){dyeing.delete(id);continue}
+  const rest=1-rise(d.beat/d.beats);
+  d.now=blended(d.now,d.to,1-(1-rise(++d.beat/d.beats))/rest);if(!sizes.has(id))sizes.set(id,toys.get(id).r)
+ }
+ if(sizes.size)toys.change([...sizes.keys()].filter(id=>toys.get(id)),p=>({r:sizes.get(p.id),...dyeing.has(p.id)?painted1(p,dyeing.get(p.id).now):{}}),key,true);
+ if(beats%4===0||ended.length)for(const [id,owed] of owes){owes.delete(id);if(toys.get(id))dwindle(id,owed,hold)}
+ for(const {gone,who} of ended){
+  // Who is on the way into it goes on into who took it.
+  for(const m of unions.values())if(m.who===gone){m.who=who;if(m.done===1)m.soft=0}
+  dyeing.delete(gone)
+ }
+ if(spent.length)toys.drop(spent,key)
 }
 // What comes of two: mostly a half of each, or one colour mixed of both, either
 // in the stuff of who stays or in that of the other. Now and then a swirl.
+// Flags and stickers stay in sight. Nothing that shows is given up for room, so
+// a body with many merges on it takes a coat, or a colour.
 function outcome(who,other,pose){
- const luck=Math.random(),flags=[who,other].some(p=>schemeOf(p)>=0);
- if(flags||luck<.5)return [married(who,other,{...pose,how:'split'})];
- if(luck>.93)return [married(who,other,pose)];
- const [a,b]=[who,other].map(shownInk),share=other.r**3/(who.r**3+other.r**3),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind};
- if(sort(who)!==sort(other)&&(sort(other)===fluffKind||Math.random()<.5))return [married(who,other,{...pose,ink:blended(a,b,share)})];
- const {mix,flown,scheme,...rest}=married(who,other);
- return [{...rest,layers:[...layersOf(who),...layersOf(other).filter(l=>!l.past)].slice(-mostLayers)},(p,e)=>{
-  const ink=blended(a,b,share*e),own=mixOf(p);
-  return coated1(own)?{mix:{...own,ink}}:{tint:parseInt(ink.slice(1),16)}
- }]
+ const luck=Math.random(),worn=mixOf(who),deep=deepOf(settled(worn)),[flag,its]=[who,other].map(p=>schemeOf(p)>=0);
+ const room=deep<mostMerges-1&&!poured1(worn);
+ if(room&&(flag||its||other.layers?.length||luck<.5))return [married(who,other,{...pose,how:'split'})];
+ if(room&&luck>.93)return [married(who,other,pose)];
+ const [a,b]=[who,other].map(shownInk),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind},coats=deep<mostMerges&&!flag&&!poured1(worn)&&(deep===mostMerges-1||sort(who)!==sort(other)&&(sort(other)===fluffKind||Math.random()<.5));
+ if(coats)return [married(who,other,{...pose,ink:blended(a,b,other.r**3/(who.r**3+other.r**3))})];
+ const {mix,flown,scheme,layers,...rest}=married(who,other);
+ return [rest,b]
 }
 const gadgets={
  freeze:{name:'Freeze ray',label:'Freeze',tip:'Hold it over anything to freeze it.',reach:.3,
@@ -88,19 +123,20 @@ const gadgets={
   icon:'<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/><path d="M12 9v6"/>',
   touch(p,dt,[x,y],far,{nudge}){nudge(p.id,-1.9*dt*x*(1-.5*far),-1.9*dt*y*(1-.5*far))},
   sweep(all,hold){
-   const {toys,key,turned}=hold,near=all.filter(p=>!entering.has(p.id));
-   if(near.length<2||!again(this,'pair',420))return;
-   const [a,b]=near.slice(0,2),[x,y]=toys.where(a.id),[u,v]=toys.where(b.id);
-   if(Math.hypot(x-u,y-v)>1.25*(a.r+b.r)*this.stretch(toys))return;
-   const [who,other]=leading(a,b);
-   // Who is still taking one in does not enter another.
-   if(entering.has(unions.get(other.id)?.gone))return;
+   const {toys,key,turned}=hold,near=all.filter(p=>!entering(p.id));
+   if(near.length<2||!again(this,'pair',180))return;
+   // The first two that touch, from the middle of the ray outward.
+   const spots=near.map(p=>toys.where(p.id)),size=1.25*this.stretch(toys);let pair;
+   for(let j=1;j<near.length&&!pair;j++)for(let i=0;i<j&&!pair;i++)if(Math.hypot(spots[i][0]-spots[j][0],spots[i][1]-spots[j][1])<=size*(near[i].r+near[j].r))pair=[near[i],near[j]];
+   if(!pair)return;
+   let [who,other]=leading(...pair);
+   // Of two much alike the one in front leads, as the other slides in behind it.
+   if(lively(who)===lively(other)&&other.r>.7*who.r&&toys.where(other.id)[1]>toys.where(who.id)[1])[who,other]=[other,who];
    const side=[who,other].map(p=>toys.where(p.id)),far=Math.hypot(side[1][0]-side[0][0],side[1][1]-side[0][1])||1,to=[(side[1][0]-side[0][0])/far,(side[1][1]-side[0][1])/far,0];
    const [way,came]=[who,other].map(p=>[...turned(p.id,[0,0,1])??[0,0,1],...turned(p.id,to)??[1,0,0]]);
-   const [both,dyed]=outcome(who,other,{way,came});
+   const [both,ink]=outcome(who,other,{way,came});
    toys.change([who.id],{...both,r:who.r},key,true);
-   unions.set(who.id,{from:performance.now(),to,gone:other.id,soft:alive(who)?1:.6});
-   unite(who.id,other,dyed,hold)
+   unite(who,other,to,ink,hold)
   }},
  split:{name:'Split ray',label:'Split',tip:'Hold it over anything to make two of it.',reach:.2,
   icon:'<path d="M12 3l-2 4 4 4-4 4 2 6"/><path d="M8 6a6 6 0 0 0 0 12M16 6a6 6 0 0 1 0 12"/>',
@@ -153,8 +189,9 @@ function createGadgets({toys,water,tell,anyKind,widen,fire}){
  let hold;
  const stretch=()=>{
   // How much larger the bowl shows a piece than its natural size.
-  const {ids,pieces,poses}=toys.frame();
-  return ids.length?poses[2]/pieces[0].r:1
+  // Some are growing or shrinking just now, so the middle one tells.
+  const {ids,pieces,poses}=toys.frame(),by=ids.map((id,i)=>poses[5*i+2]/pieces[i].r).sort((a,b)=>a-b);
+  return by[by.length>>1]??1
  };
  function work(){
   const now=performance.now(),dt=Math.min(.1,(now-hold.last)/1000),{gadget,at}=hold,near=[];

@@ -12,14 +12,28 @@
 // ways in the axes of who stayed, came in the axes of who was taken in. under is
 // the mix there was before, and within the one the other brought along. The
 // same share and seed give the same fluid, so nothing of it needs to be saved.
-const mingleSide=128,mingleTiles=96,mingleSteps=150,mingleRows=5,mostMerges=5;
+const mingleSide=128,mingleTiles=96,mingleSteps=150,mingleRows=5,mostMerges=6;
 // Steps until the one taken in has come in whole, from the spot where they met.
 const mingleIn=48;
 // How many merges a flag has been through, and whether it came with the one
 // taken in, in one number: bits 0, 1 and 3, and bit 2.
 const flownBy=(n,borne)=>n&3|(n&4)<<1|(borne?4:0),timesFlown=f=>f&3|(f&8)>>1;
-const impacts=new WeakSet();
-// Who has just taken one in, by id: since when, from which side, and which one.
+// When each mix was made here.
+const impacts=new WeakMap();
+const sameMix=(mix,own)=>{const n={...mix,...own};if(impacts.has(mix))impacts.set(n,impacts.get(mix));return n};
+// A mix as it was dealt has its way from the look of its piece. Written down,
+// it stays as it is when more comes on top. even: a coat that was never stirred.
+const baked=(mix,look)=>{
+ if(!mix)return null;
+ const own={seed:mix.seed??look%3,even:mix.even??+(!mix.way&&coated1(mix)),way:mix.way??anyWay(look),under:baked(mix.under,look+2),within:baked(mix.within,look+1)};
+ return Object.keys(own).every(k=>own[k]===(mix[k]??(k==='under'||k==='within'?null:undefined)))?mix:sameMix(mix,own)
+};
+const poured1=mix=>!!mix&&!mix.way&&mix.kind>=sweetFrom&&!coated1(mix);
+// What lies under a coat is of no more use once the coat is all over.
+const settled=mix=>coated1(mix)&&mix.under&&!(performance.now()-impacts.get(mix)<1500)?sameMix(mix,{under:null}):mix;
+const deepOf=mix=>mix?1+Math.max(deepOf(mix.under),deepOf(mix.within)):0;
+// Who is being taken in, by id: by whom, since when, from which side, and how
+// much of it is through. It stays a little longer, for the quiver.
 const unions=new Map();
 // How far it is drawn out toward the other: it reaches for it, and then it
 // quivers, less and less.
@@ -31,7 +45,7 @@ const trimmed=(mix,deep=mostMerges)=>{
  if(!mix)return null;
  if(deep<1)return null;
  const under=trimmed(mix.under,deep-1),within=trimmed(mix.within,deep-2);
- return under===(mix.under??null)&&within===(mix.within??null)?mix:{...mix,under,within}
+ return under===(mix.under??null)&&within===(mix.within??null)?mix:sameMix(mix,{under,within})
 };
 // Any two ways square to each other, for a mix that nobody saw happen.
 function anyWay(look){
@@ -85,8 +99,10 @@ const mingling=`
  }
  // One merge back from L: where that spot was, and how far inside the disc of
  // the one taken in.
+ float even1=0.,soak1=.92;
  float back1(int node,inout vec3 L,out vec4 what){
   what=texelFetch(layers,ivec2(node,MINGLED),0);
+  even1=texelFetch(layers,ivec2(node,MINGLED+4),0).w;if(even1>.5)return 1.;
   vec4 out1=texelFetch(layers,ivec2(node,MINGLED+1),0),side=texelFetch(layers,ivec2(node,MINGLED+2),0);
   float z=dot(L,out1.xyz);
   vec2 q=vec2(dot(L,side.xyz),dot(L,cross(out1.xyz,side.xyz)))/sqrt(max(.02,2.+2.*z));
@@ -111,12 +127,12 @@ const mingling=`
   float w=.012+min(.03,2.*px),s1=0.,free=hooded(L);vec3 pig1=vec3(0),was=L;
   for(int i=0;i<${mostMerges}&&node>=0;i++){
    vec4 what;
-   float d=back1(node,L,what);if(i==0)d=min(d,free);
+   float d=back1(node,L,what);if(int(what.x)==24)d=min(d,free);
    float s=smoothstep(-w,w,d);
    vec3 ink=inkOf(what.y);
    if(s>.5){
     if(made<0){part1=s;pig2=ink;brink1=d;}else pig2=mix(pig2,ink,s);
-    made=int(what.x);spot1=L;
+    made=int(what.x);spot1=L;soak1=even1>.5?.55:.92;
    }else if(s>0.){
     if(made>=0)pig2=mix(pig2,ink,s);
     else if(maybe<0){maybe=int(what.x);pig1=ink;s1=s;was=L;}
@@ -134,7 +150,7 @@ const mingling=`
   float keep=1.,w=.012+min(.03,2.*px),free=hooded(L);L=normalize(L);
   for(int i=0;i<many&&node>=0;i++){
    vec4 what;
-   float d=back1(node,L,what);if(i==0)d=min(d,free);
+   float d=back1(node,L,what);if(int(what.x)==24)d=min(d,free);
    float s=smoothstep(-w,w,d);
    keep*=borne&&i==many-1?s:1.-s;
    node=int(what.w)-1;
@@ -169,7 +185,7 @@ function createMingler(gl,g,shader,table,across,first){
  // else comes on top.
  function node(mix,look,below){
   if(!mix||!below&&!mix.way&&(mix.kind>=sweetFrom||coated1(mix)))return 0;
-  const seed=mix.seed??look%3,run=runOf(mix,seed);
+  const seed=mix.seed??look%3,run=mix.even?{slot:0,wide:1}:runOf(mix,seed);
   if(!run)return 0;
   const one=seat(nodes,mix,()=>({}));
   if(!one)return 0;
@@ -179,10 +195,10 @@ function createMingler(gl,g,shader,table,across,first){
    const way=mix.way??anyWay(look),came=mix.came??way,put=(row,...v)=>table.set(v,4*((first+row)*across+one.slot));
    put(0,mix.kind,packed(mix.ink),within,under);
    put(1,...way.slice(0,3),run.wide);put(2,...way.slice(3),run.slot);
-   put(3,...came.slice(0,3),0);put(4,...came.slice(3),0)
+   put(3,...came.slice(0,3),0);put(4,...came.slice(3),+!!mix.even)
   }
   // It comes in little by little, so its size follows the clock at first.
-  const t=run.live?Math.min(1,run.step/mingleIn):1,wide=run.wide*Math.sqrt(t*t*(3-2*t));
+  const t=run.live?Math.min(1,run.step/mingleIn):1,wide=run.wide*Math.max(.02,Math.sqrt(t*t*(3-2*t)));
   const rings=run.live&&run.step<108?(run.step+1)/60:0;
   if((one.rings??0)!==rings){one.rings=rings;fresh=true;table[4*((first+3)*across+one.slot)+3]=rings}
   if(one.wide!==wide){one.wide=wide;fresh=true;table[4*((first+1)*across+one.slot)+3]=wide}
@@ -217,7 +233,7 @@ function createMingler(gl,g,shader,table,across,first){
   // Seen ones keep the time of day, and the rest are done in passing.
   knead(params,still){
    let left=24;const clock=performance.now();
-   for(const run of runs.values())if(run.step<mingleSteps&&run.live&&!still)while(run.step<mingleSteps&&run.step<(clock-run.from)*.06&&left-->0)advance(run,params);
+   for(const run of runs.values())if(run.step<mingleSteps&&run.live&&!still)while(run.step<mingleSteps&&run.step<=(clock-run.from)*.06&&left-->0)advance(run,params);
    for(const run of runs.values())while(run.step<mingleSteps&&(!run.live||still)&&left-->0)advance(run,params)
   }}
 }

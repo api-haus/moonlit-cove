@@ -1043,9 +1043,11 @@ function bowlShaders(g){
  // Drawn out toward what it takes in, as full as before.
  vec3 twitched(vec3 p){
   vec4 t=texelFetch(pieces,ivec2(bead,33),0);
-  vec3 o=p-b.xyz,w=vec3(t.xy,0.)*dot(o.xy,t.xy);
-  return p+(w-.45*(o-w))*t.z;
+  vec3 o=p-b.xyz;
+  return p+1.45*vec3(mat2(t.xyyz)*o.xy,0.)-.45*(t.x+t.z)*o;
  }
+ // What it wears goes in before it.
+ vec3 tucked(vec3 p){return twitched(mix(p,b.xyz,texelFetch(pieces,ivec2(bead,33),0).w));}
  void place(int i){
   bead=i;
   b=sphere(i);style=finish(i);wish=look(i);
@@ -1211,22 +1213,27 @@ function bowlShaders(g){
    vec4 inks=texelFetch(layers,ivec2(bead,2*j),0),set1=texelFetch(layers,ivec2(bead,2*j+1),0);
    int code=int(inks.w),part=code/${partBit}&3,which=code%${partBit};
    if(part!=0&&part!=zone)continue;
+   // What came with the other goes no further than the body.
+   bool borne1=(code&${borneBit})>0;
+   if(borne1&&zone!=1)continue;
+   // Its own number, whichever others come and go.
+   float own1=float(code/${ownBit});
    vec3 L=L0;float keep=1.;
-   if(code>=${pastBit}&&zone==1){keep=since(L,code/${pastBit}&7,code>=${borneBit},wide);if(keep<=0.)continue;}
+   if((code/${pastBit}&7)>0&&zone==1){keep=since(L,code/${pastBit}&7,borne1,wide);if(keep<=0.)continue;}
    float c1=cos(set1.y),s1=sin(set1.y),by=1.;
    vec3 mask;float back=0.,round1=0.;
    if(which<${firstEmblem}){
     float size=.35+1.3*set1.x;
     vec3 p=L-vec3(set1.zw,0.);
     p=vec3(c1*p.x+s1*p.y,c1*p.y-s1*p.x,p.z);
-    mask=patterned(which,p,size,wide/size,wish.x+float(j)*7.);
+    mask=patterned(which,p,size,wide/size,wish.x+own1*7.);
     back=max(mask.x,max(mask.y,mask.z));
    }else{
     // One in front, or seven spread over the ball.
     float yaw=set1.z*3.1416,lift=set1.w*1.5708,best=-1.,tip=0.;
     vec3 seat=vec3(sin(yaw)*cos(lift),sin(lift),cos(yaw)*cos(lift)),l1=normalize(L);
     if((code&${spreadBit})>0)for(int n=0;n<7;n++){
-     float t=float(n),z=1.-(2.*t+1.)/7.,a=t*2.39996+yaw+float(j)*1.3;
+     float t=float(n),z=1.-(2.*t+1.)/7.,a=t*2.39996+yaw+own1*1.3;
      vec3 c=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
      if(livery.z>0.)c=c.xzy;
      // Never over the eyes.
@@ -2603,7 +2610,7 @@ function bowlShaders(g){
   vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
   vec3 top=B*((vec3(0.,1.72+perch+(.07+.45*tall)*${mini},0.)-foot)/fit);
   vec3 p=b.xyz+b.w*(top+${mini}*(q.x*(.9+.3*tall)*U+q.y*(.55+.45*tall)*V));
-  gl_Position=vec4(project(twitched(p)),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004-step(.01,perch)*.004,1.);
+  gl_Position=vec4(project(tucked(p)),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004-step(.01,perch)*.004,1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));

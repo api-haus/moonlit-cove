@@ -181,6 +181,7 @@ function createToybox({send,changed,day=()=>today}){
   // Nothing before this can be taken back.
   settle(){past.length=0},
   undo(){
+   unions.clear();
    const step=past.pop();
    if(!step)return false;
    for(const back of step.steps.reverse())back();
@@ -190,7 +191,7 @@ function createToybox({send,changed,day=()=>today}){
   snapshot:()=>({crowd,pieces:toys.all().map(id=>{const [x,y]=where(id);return {...known.get(id),x:clip(x,-bounds[0],bounds[0]),y:clip(y,-bounds[1],bounds[1])}})}),
   // Start again from a saved bowl, or from nothing.
   restore(list=[]){
-   known.clear();waiting.clear();leaving.clear();past.length=0;ids=[];next=0;
+   unions.clear();known.clear();waiting.clear();leaving.clear();past.length=0;ids=[];next=0;
    for(const kept of list){
     const piece=whole(kept);
     known.set(piece.id,piece);waiting.add(piece.id);next=Math.max(next,piece.id+1)}
