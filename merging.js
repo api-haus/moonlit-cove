@@ -11,14 +11,19 @@
 // ways in the axes of who stayed, came in the axes of who was taken in. under is
 // the mix there was before, and within the one the other brought along. The
 // same share and seed give the same fluid, so nothing of it needs to be saved.
-const mingleSide=128,mingleTiles=96,mingleSteps=150,mingleRows=5;
+const mingleSide=128,mingleTiles=96,mingleSteps=150,mingleRows=5,mostMerges=5;
+// Steps until the one taken in has come in whole, from the spot where they met.
+const mingleIn=48;
+// How many merges a flag has been through, and whether it came with the one
+// taken in, in one number: bits 0, 1 and 3, and bit 2.
+const flownBy=(n,borne)=>n&3|(n&4)<<1|(borne?4:0),timesFlown=f=>f&3|(f&8)>>1;
 const impacts=new WeakSet();
 // The disc of the smaller: how far across, and how far out it starts.
 const discOf=mix=>coated1(mix)?1:Math.round(12*Math.sqrt(mix.much))/12;
-const trimmed=(mix,deep=3)=>{
+const trimmed=(mix,deep=mostMerges)=>{
  if(!mix)return null;
- if(!deep)return null;
- const under=trimmed(mix.under,deep-1),within=trimmed(mix.within,deep-1);
+ if(deep<1)return null;
+ const under=trimmed(mix.under,deep-1),within=trimmed(mix.within,deep-2);
  return under===(mix.under??null)&&within===(mix.within??null)?mix:{...mix,under,within}
 };
 // Any two ways square to each other, for a mix that nobody saw happen.
@@ -79,7 +84,10 @@ const mingling=`
   float wide=abs(out1.w),off=.85*(1.-wide);
   vec2 its=q-vec2(off,0.);
   float d=wide>=1.?1.:wide-length(its)+.1*wide*(texture(grain,q*.31+side.w*.17).r+texture(grain,q*.9).g-1.);
-  L=d>0.?balled(its/wide*.8,texelFetch(layers,ivec2(node,MINGLED+3),0),texelFetch(layers,ivec2(node,MINGLED+4),0)):balled(q,out1,side);
+  // What was there gives way to it, all areas kept: nothing is covered up.
+  float far1=max(1e-4,length(its)),up1=its.y/far1,edge1=sqrt(max(0.,1.-sq(off*up1)))-off*its.x/far1;
+  q=vec2(off,0.)+its/far1*edge1*sqrt(clamp((far1*far1-wide*wide)/max(1e-4,edge1*edge1-wide*wide),0.,1.));
+  L=d>0.?balled(its/max(.02,wide)*.8,texelFetch(layers,ivec2(node,MINGLED+3),0),texelFetch(layers,ivec2(node,MINGLED+4),0)):balled(q,out1,side);
   return d;
  }
  // A slime in fur looks out of it with its own skin.
@@ -89,7 +97,7 @@ const mingling=`
   made=-1;part1=0.;brink1=-1.;L=normalize(L);
   int node=int(mixed.w)-1,maybe=-1;
   float w=.012+min(.03,2.*px),s1=0.,free=hooded(L);vec3 pig1=vec3(0),was=L;
-  for(int i=0;i<5&&node>=0;i++){
+  for(int i=0;i<${mostMerges}&&node>=0;i++){
    vec4 what;
    float d=back1(node,L,what);if(i==0)d=min(d,free);
    float s=smoothstep(-w,w,d);
@@ -154,12 +162,15 @@ function createMingler(gl,g,shader,table,across,first){
   if(!one)return 0;
   const within=node(mix.within,look+1,true),under=node(mix.under,look+2,true),key=[run.slot,within,under].join();
   if(one.key!==key){
-   one.key=key;fresh=true;
+   one.key=key;one.wide=run.wide;fresh=true;
    const way=mix.way??anyWay(look),came=mix.came??way,put=(row,...v)=>table.set(v,4*((first+row)*across+one.slot));
    put(0,mix.kind,packed(mix.ink),within,under);
    put(1,...way.slice(0,3),run.wide);put(2,...way.slice(3),run.slot);
    put(3,...came.slice(0,3),0);put(4,...came.slice(3),0)
   }
+  // It comes in little by little, so its size follows the clock at first.
+  const t=run.live?Math.min(1,run.step/mingleIn):1,wide=run.wide*Math.sqrt(t*t*(3-2*t));
+  if(one.wide!==wide){one.wide=wide;fresh=true;table[4*((first+1)*across+one.slot)+3]=wide}
   return one.slot+1
  }
  // What strikes the fluid: the one taken in goes across, and the other gives

@@ -155,7 +155,7 @@ function stencilSheet(){
  return [w,h,data]
 }
 // Two texels a layer, then the colour they throw on what is near.
-const layerRows=2*mostLayers+2+mingleRows,partBit=128,stuckBit=512,spreadBit=1024,pastBit=2048,borneBit=8192;
+const layerRows=2*mostLayers+2+mingleRows,partBit=128,stuckBit=512,spreadBit=1024,pastBit=2048,borneBit=16384;
 const packed=hex=>parseInt(hex.slice(1),16);
 function packLayers(list,mix,node,flown,table,i,across){
  const fur=node?furIn(mix):null;

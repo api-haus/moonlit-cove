@@ -32,8 +32,8 @@ function mixOf(p){
 // when they met, see merging.js.
 function married(who,other,{way,came}={}){
  // What is worn has one more merge behind it, as one of who stayed or not.
- const layers=[...layersOf(other).slice(-mostLayers/2).map(l=>({...l,past:1,borne:1})),...layersOf(who).slice(-mostLayers/2).map(l=>({...l,past:Math.min(3,(l.past??0)+1)}))];
- const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?Math.min(3,(who.flown&3)+1)+(who.flown&4):5;
+ const layers=[...layersOf(other).slice(-mostLayers/2).map(l=>({...l,past:1,borne:1})),...layersOf(who).slice(-mostLayers/2).map(l=>({...l,past:Math.min(mostMerges,(l.past??0)+1)}))];
+ const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?flownBy(Math.min(mostMerges,timesFlown(who.flown)+1),who.flown&4):flownBy(1,true);
  const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all;
  const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),much:Math.min(.88,Math.max(.12,share)),way,came,
   seed:Math.random()*997|0,under:mixOf(who),within:coated1(worn)?null:worn});

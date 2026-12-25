@@ -226,6 +226,10 @@ function bowlTumble(memory,spin,lean){
   return phase
  }
 }
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const mix3=(a,m,b,n)=>[0,1,2].map(i=>a[i]*m+b[i]*n),unit3=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+// How far back each kind that stands leans, as it tells stands.
+const tilts={[pumpkinKind]:.3,[eggKind]:.36,[tombKind]:.34,[moaiKind]:.3,[lanternKind]:.3,[drinkKind]:.52,[specimenKind]:.42,[fluffKind]:.36,[birdKind]:.3};
 // A way in the room, as a turned piece has it in its own block.
 function turnBack(q,k,x,y,z){
  const X=-q[k],Y=-q[k+1],Z=-q[k+2],W=q[k+3],a=Y*z-Z*y+W*x,b=Z*x-X*z+W*y,c=X*y-Y*x+W*z;
@@ -1110,7 +1114,26 @@ async function createBowlView(canvas){
  // A way in the world, in the axes of a piece.
  function turned(id,way){
   const i=drawn.indexOf(id);
-  return i<0?null:turnBack(params.spin,4*i,...way).map(v=>+v.toFixed(3))
+  if(i<0)return null;
+  const B=standing(i);
+  return (B?B.map(c=>dot3(c,way)):turnBack(params.spin,4*i,...way)).map(v=>+v.toFixed(3))
+ }
+ // The axes of what does not roll, as its shader builds them, in the world: see
+ // stands, gelled, barred and parcel. Nothing for a ball.
+ function standing(i){
+  const k=4*i,kind=params.finish[k],tilt=tilts[kind];
+  if(kind!==slimeKind&&kind!==soapKind&&kind!==giftKind&&tilt===undefined)return null;
+  const [,s,c,inv]=params.camera,b=params.sphere,E=unit3([-b[k],s/inv-b[k+1],c/inv-b[k+2]]),U=unit3(cross3([0,1,0],E)),V=cross3(E,U),[lean1,turn1]=stones.subarray(k,k+2);
+  if(kind===slimeKind){
+   const roll=.75*lean1,rise=mix3(U,Math.sin(roll),V,-Math.cos(roll));
+   return [mix3(U,Math.cos(roll),V,Math.sin(roll)),mix3(rise,.94,E,.342),mix3(E,.94,rise,-.342)]
+  }
+  if(tilt===undefined){
+   const a=params.finish[k+1],Z=unit3(mix3([-lean1,-turn1,1],1,V,kind===giftKind?-.5:0)),X=unit3(cross3([-Math.sin(a),Math.cos(a),0],Z));
+   return [X,cross3(Z,X),Z]
+  }
+  const rise=mix3(V,-Math.cos(tilt),E,Math.sin(tilt)),front=mix3(E,Math.cos(tilt),V,Math.sin(tilt)),X=mix3(U,Math.cos(lean1),rise,-Math.sin(lean1));
+  return [mix3(X,Math.cos(turn1),front,-Math.sin(turn1)),mix3(U,Math.sin(lean1),rise,Math.cos(lean1)),mix3(X,Math.sin(turn1),front,Math.cos(turn1))]
  }
  // One bird by itself, so wide a share of the shorter side about a spot. Leaves
  // which part of the target that took.

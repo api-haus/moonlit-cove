@@ -1206,7 +1206,7 @@ function bowlShaders(g){
    int code=int(inks.w),part=code/${partBit}&3,which=code%${partBit};
    if(part!=0&&part!=zone)continue;
    vec3 L=L0;float keep=1.;
-   if(code>=${pastBit}&&zone==1){keep=since(L,code/${pastBit}&3,code>=${borneBit},wide);if(keep<=0.)continue;}
+   if(code>=${pastBit}&&zone==1){keep=since(L,code/${pastBit}&7,code>=${borneBit},wide);if(keep<=0.)continue;}
    float c1=cos(set1.y),s1=sin(set1.y),by=1.;
    vec3 mask;float back=0.,round1=0.;
    if(which<${firstEmblem}){
@@ -1252,7 +1252,7 @@ function bowlShaders(g){
  }
  vec4 worn2(vec3 L){
   spotted=L;spottedOn=zone;
-  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,int(mixed.y)&3,mixed.y>3.5,fwidth(at.x)):1.;
+  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,(int(mixed.y)&3)|((int(mixed.y)&8)>>1),(int(mixed.y)&4)>0,fwidth(at.x)):1.;
   vec4 w=pennant(keep<1.?l:L);w.a*=keep;
   if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
