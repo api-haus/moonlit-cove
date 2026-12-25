@@ -25,7 +25,8 @@ const unions=new Map();
 // quivers, less and less.
 const twitched=t=>t<.35?.2*Math.sin(t/.35*Math.PI/2):.2*Math.exp(-3.4*(t-.35))*Math.cos(12.5*(t-.35));
 // The disc of the smaller: how far across, and how far out it starts.
-const discOf=mix=>coated1(mix)?1:Math.round(12*Math.sqrt(mix.much))/12;
+// One that splits the ball between them is near a half, and told by a minus.
+const discOf=mix=>coated1(mix)?1:mix.how==='split'?-Math.round(24*Math.max(.56,Math.min(.74,Math.sqrt(mix.much))))/24:Math.round(12*Math.sqrt(mix.much))/12;
 const trimmed=(mix,deep=mostMerges)=>{
  if(!mix)return null;
  if(deep<1)return null;
@@ -90,7 +91,7 @@ const mingling=`
   float z=dot(L,out1.xyz);
   vec2 q=vec2(dot(L,side.xyz),dot(L,cross(out1.xyz,side.xyz)))/sqrt(max(.02,2.+2.*z));
   q=smoothly(mingle,(vec2(mod(side.w,12.),floor(side.w/12.))+.5+.49*q)*${mingleSide}.).xy;
-  float wide=abs(out1.w),off=.7*(1.-wide),c1=1.-2.*off*off,s1=2.*off*sqrt(1.-off*off);
+  float wide=abs(out1.w),off=out1.w<0.?.62:.7*(1.-wide),c1=1.-2.*off*off,s1=2.*off*sqrt(1.-off*off);
   // The one taken in is a cap on the ball, about the way it came.
   vec3 p=balled(q,out1,side),up1=cross(out1.xyz,side.xyz),mid=c1*out1.xyz+s1*side.xyz,on=c1*side.xyz-s1*out1.xyz;
   float z1=dot(p,mid),far1=sqrt(max(0.,.5-.5*z1)),d=wide>=1.?1.:wide-far1+.12*wide*(texture(grain,q*.2+side.w*.17).r-.5);
@@ -190,8 +191,8 @@ function createMingler(gl,g,shader,table,across,first){
  // What strikes the fluid: the one taken in goes across, and the other gives
  // way round both its sides.
  function strike(run,t){
-  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),off=.7*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,run.wide));
-  const go=(x,y,vx,vy,r)=>[x+vx*t,y+vy*t,r/1.55,0,1],up=.42+.3*roll(),low=-.42-.3*roll();
+  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),split=run.wide<0,off=split?.62:.7*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,Math.abs(run.wide))),by=split?.42:1;
+  const go=(x,y,vx,vy,r)=>[x+by*vx*t,y+by*vy*t,r/1.55,0,1],up=.42+.3*roll(),low=-.42-.3*roll();
   return [...go(off+.25,.1*(roll()-.5),-1.3,.7*bend,wide),...go(-.5,up,.6+.5*roll(),-.3*roll(),.3),...go(-.45,low,.6+.5*roll(),.3*roll(),.3)]
  }
  function advance(run,params){

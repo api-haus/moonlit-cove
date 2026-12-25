@@ -27,16 +27,30 @@ function mixOf(p){
  dealtMixes.set(key,mix);
  return mix
 }
+// The colour one shows most of, and two of them mixed like paint that stays
+// bright: the hue goes the short way round.
+const shownInk=p=>{const mix=mixOf(p);return coated1(mix)?mix.ink:inkFor(p)};
+const blended=(a,b,t)=>{
+ const [p,q]=[a,b].map(hex=>{
+  const [r,g,b]=[1,3,5].map(i=>(parseInt(hex.slice(i,i+2),16)/255)**2.2),l=Math.cbrt(.4122*r+.5363*g+.0515*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),s=Math.cbrt(.0883*r+.2817*g+.63*b),x=1.978*l-2.4286*m+.4506*s,y=.0259*l+.7828*m-.8087*s;
+  return [.2105*l+.7936*m-.0041*s,Math.hypot(x,y),Math.atan2(y,x)]
+ });
+ // Grey has no hue of its own.
+ const [h,k]=p[1]<.03?[q[2],q[2]]:q[1]<.03?[p[2],p[2]]:[p[2],q[2]],L=p[0]+(q[0]-p[0])*t,C=p[1]+(q[1]-p[1])*t+1.2*t*(1-t)*Math.max(p[1],q[1])*Math.abs(Math.sin((k-h)/2)),H=h+Math.atan2(Math.sin(k-h),Math.cos(k-h))*t,x=C*Math.cos(H),y=C*Math.sin(H);
+ const l=(L+.3963*x+.2158*y)**3,m=(L-.1056*x-.0639*y)**3,s=(L-.0895*x-1.2915*y)**3;
+ return '#'+[4.0767*l-3.3077*m+.2310*s,-1.2685*l+2.6098*m-.3413*s,-.0042*l-.7034*m+1.7076*s].map(v=>Math.round(255*Math.max(0,Math.min(1,v))**(1/2.2)).toString(16).padStart(2,'0')).join('')
+};
 // Two pieces become one: as much stuff as both, and the shape of who leads. The
 // other one flows into its surface, with all that it wore. way is how both lay
 // when they met, see merging.js.
-function married(who,other,{way,came}={}){
+// how: 'split' for a half each. ink: a coat of that colour all over instead.
+function married(who,other,{way,came,how,ink}={}){
  // What is worn has one more merge behind it, as one of who stayed or not.
  const layers=[...layersOf(other).slice(-mostLayers/2).map(l=>({...l,past:1,borne:1})),...layersOf(who).slice(-mostLayers/2).map(l=>({...l,past:Math.min(mostMerges,(l.past??0)+1)}))];
  const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?flownBy(Math.min(mostMerges,timesFlown(who.flown)+1),who.flown&4):flownBy(1,true);
  const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all;
- const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),much:Math.min(.88,Math.max(.12,share)),way,came,
-  seed:Math.random()*997|0,under:mixOf(who),within:coated1(worn)?null:worn});
+ const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),...ink?{ink}:{},how,much:ink?1:Math.min(.88,Math.max(.12,share)),way,came,
+  seed:Math.random()*997|0,under:mixOf(who),within:ink||coated1(worn)?null:worn});
  impacts.add(mix);
  return {r:Math.min(.48,Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
   hat:who.hat>=1?who.hat:other.hat,hair:who.hair>=6?who.hair:other.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}

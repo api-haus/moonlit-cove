@@ -708,7 +708,7 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([2*lean[2*i]+.03*Math.sin(.6*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.5*params.clock+2*piece.look),0,0],k)
    }
-   lead[k+3]=hatOf(piece,felt)+16*hairOf(piece)-ice1;
+   lead[k+3]=(behind.has(i)?0:hatOf(piece,felt)+16*hairOf(piece))-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
    const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    // It turns with the piece, and dissolves once it dips into the water. New snow
