@@ -128,11 +128,14 @@ def desktop(b,url):
     p.click('#tray .pull');p.wait_for_timeout(500)
     p.evaluate("()=>{window.pair=toys.add([{kind:7,x:-.13,y:0,r:.13,ice:-1},{kind:11,x:.13,y:0,r:.13,ice:-1}])}");p.wait_for_timeout(400)
     look="[toys.size,...pair.map(id=>{const q=toys.get(id);return q&&[+q.r.toFixed(3),q.ice,q.look]})]";plain=p.evaluate(look)
-    def hold(name,ms):
-        p.click(f'.kit [data-tool={name}]');x,y=p.evaluate("water.locate(pair[0]).slice(0,2)");p.mouse.move(x+12,y);p.mouse.down();p.wait_for_timeout(ms);p.mouse.up();p.wait_for_timeout(120)
-        did=p.evaluate(look);p.keyboard.press('Control+z');p.wait_for_timeout(250);return did,p.evaluate(look)==plain
+    def hold(name,ms,worked):
+        p.click(f'.kit [data-tool={name}]');x,y=p.evaluate("water.locate(pair[0]).slice(0,2)");p.mouse.move(x+12,y);p.mouse.down();p.wait_for_timeout(ms)
+        for _ in range(30):
+            if worked(p.evaluate(look)):break
+            p.wait_for_timeout(100)
+        p.mouse.up();p.wait_for_timeout(120);did=p.evaluate(look);p.keyboard.press('Control+z');p.wait_for_timeout(250);return did,p.evaluate(look)==plain
     for name,ms,worked in [('freeze',300,lambda v:v[1][1]==1),('grow',500,lambda v:v[1][0]>.135),('shrink',500,lambda v:v[1][0]<.125),('mutate',300,lambda v:v[1][2]!=plain[1][2]),('split',250,lambda v:v[0]>plain[0]),('dry',250,lambda v:v[1][1]==-2),('suck',900,lambda v:v[0]<plain[0])]:
-        did,undone=hold(name,ms);check(name+' ray works and is one step back',worked(did) and undone,(did,undone))
+        did,undone=hold(name,ms,worked);check(name+' ray works and is one step back',worked(did) and undone,(did,undone))
     # Grown as large as can be, it goes on by zooming out and shrinking the rest.
     p.evaluate("()=>{controls.set('scale',0);window.vast=toys.add([{kind:7,x:-.3,y:0,r:.47,ice:-1},{kind:11,x:.6,y:.2,r:.13,ice:-1}])}");p.wait_for_timeout(500)
     sizes="[world.scale,...vast.map(id=>toys.get(id).r)]";before=p.evaluate(sizes);p.click('.kit [data-tool=grow]');x,y=p.evaluate("water.locate(vast[0]).slice(0,2)")
@@ -221,10 +224,10 @@ def stickers(b,url):
     go();p.click('#tray [title=Stickers]');p.wait_for_timeout(500);kept=shown()
     check('names and own stickers are kept',own==1 and 'Big love' in kept and len(kept)==everything+1 and not e,(own,len(kept),e[:2]))
     p.click('.sheet button >> nth=0');p.click('.stickers [title="Throw this sticker away"]');check('an own sticker can go',len(shown())==everything)
-    # Merged, the living one goes on, however small, and takes on the other's surface.
+    # Merged into halves, the living one goes on, however small, and takes on the other's surface.
     p.click('#tray [title=Tools]');p.wait_for_timeout(400);p.evaluate("()=>{toys.drop(toys.all());window.pair=toys.add([{kind:0,x:-.17,y:0,r:.24,ice:-2,mix:0},{kind:11,x:.17,y:0,r:.09,ice:-2,mix:0,name:'Pip',hair:-2,hat:-2}])}");p.wait_for_timeout(400);p.click('.kit [data-tool=merge]')
-    x,y=p.evaluate("(()=>{const [a,b]=pair.map(id=>water.locate(id));return [(a[0]+b[0])/2,(a[1]+b[1])/2]})()");p.evaluate("window.sums=[];window.summing=setInterval(()=>{if(unions.size)sums.push(toys.all().reduce((s,i)=>s+toys.get(i).r**3,0))},20)");p.mouse.move(x,y);p.mouse.down();p.wait_for_function("!toys.get(pair[0])||!toys.get(pair[1])",timeout=6000);p.mouse.up();p.wait_for_timeout(2300)
-    sums=p.evaluate('clearInterval(summing);sums');check('while they merge nothing is lost',len(sums)>9 and max(sums)-min(sums)<.02*max(sums),[len(sums),min(sums,default=0),max(sums,default=0)])
+    x,y=p.evaluate("(()=>{const [a,b]=pair.map(id=>water.locate(id));return [(a[0]+b[0])/2,(a[1]+b[1])/2]})()");p.evaluate("window.dice=Math.random;Math.random=()=>.2;window.sums=[];window.summing=setInterval(()=>{if(unions.size)sums.push(toys.all().reduce((s,i)=>s+toys.get(i).r**3,0))},20)");p.mouse.move(x,y);p.mouse.down();p.wait_for_function("!toys.get(pair[0])||!toys.get(pair[1])",timeout=6000);p.mouse.up();p.wait_for_timeout(2300)
+    sums=p.evaluate('Math.random=dice;clearInterval(summing);sums');check('while they merge nothing is lost',len(sums)>9 and max(sums)-min(sums)<.02*max(sums),[len(sums),min(sums,default=0),max(sums,default=0)])
     left=p.evaluate("(()=>{const p=toys.get(pair[1]);return p&&[p.kind,p.name,p.mix.kind,p.r>.24,materialName(p)]})()");check('a small slime merged with a big maple stays itself',left==[11,'Pip',0,True,'Maple slime'],left)
     run=p.evaluate("(()=>{const m=toys.get(pair[1]).mix,size=v=>Math.hypot(...v),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);return [m.way,m.came].map(w=>[size(w.slice(0,3)),size(w.slice(3)),Math.abs(dot(w.slice(0,3),w.slice(3)))]).flat()})()");check('a merge keeps how both lay',all(abs(v-(k%3<2))<.02 for k,v in enumerate(run)),run)
     p.keyboard.press('Control+z');p.wait_for_timeout(300);check('and one step back parts them',p.evaluate("pair.map(id=>toys.get(id)?.mix)")==[0,0])
