@@ -83,6 +83,71 @@ const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||kind
 const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||slimeHair(look);
 // One in eight of those without a hat has hair.
 const slimeHair=look=>(look*.7548777+.11)%1<.125?6+Math.floor((look*.5698403+.37)%1*7):0;
+// Colours a piece may wear instead of its own, all year round: stripes from the
+// top down. chevrons lie over them from the left, inmost first; ring is a circle
+// in the middle; wedge a triangle at the left. The first ones are flags.
+const schemes=[
+ {name:'Rainbow flag',stripes:['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787']},
+ {name:'Progress flag',stripes:['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787'],chevrons:['#ffffff','#ffafc8','#74d7ee','#613915','#0a0a0a']},
+ {name:'Transgender flag',stripes:['#5bcefa','#f5a9b8','#ffffff','#f5a9b8','#5bcefa']},
+ {name:'Lesbian flag',stripes:['#d52d00','#ff9a56','#ffffff','#d362a4','#a30262']},
+ {name:'Gay men’s flag',stripes:['#078d70','#26ceaa','#98e8c1','#ffffff','#7bade2','#5049cc','#3d1a78']},
+ {name:'Bisexual flag',stripes:['#d60270','#d60270','#9b4f96','#0038a8','#0038a8']},
+ {name:'Pansexual flag',stripes:['#ff218c','#ffd800','#21b1ff']},
+ {name:'Nonbinary flag',stripes:['#fcf434','#ffffff','#9c59d1','#2c2c2c']},
+ {name:'Asexual flag',stripes:['#0a0a0a','#a3a3a3','#ffffff','#800080']},
+ {name:'Aromantic flag',stripes:['#3da542','#a7d379','#ffffff','#a9a9a9','#0a0a0a']},
+ {name:'Aroace flag',stripes:['#e28c00','#eccd00','#ffffff','#62aedc','#203856']},
+ {name:'Intersex flag',stripes:['#ffd800'],ring:'#7902aa'},
+ {name:'Genderqueer flag',stripes:['#b57edc','#ffffff','#4a8123']},
+ {name:'Genderfluid flag',stripes:['#ff76a4','#ffffff','#c011d7','#0a0a0a','#2f3cbe']},
+ {name:'Agender flag',stripes:['#0a0a0a','#b9b9b9','#ffffff','#b8f483','#ffffff','#b9b9b9','#0a0a0a']},
+ {name:'Bigender flag',stripes:['#c479a2','#eda5cd','#d6c7e8','#ffffff','#d6c7e8','#9ac7e8','#6d82d1']},
+ {name:'Demisexual flag',stripes:['#ffffff','#ffffff','#6e0070','#d2d2d2','#d2d2d2'],wedge:'#0a0a0a'},
+ {name:'Polysexual flag',stripes:['#f61cb9','#07d569','#1c92f6']},
+ {name:'Omnisexual flag',stripes:['#fe9ace','#ff53bf','#200044','#6760fe','#8ea6ff']},
+ {name:'Sunset',stripes:['#ffd36e','#ff9a5a','#ff5d73','#b04a9d','#4b3a8f']},
+ {name:'Sherbet',stripes:['#ff9ecb','#ffd1a6','#fff3b8','#b8f0d0','#a9d8ff']},
+ {name:'Aurora',stripes:['#1b2a6b','#1fa39a','#7df0a8','#6a7bff','#b04ae0']},
+ {name:'Lagoon',stripes:['#eafff4','#7de8d8','#22b2c8','#1467a8','#123a78']},
+ {name:'Forest',stripes:['#dff0a0','#8ccf5a','#3f9a55','#1f6650','#5a3d2b']},
+ {name:'Embers',stripes:['#fff0a8','#ffb02e','#f4511e','#a31621','#2b0f1e']}
+];
+const flagCount=schemes.findIndex(s=>s.name==='Sunset'),schemeWays=['Blended','Striped','Swirled','Stickers'];
+// All of them in one picture, five to a row, each with a margin of its own edge.
+const flagWide=128,flagTall=80,flagEdge=8;
+function flagSheet(){
+ const across=5,w=across*flagWide,h=Math.ceil(schemes.length/across)*flagTall,data=new Uint8Array(4*w*h),fine=3;
+ const rgb=hex=>[1,3,5].map(i=>(parseInt(hex.slice(i,i+2),16)/255)**2.2);
+ schemes.forEach(({stripes,chevrons,ring,wedge},n)=>{
+  const bands=stripes.map(rgb),arrows=chevrons?.map(rgb),loop=ring&&rgb(ring),corner=wedge&&rgb(wedge);
+  const at=(u,v)=>{
+   const x=1.75*u,y=Math.abs(v-.5),far=x+y;
+   if(corner&&x/.62+y/.5<1)return corner;
+   if(arrows&&far<.86)return arrows[Math.max(0,Math.floor((far-.38)/.12)+1)]??arrows.at(-1);
+   if(loop&&Math.abs(Math.hypot(1.75*(u-.5),v-.5)-.24)<.045)return loop;
+   return bands[Math.min(bands.length-1,Math.floor(v*bands.length))]
+  };
+  for(let j=0;j<flagTall;j++)for(let i=0;i<flagWide;i++){
+   const sum=[0,0,0],inside=(t,size)=>Math.max(0,Math.min(.9999,(t-flagEdge)/(size-2*flagEdge)));
+   for(let s=0;s<fine*fine;s++)at(inside(i+(s%fine+.5)/fine,flagWide),inside(j+(Math.floor(s/fine)+.5)/fine,flagTall)).forEach((v,c)=>sum[c]+=v);
+   const k=4*(((n/across|0)*flagTall+j)*w+n%across*flagWide+i);
+   sum.forEach((v,c)=>data[k+c]=Math.round(255*(v/fine/fine)**(1/2.2)));data[k+3]=255
+  }
+ });
+ return [w,h,data]
+}
+// Which one a piece wears, or -1, and how. Three in ten do by themselves, and
+// most of those a flag. A piece somebody has painted keeps its paint.
+const plainKinds=new Set([19,23]);
+function schemeOf({kind,scheme,tint,look}){
+ if(scheme>=0)return scheme;
+ if(scheme<-1||tint!=null||plainKinds.has(kind)||(look*.4142136+.53)%1>.3)return -1;
+ const pick=(look*.7320508+.29)%1;
+ return pick<.75?Math.floor(pick/.75*flagCount):flagCount+Math.floor((pick-.75)/.25*(schemes.length-flagCount))
+}
+const wayOf=({kind,way,look})=>{const n=way>=0?way:Math.floor((look*.2360680+.71)%1*4);return kind===22?Math.min(1,n):n};
+const schemeLight=schemes.map(({stripes})=>[1,3,5].map(i=>stripes.reduce((sum,hex)=>sum+(parseInt(hex.slice(i,i+2),16)/255)**2.2,0)/stripes.length));
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
 // chosen, most wood, all lacquer and some stone is, and its number decides.
 // Stone is cut as often as not, wood seldom.

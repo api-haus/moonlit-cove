@@ -4,9 +4,9 @@
 //
 // A piece: {id, look, kind, stone, r, weight, bounce, charge, still, pitch, tint,
 // mark, dye, glow}. r is its natural size, which the bowl may stretch to fit.
-//  stone, bounce, mark and dye below zero mean "as the material has
+//  stone, bounce, mark, dye, scheme and way below zero mean "as the material has
 // it", and a null tint keeps the material's own colour.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,glow:1,hat:-1,ice:-1,born:null};
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,glow:1,hat:-1,ice:-1,born:null};
 // How large a piece is as what a feast makes of it, against how it was dealt.
 const festiveSize={Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
 const magnetKind=10,mostPieces=96;

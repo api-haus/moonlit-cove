@@ -264,7 +264,14 @@ function createSandbox({host,water,toys,controls,playing}){
   ...list.map(({name,colour,colours},stone)=>tile('',name,p=>p.stone===stone,()=>edit({stone},'stone'),'--dot:'+(colour??colours[0]))))]);
  const colours=make('div',{class:'tiles dots'},
   tile('','Its own colour',p=>p.tint==null,()=>edit({tint:null},'tint'),'--dot:conic-gradient(#ab6b42,#99413d,#21705d,#557795,#ab6b42)'),
-  ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16)},'tint'),'--dot:'+c)));
+  ...swatches.map(c=>tile('',c,p=>p.tint===parseInt(c.slice(1),16),()=>edit({tint:parseInt(c.slice(1),16),scheme:-2},'tint'),'--dot:'+c)));
+ // Flags and other colours to wear, and how.
+ const stripesOf=({stripes,chevrons=[],ring,wedge})=>'linear-gradient('+[...(chevrons.length||wedge||ring?[...chevrons,wedge,ring].filter(Boolean):[]),...stripes].flatMap((c,i,all)=>[c+' '+100*i/all.length+'%',c+' '+100*(i+1)/all.length+'%'])+')';
+ const liveries=make('div',{class:'tiles dots'},
+  tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
+  tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2},'scheme'),'--dot:#8b929c'),
+  ...schemes.map((s,scheme)=>tile('',s.name,p=>schemeOf(p)===scheme,()=>edit(p=>({scheme,way:wayOf(p)}),'scheme'),'--dot:'+stripesOf(s))));
+ const ways=make('div',{class:'tiles words'},...schemeWays.map((name,way)=>tile(name,name,p=>wayOf(p)===way,()=>edit(p=>({way,scheme:schemeOf(p)}),'way'))));
  const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));
  const hats=make('div',{class:'tiles marks'},...drawnHats.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),hatted=make('h3',{},'Hat'),
   cuts=make('div',{class:'tiles marks'},...drawnHair.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),haired=make('h3',{},'Hair');
@@ -277,7 +284,7 @@ function createSandbox({host,water,toys,controls,playing}){
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
-   kinds,...skins.map(([,tiles])=>tiles),colours,
+   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Flags and colours'),liveries,ways,
    hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
@@ -291,11 +298,12 @@ function createSandbox({host,water,toys,controls,playing}){
   const p=toys.get(picked);
   if(!p){pick(null);return}
   heading.textContent=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
+  const worn=schemeOf(p);if(worn>=0)heading.append(make('small',{},schemes[worn].name));ways.hidden=worn<0;
   for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=[slimeKind,soapKind,fluffKind].includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));
-  for(const group of [kinds,...skins.map(([,tiles])=>tiles),colours,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

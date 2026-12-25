@@ -120,6 +120,29 @@ function bowlShaders(g){
  vec4 look(int i){return texelFetch(pieces,ivec2(i,12),0);}
  // A colour laid over the finish. Nothing where alpha is zero.
  vec4 paint(int i){return texelFetch(pieces,ivec2(i,13),0);}
+ uniform sampler2D flags;
+ // Which colours a piece wears, how, and whether it stands up. See schemes.
+ vec4 liveryOf(int i){return texelFetch(pieces,ivec2(i,29),0);}
+ vec3 banner(float which,vec2 q,float lod){
+  q=clamp(q,0.,1.)*vec2(${flagWide-2*flagEdge}.,${flagTall-2*flagEdge}.)+${flagEdge}.+vec2(mod(which,5.),floor(which/5.))*vec2(${flagWide}.,${flagTall}.);
+  return pow(textureLod(flags,q/vec2(textureSize(flags,0)),min(lod,2.7)).rgb,vec3(2.2));
+ }
+ // Where in the flag the spot L lies, on a ball of radius one with y up, when
+ // it is worn blended, striped or swirled.
+ vec2 draped(float way,vec3 L,float own){
+  vec2 fold=texture(grain,L.xy*.19+L.z*.11+own*.37).rg-.5;
+  return way<1.?vec2(.72,.5-.5*L.y+.16*fold.r):way<2.?vec2(.5+.5*L.x,.5-.52*L.y+.05*fold.r):
+   vec2(.72,abs(fract(atan(L.y,L.x)*.3183+.9*length(L.xy)+.22*fold.r)*2.-1.));
+ }
+ // The colour piece i shows towards m, a way in the room: what it throws on
+ // the water and on its neighbours. Stripe by stripe if it wears any.
+ vec3 thrown(int i,vec3 m){
+  vec4 its=liveryOf(i);
+  if(its.x<0.||its.y>2.5)return texelFetch(pieces,ivec2(i,14),0).rgb;
+  vec3 L=vec3(m.x,-m.y,m.z);
+  if(its.z<.5){vec4 q=texelFetch(pieces,ivec2(i,3),0);q.xyz=-q.xyz;L=m+2.*cross(q.xyz,cross(q.xyz,m)+q.w*m);}
+  return banner(its.x,draped(its.y,L,look(i).x),2.7);
+ }
  // Turn the hue of everything the water colours. dial = cos, sin.
  vec3 tone(vec3 c){
   return max(c*dial.x+cross(vec3(.57735),c)*dial.y+dot(c,vec3(1./3.))*(1.-dial.x),0.);
@@ -442,19 +465,23 @@ function bowlShaders(g){
    vec2 sampleAt=centre+radial*(r+1.9*cell);
    vec4 prior=texture(irradiance,.5+(sampleAt-f.rg*feedbackAge)/extent);
    vec3 incoming=pow(max(prior.rgb,0.),vec3(.4545))*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
-   vec3 albedo=pigment(i).rgb;
+   // Flags throw their light stripe by stripe, and catch the ultraviolet.
+   bool worn1=liveryOf(i).x>=0.&&liveryOf(i).y<2.5;
+   vec3 thrown1=lamp1||worn1?thrown(i,vec3(delta/r,sqrt(max(.04,1.-dist/(r*r))))*min(1.,1./max(q,.001))):vec3(0),albedo=worn1?pow(thrown1,vec3(.4545)):pigment(i).rgb;
+   if(worn1)thrown1=max(mix(vec3(dot(thrown1,vec3(.3,.5,.2))),thrown1,1.3),0.);
    vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft*skylight;
    vec3 bounce=albedo*(direct*.65+.62*incoming);
    // Fluorescent finishes turn the violet they absorb into cyan. Cut stones
    // return what reaches them as a wheel of colours that turns with them.
    bounce+=fluoresce(kind)*ultra*night*(direct.b+incoming.b)*vec3(.0,.27,1.);
    bounce+=min(1.,painted(i))*night*((direct.b+incoming.b)*.3+.07*ultra*(1.-skylight))*(dye(chance(float(i)*7.))+dye(chance(float(i)*7.+1.)));
+   if(worn1)bounce+=albedo*(night*.55*(direct.b+incoming.b)+.12*ultra*night);
    if(kind==9.){
     float turn=atan(radial.y,radial.x)-finish(i).y;
     bounce+=mix(spectrum(fract(turn*.9549)),albedo*1.6,step(.5,texelFetch(pieces,ivec2(i,14),0).a))*(direct.b+.5*incoming.b+.08)*.34;
    }
    // Slimes, charged plastic and nightlights are lamps.
-   bounce=lamp1?(kind==17.||kind==21.?vec3(1.,.36,.05):texelFetch(pieces,ivec2(i,14),0).rgb)*look(i).w*mix(.7,1.6,night):linear(bounce);
+   bounce=lamp1?(kind==17.||kind==21.?vec3(1.,.36,.05):thrown1)*look(i).w*mix(.7,1.6,night):linear(bounce);
    emission=mix(bounce,emission,passThrough);
    transmit*=passThrough;
    float ring=inversesqrt(1./81.+1.44*sq(cell/r));
@@ -599,20 +626,22 @@ function bowlShaders(g){
  const stray=g.pass(common+lighting+`
  flat in vec4 hue;
  flat in float own,near;
+ flat in int which;
  void main(){
   vec2 v=uv*3.2;
   float d=length(v),grit=texture(grain,v*.13+own*.37+clock*.004).r;
   float shade=.55*smoothstep(1.7,.5,length(v+SLANT*.5));
   float ring=exp(-sq((d-1.04-.05*sin(3.*atan(v.y,v.x)+clock+own))*11.))*smoothstep(.35,.7,grit)+.35*exp(-sq((d-1.5-.12*sin(clock*.9+own))*9.))*smoothstep(.5,.8,grit);
-  vec3 glow1=hue.rgb*hue.a*exp(-1.5*max(0.,d-.8))*smoothstep(3.2,1.6,d);
+  vec3 tone1=hue.a>0.?thrown(which,normalize(vec3(v,.4))):hue.rgb,glow1=tone1*hue.a*exp(-1.5*max(0.,d-.8))*smoothstep(3.2,1.6,d);
   float foam=.6*ring*near;
-  color=vec4(foam*(vec3(.75,.92,1.)*(.12+.88*skylight)+hue.rgb*hue.a)+glow1,max(foam,shade*mix(.5,1.,near)*(1.-hue.a)))*grown(19.,17.);
+  color=vec4(foam*(vec3(.75,.92,1.)*(.12+.88*skylight)+tone1*hue.a)+glow1,max(foam,shade*mix(.5,1.,near)*(1.-hue.a)))*grown(19.,17.);
  }`,common+`
  out vec2 uv;
  flat out vec4 hue;
  flat out float own,near;
+ flat out int which;
  void main(){
-  int i=gl_InstanceID;
+  int i=gl_InstanceID;which=i;
   vec4 b=sphere(i);
   float kind=finish(i).x,wide=b.w*max(girth(kind),iceHalf(i)*1.08);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
@@ -626,17 +655,20 @@ function bowlShaders(g){
  // resolution. A wave picks its image out of this by where it looks.
  const mirror=g.pass(common+lighting+`
  flat in vec4 hue,at;
+ flat in int which;
  void main(){
   float d=dot(uv,uv);
   if(d>1.){color=vec4(0);return;}
   vec3 n=vec3(uv,sqrt(1.-d));
   float cover=smoothstep(1.,.6,d);
-  vec3 c=hue.rgb*(lamp()*1.7*max(0.,dot(n,SUN))+diffuse(at.xy+uv*at.w)*.8+.12*skylight+2.2*hue.a);
+  vec3 c=thrown(which,n)*(lamp()*1.7*max(0.,dot(n,SUN))+diffuse(at.xy+uv*at.w)*.8+.12*skylight+2.2*hue.a);
   color=vec4(c,1.)*cover;
  }`,common+`
  out vec2 uv;
  flat out vec4 hue,at;
+ flat out int which;
  void main(){
+  which=gl_InstanceID;
   at=sphere(gl_InstanceID);
   hue=vec4(texelFetch(pieces,ivec2(gl_InstanceID,14),0).rgb,float(finish(gl_InstanceID).x==11.||finish(gl_InstanceID).x==13.||finish(gl_InstanceID).x==14.||finish(gl_InstanceID).x==17.||finish(gl_InstanceID).x==21.)*look(gl_InstanceID).w);
   uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
@@ -962,6 +994,8 @@ function bowlShaders(g){
  // How much snow lies on it, and about which spot of its own.
  flat IO float laden;
  flat IO vec3 crown;
+ // What it wears. See liveryOf.
+ flat IO vec4 livery;
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
@@ -978,7 +1012,7 @@ function bowlShaders(g){
   shiny=normalize(e+SUN);
   U=normalize(cross(vec3(0.,1.,0.),e));V=cross(e,U);
   Lu=turn(spun,U);Lv=turn(spun,V);
-  laden=texelFetch(pieces,ivec2(i,26),0).z;crown=texelFetch(pieces,ivec2(i,28),0).xyz;
+  laden=texelFetch(pieces,ivec2(i,26),0).z;crown=texelFetch(pieces,ivec2(i,28),0).xyz;livery=liveryOf(i);
   sun=turn(spun,SUN);tube=turn(spun,vec3(.922*cos(clock*.31),.922*sin(clock*.31),.387));
  }`;
  const surface=common+lighting.replace('vec3 diffuse(','vec3 untinted(').replace('vec3 stored(','vec3 plainly(')+unrolled+shared.replaceAll('IO','in')+`
@@ -1003,6 +1037,40 @@ function bowlShaders(g){
   vec3 east=normalize(cross(crown,abs(crown.z)<.8?vec3(0,0,1):vec3(1,0,0)));
   return plainly(snowy(c,n,amount,vec2(dot(own1,east),dot(own1,cross(crown,east)))));
  }
+ // The colours it wears at L, on a ball of radius one in its own block, y up,
+ // and how much of the spot they cover.
+ vec4 worn2(vec3 L){
+  if(livery.x<0.)return vec4(0);
+  float lod=log2(max(1.,fwidth(at.x)*44.)),cover=1.,edge=0.;
+  vec2 q;
+  if(livery.y<2.5){q=draped(livery.y,L,wish.x);lod=max(lod,livery.y<1.?2.7:livery.y<2.?0.:1.6);}
+  else{
+   // Stickers, cut round with a white edge: a heart, a badge, a star, a flag.
+   float best=-2.,id=0.;vec3 heart=vec3(0,0,1);
+   int many=livery.z>0.?2:7;
+   for(int i=0;i<many;i++){
+    float t=float(i),z=1.-(2.*t+1.)/7.,a=t*2.39996+wish.x;
+    vec3 c=livery.z>0.?normalize(i==0?vec3(.62,-.3,.72):vec3(-.66,.34,.66)):vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
+    float d=dot(normalize(L),c);
+    if(d>best){best=d;heart=c;id=t;}
+   }
+   vec3 up=livery.z>0.||abs(heart.y)<.8?vec3(0,1,0):vec3(1,0,0),x=normalize(cross(up,heart)),y=cross(heart,x);
+   float tip=.5*(fract(wish.x*.37+id*.618)-.5),shape=mod(floor(wish.x)+id,4.),px=fwidth(at.x)*2.7,d;
+   vec2 v=vec2(dot(L,x),dot(L,y))/.36;v=mat2(cos(tip),-sin(tip),sin(tip),cos(tip))*v;
+   if(shape<1.){
+    vec2 h=vec2(abs(v.x),v.y+.95)*.62;float m=.5*max(h.x+h.y,0.);
+    d=(h.x+h.y>1.?length(h-vec2(.25,.75))-.3536:min(length(h-vec2(0.,1.)),length(h-m))*sign(h.x-h.y))/.62-.05;
+   }
+   else if(shape<2.)d=length(v)-.82;
+   else if(shape<3.){float a=abs(mod(atan(v.x,v.y)+.6283,1.2566)-.6283);d=dot(length(v)*vec2(sin(a),cos(a))-vec2(0.,.9),vec2(.75,.66))-.08;}
+   else{vec2 h=abs(v)-vec2(.9,.55);d=length(max(h,0.))+min(max(h.x,h.y),0.)-.1;v.y*=1.45;}
+   cover=smoothstep(px,-px,d)*step(.6,best);edge=smoothstep(-.13-px,-.13+px,d);
+   q=.5+vec2(.52,-.54)*v;lod=log2(max(1.,fwidth(at.x)*150.));
+  }
+  vec3 c=banner(livery.x,q,lod);
+  return vec4((.012+.95*mix(c,vec3(1.),edge))*mix(vec3(1.),vec3(.93,.82,1.08),night),cover);
+ }
+ vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
  // Into the piece's own block.
  vec3 inward(vec3 v){return dot(v,U)*Lu+dot(v,V)*Lv+dot(v,cross(U,V))*cross(Lu,Lv);}
  vec4 flecks(vec3 q){return texture(grain,q.xy*.38+q.z*vec2(.14,-.22)+wish.x*.315,-.5);}
@@ -1069,7 +1137,7 @@ function bowlShaders(g){
   float h=dot(o,d);
   vec3 q=at+d*(-h-sqrt(max(0.,h*h-dot(o,o)+ball.w*ball.w))),m=normalize(q-ball.xyz);
   float graze=min(0.,dot(d,m));
-  return vec4(texelFetch(pieces,ivec2(which,14),0).rgb*(lamp()*max(0.,dot(m,SUN))*1.3+diffuse(ball.xy+m.xy*ball.w*1.25)*.8)+
+  return vec4(thrown(which,m)*(lamp()*max(0.,dot(m,SUN))*1.3+diffuse(ball.xy+m.xy*ball.w*1.25)*.8)+
               sky(reflect(d,m),.6)*(.04+.5*pow(1.+graze,5.)),min(inside,8.*(q.z+.01)));
  }
  void main(){
@@ -1093,8 +1161,9 @@ function bowlShaders(g){
     vec3 k=kind==5?vec3(4.6,1.5,2.8):kind==6?vec3(2.6,3.3,4.4):vec3(.9,.5,.28),clear=vec3(1);
     k*=mix(vec3(1.),vec3(.8,1.,.45),night);
     // Tinted stone swallows what is not its own colour.
-    k=mix(k,-log(max(coat.rgb,.015))*.75+.1,coat.a);
-    vec3 colour0=mix(vec3(.85),(.1+.95*coat.rgb)*mix(vec3(1.),vec3(.8,2.1,.65),night),coat.a);
+    vec4 livery1=worn2(local),coat1=mix(coat,vec4(livery1.rgb,1.),livery1.a);
+    k=mix(k,-log(max(coat1.rgb,.015))*.75+.1,coat1.a);
+    vec3 colour0=mix(vec3(.85),(.1+.95*coat1.rgb)*mix(vec3(1.),vec3(.8,2.1,.65),night*(1.-livery1.a)),coat1.a);
     float milk=kind==5?1.5:kind==6?3.4:.35;
     const int steps=4;
     float part=reach/float(steps);
@@ -1248,7 +1317,7 @@ function bowlShaders(g){
    vec4 n=sphere(i);
    vec3 o=n.xyz-from;
    float t=dot(o,d);
-   if(t>0.&&dot(o,o)-t*t<n.w*n.w){seen=vec4(texelFetch(pieces,ivec2(i,14),0).rgb*(key.rgb*max(0.,.35-.65*dot(d,SUN))+diffuse(n.xy)*.8),1.);break;}
+   if(t>0.&&dot(o,o)-t*t<n.w*n.w){seen=vec4(thrown(i,normalize(from+d*t-n.xyz))*(key.rgb*max(0.,.35-.65*dot(d,SUN))+diffuse(n.xy)*.8),1.);break;}
   }
   return seen;
  }
@@ -1388,7 +1457,8 @@ function bowlShaders(g){
    vec3 home=b.xyz+b.w*ball;
    o-=Le*t.x;
    c=skin==0?stone(o,enter,home,room):skin==7?metal(o,enter,home,room):gem(1./(skin==4?1.7:1.55),skin==2?.2:1.,near,o,enter,home,room);
-   c*=mix(vec3(1.),.12+1.7*coat.rgb,coat.a);
+   vec4 livery1=worn2(o),coat1=mix(coat,vec4(livery1.rgb,1.),livery1.a);
+   c*=mix(vec3(1.),.12+1.7*coat1.rgb,coat1.a);
   }else{
    cover=smoothstep(0.,max(fwidth(dist),.001),1.-dist);
    if(dist>1.){color=vec4(0);return;}
@@ -1400,6 +1470,8 @@ function bowlShaders(g){
   float level=stand.x,high=stand.y,froth=stand.z,lap=level-ball.z;
   if(!CUT){
    vec3 local=at.x*Lu+at.y*Lv+sqrt(1.-dist)*Le,base=shade.rgb,deep=vec3(0);
+   vec4 livery1=worn2(local),coat1=mix(coat,vec4(livery1.rgb,1.),livery1.a);
+   base=mix(base,livery1.rgb,livery1.a);
    float soaked=smoothstep(-.03,.09,high-ball.z);
    // Water fills the scratches.
    vec3 mar=worn(local.xy/(1.+abs(local.z))*.42+wish.x*vec2(.37,.61))*(1.-.75*soaked);
@@ -1423,10 +1495,10 @@ function bowlShaders(g){
     float pore=texture(grain,vec2(atan(pith.y,pith.x)*1.3,local.y*.32)+wish.x*.1,-.5).a;
     base*=.55+.85*line*line+.3*(fleck.r-.4)-.22*smoothstep(.72,.95,pore);
     base+=base*vec3(.5,.24,.1)*line*(1.-night*.6);
-    }else if(kind==8)base*=mix(.12,.5,coat.a);
+    }else if(kind==8)base*=mix(.12,.5,coat1.a);
    else if(kind==10){
     float band=abs(local.y+.23*local.z);
-    base=mix(base*mix(.35,.8,coat.a),vec3(.32,.38,.5),smoothstep(.66,.7,band)*.5);
+    base=mix(base*mix(.35,.8,coat1.a),vec3(.32,.38,.5),smoothstep(.66,.7,band)*.5);
     base*=.86+.14*sin(130.*band);
     vec3 pole=style.w<0.?vec3(.01,.55,.95):vec3(1.,.2,.03);
     float mark=1.-smoothstep(.02,.034,abs(band-.61));
@@ -1533,6 +1605,7 @@ function bowlShaders(g){
    if(MARBLE){
     float grazing=pow(1.-dot(n,E),3.);
     vec3 clear,R=ribbon(local,refract(-Le,local,.68),diffuse(b.xy+ball.xy*b.w)*.25+.01,clear);
+    R*=mix(vec3(1.),.15+2.*livery1.rgb,livery1.a);
     S.rgb=S.rgb*mix(clear,vec3(1.),grazing)+R*(1.-grazing);
    }
    // The lamp's own reflection is drawn here, where its corners stay sharp.
@@ -1546,7 +1619,7 @@ function bowlShaders(g){
    }
    // Worn metal and glaze lose their mirror to a dull bloom.
    S.rgb*=1.-(kind==10?.45:.25)*mar.x;
-   base+=mar.x*(kind==10?.16:.03)*(1.-coat.a*.5);
+   base+=mar.x*(kind==10?.16:.03)*(1.-coat1.a*.5);
    deep+=night*ultra*mar.x*K.a*vec3(.004,.03,.05);
    c=base*max(vec3(0),K.rgb+key*(lit-plain))+deep+S.rgb*gloss+shone*lit*key*.35;
   }
@@ -1675,7 +1748,8 @@ function bowlShaders(g){
   vec3 way=refract(d,n,.74);
   float unused,len=max(0.,body(p,way,1.,unused));
   vec3 q=p+way*len,back=skin(q);
-  vec3 col=shade.rgb,E=cross(U,V),home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(b.xy),lit=key.rgb*wish.w;
+  // What it wears runs right through it.
+  vec3 col=hued(vec3(p.x,p.y-.95,p.z)),hot=pow(col,vec3(.7)),rind=-log(clamp(col,.015,.93))*.55,E=cross(U,V),home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(b.xy),lit=key.rgb*wish.w;
   float stop=len;
   vec3 pearl=vec3(0);
   float held=0.;
@@ -1845,7 +1919,7 @@ function bowlShaders(g){
   vec3 N=n.x*X+n.y*Y+n.z*Z,home=b.xyz+b.w*(p.x*X+p.y*Y+p.z*Z),E=cross(U,V);
   // Milled soap keeps the streaks of its making.
   vec2 vein=texture(grain,p.xy*vec2(.13,.31)+p.z*.1+wish.x*.37).rg;
-  vec3 col=shade.rgb*mix(vec3(.86),vec3(1.14,1.12,1.1),smoothstep(.36,.62,vein.x+.25*(vein.y-.5)));
+  vec3 col=hued(vec3(p.x,p.y*1.7,p.z))*mix(vec3(.86),vec3(1.14,1.12,1.1),smoothstep(.36,.62,vein.x+.25*(vein.y-.5)));
   // Wax: light enters, wanders and comes out softened, most where it is thin.
   float wrap=max(0.,.35+.65*dot(n,lampward)),thin=length(q)/ROUND*(1.-abs(n.z));
   vec3 light=diffuse(home.xy+N.xy*b.w*.4),room=mix(vec3(.3,.36,.4),vec3(.05,.045,.16),night)*skylight;
@@ -1882,7 +1956,7 @@ function bowlShaders(g){
   if(cover<=0.){color=vec4(0);return;}
   float h=sqrt(max(0.,1.-far));
   vec3 E=cross(U,V),n=at.x*U+at.y*V+h*E,L=at.x*Lu+at.y*Lv+h*cross(Lu,Lv),home=b.xyz+b.w*n;
-  vec3 hue=shade.rgb,near=diffuse(home.xy+n.xy*b.w*.5);
+  vec3 hue=hued(L),near=diffuse(home.xy+n.xy*b.w*.5);
   vec3 marks=worn(L.xy*.45+L.z*.2+wish.x*.37);
   float mist1=texture(grain,L.xy*.3+L.z*vec2(.21,.13)+wish.x*.29).r;
   // shine: how much of the glow leaves here. seam: a groove. deep: how much
@@ -1944,7 +2018,7 @@ function bowlShaders(g){
   shine*=(1.-.93*seam);
   float lit=max(0.,dot(n,SUN));
   vec3 room=mix(vec3(.24,.33,.38),vec3(.03,.03,.1),night)*skylight*(.6+.4*n.z);
-  vec3 pale=mix(vec3(.8,.84,.7),hue,.22),dark=style.x==14.?vec3(.05,.07,.06):vec3(.035,.03,.05);
+  vec3 pale=mix(vec3(.8,.84,.7),hue,livery.x<0.?.22:.85),dark=style.x==14.?vec3(.05,.07,.06):vec3(.035,.03,.05);
   vec3 body=mix(dark,pale,clamp(shine,0.,1.));
   vec3 c=body*(key.rgb*lit*.8+near*.75+room);
   // The glow itself is the same from every side. It only thins at the brink.
@@ -2023,7 +2097,7 @@ function bowlShaders(g){
   float own=wish.x,kind=mod(own,4.),pixel=fwidth(at.x)*2.;
   // Paper: dots, stripes, or stars of snow, unrolled over the sides.
   vec2 q=abs(n.z)>.6?p.xy:abs(n.x)>abs(n.y)?p.yz:p.xz;
-  vec3 paper=shade.rgb,pale=mix(vec3(.93,.9,.82),vec3(.78,.5,.12),step(4.,mod(own,7.)));
+  vec3 paper=hued(p/size),pale=mix(vec3(.93,.9,.82),vec3(.78,.5,.12),step(4.,mod(own,7.)));
   if(dot(paper,vec3(1./3.))>.55)pale=vec3(.62,.05,.07);
   float print=0.;
   if(kind<1.){vec2 c=q*5.;c.x+=.5*mod(floor(c.y),2.);print=smoothstep(.24+pixel*4.,.24-pixel*4.,length(fract(c)-.5));}
@@ -2040,7 +2114,7 @@ function bowlShaders(g){
   paper=mix(paper,pale,below?1.-print:print);
   vec4 fold=texture(grain,q*.21+own*.37);
   vec3 band=own-floor(own*.3333)*3.<1.?vec3(.8,.62,.2):own-floor(own*.3333)*3.<2.?vec3(.86,.84,.8):vec3(.62,.03,.06);
-  if(distance(band,shade.rgb)<.35)band=vec3(.85,.66,.22);
+  if(distance(band,paper)<.35)band=vec3(.85,.66,.22);
   vec3 col=satin?band:paper;
   if(!satin)n=normalize(n+.16*(fold.rgb-.5));
   N=n.x*X+n.y*Y+n.z*Z;
@@ -2107,7 +2181,9 @@ function bowlShaders(g){
    vec3 c=brass*(key.rgb*max(0.,dot(m,SUN))*.6+near*.8+.7*sky(reflect(-E,m),.12));
    color=vec4(stored(c),cover);return;
   }
-  vec3 n0=vec3(at,ball),L=at.x*Lu+at.y*Lv+ball*cross(Lu,Lv),bent=vec3(0),paint1=hue;
+  vec3 n0=vec3(at,ball),L=at.x*Lu+at.y*Lv+ball*cross(Lu,Lv),bent=vec3(0);
+  hue=hued(L);
+  vec3 paint1=hue;
   float kind=mod(wish.x,5.),matt=0.,flat1=length(L.xy),around=atan(L.y,L.x),shut=1.;
   vec3 marks=worn(L.xy*.4+L.z*.2+wish.x*.37);
   vec3 K=vec3(0);

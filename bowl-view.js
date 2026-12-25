@@ -309,10 +309,11 @@ async function createBowlView(canvas){
  // waterline, wet film and foam, then look, paint, the colour they make, who
  // leans over it, the order of drawing, the place of its card, eight for cut
  // stones, how far it moves before its light is seen, and two for what a slime
- // has swallowed.
- const rows=29,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ // has swallowed, and the colours it wears.
+ const rows=30,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
- const params={zoom:0,grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
+ const params={zoom:0,flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -697,6 +698,10 @@ async function createBowlView(canvas){
     const swing=(v,k)=>.5*Math.tanh(2.4*v/r)+.03*Math.sin(.7*params.clock+k*piece.look);
     stones.set([2*lean[2*i]+.03*Math.sin(.5*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.4*params.clock+2*piece.look),swing(hang[0]-x,1),swing(hang[1]-y,2.3)],k)
    }
+   // What it wears lights the water about it too.
+   const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||kind>=pumpkinKind);
+   badge.set([scheme,way,stood,0],k);
+   if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
     if(!worked.has(which))worked.set(which,stoneRows(piece));

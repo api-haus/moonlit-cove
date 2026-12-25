@@ -181,7 +181,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    flesh=min(flesh,.05+1.1*max(0.,cut));
    vec3 through=exp(-vec3(5.5,17.,60.)*flesh)*I*2.6;
    float groove=pow(1.-abs(sin(5.5*atan(p.x,p.z)+wish.x)),3.);
-   vec3 skin1=shade.rgb*(.82+.3*rub.r)*(1.-.45*groove);
+   vec3 skin1=hued(p*1.15)*(.82+.3*rub.r)*(1.-.45*groove);
    skin1=mix(skin1,vec3(.95,.66,.26),smoothstep(edge,-edge,thin)*.8);
    vec3 out1=reflect(-E,N);
    float fresnel=.035+.5*pow(1.-max(0.,dot(E,N)),5.);
@@ -245,6 +245,9 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    // Dipped twice, with a soft edge between.
    paint1=mix(mix(one,three,smoothstep(-.1,.12,y+.25*(rub.r-.5))),two,smoothstep(.45,.6,y+.1*rub.g));
   }
+  // Flags are painted over the rest, gold and all.
+  vec4 livery1=worn2(p);
+  paint1=mix(paint1,livery1.rgb,livery1.a);gold*=1.-livery1.a;
   vec3 light=fall1(n,N,home,room,open),out1=reflect(-E,N),near=diffuse(home.xy+N.xy*b.w*.6);
   float turned=max(0.,dot(E,N)),fresnel=.04+.7*pow(1.-turned,5.);
   c=paint1*light*(1.+.15*pow(1.-turned,2.));
@@ -344,7 +347,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    float pits=smoothstep(.6,.78,b1.r)*.8+smoothstep(.66,.8,a1.g)*.4;
    n=normalize(n+.75*(b1.rgb-.5)+.5*(a1.gbr-.5));N=B*n;
    float streak=texture(grain,vec2(p.x*1.4+p.z,p.y*.12)+own).r;
-   vec3 stone=shade.rgb*(1.+.6*night)*(.55+.6*a1.r)*(.72+.5*streak)*(1.-.55*min(1.,pits));
+   vec3 stone=hued(p)*(1.+.6*night)*(.55+.6*a1.r)*(.72+.5*streak)*(1.-.55*min(1.,pits));
    float moss=smoothstep(.56,.72,a1.b*.35+a1.r*.5+.28*n.y+.1*streak);
    stone=mix(stone,mix(vec3(.3,.27,.1),vec3(.42,.42,.3),b1.g),moss*.65);
    c=stone*1.25*fall1(n,N,home,room,open*open*(1.-.4*min(1.,pits)));
@@ -357,9 +360,9 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c+=stone*(.3*pow(1.-max(0.,dot(E,N)),3.)*diffuse(home.xy+N.xy*b.w*1.4)+vec3(.5,.62,1.)*night*(.3+.9*max(0.,dot(n,lampward)))*open*.6);
   }else{
    float line=.5+.5*sin(60.*(length(p.xz)*.3+p.x*.6)+14.*a1.r+7.*texture(grain,vec2(p.x*1.2,p.y*.1)+own).r);
-   vec3 wood=shade.rgb*mix(.5,1.15,line)*(.8+.4*a1.g);
+   vec3 wood=hued(p)*mix(.5,1.15,line)*(.8+.4*a1.g);
    if(is==2.)wood=vec3(.5,.36,.19)*(.6+.7*b1.g);
-   if(is==3.)wood=shade.rgb*(1.+.3*sin(70.*length(p.xz+.05)+6.*a1.r));
+   if(is==3.)wood=hued(p)*(1.+.3*sin(70.*length(p.xz+.05)+6.*a1.r));
    n=normalize(n+.25*(b1.rgb-.5));N=B*n;
    c=wood*fall1(n,N,home,room,open);
    vec3 out1=reflect(-E,N);
@@ -443,7 +446,9 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    vec3 clear=diffuse(home.xy+behind.xy*b.w*1.2)*.9+room*.5+sky(behind,.2)*.12;
    if(in1){
     float swirl1=texture(grain,q.xy*.35+vec2(0.,clock*.012)+own).r,far1=over?.5:2.*R*max(.15,-dot(through,vec3(n.x,0.,n.z)));
-    vec3 hue=poured(q.y,swirl1),thick1=exp(-(1.-hue)*far1*3.2);
+    // Flags are poured in layers.
+    vec4 livery1=worn2(vec3(.3,q.y*1.5+.25,0.));
+    vec3 hue=mix(poured(q.y,swirl1),livery1.rgb,livery1.a),thick1=exp(-(1.-hue)*far1*3.2);
     c=thick1*clear+hue*(light*.55+near*.35+key.rgb*.3*pow(max(0.,dot(ahead,-lampward)*.5+.5),3.))*(1.-thick1*.6);
     // Ice, bubbles on their way up, and leaves of mint.
     vec2 g1=vec2(over?q.x:a*.55,over?q.z:q.y)*3.4+own,cell=floor(g1),f=fract(g1)-.5;

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     sheet = Image.new('RGB', (side * p.evaluate('beadKinds.length'), side))
     # Soap comes last: its suds stay.
     for kind in sorted(range(sheet.width // side), key=lambda kind: kind == p.evaluate('soapKind')):
-        p.evaluate("kind=>{toys.drop(toys.all());toys.add([{kind,x:0,y:0,r:.42,still:1,stone:0}])}", kind)
+        p.evaluate("kind=>{toys.drop(toys.all());toys.add([{kind,x:0,y:0,r:.42,still:1,stone:0,scheme:-2}])}", kind)
         p.wait_for_timeout(1300)
         x, y, r = p.evaluate("()=>{const [x,y,r]=scene.locate(toys.all()[0]),s=Math.min(innerWidth,innerHeight);return [x*innerWidth,y*innerHeight,1.04*r*s]}")
         shot = Image.open(io.BytesIO(p.screenshot(clip=dict(x=x - r, y=y - r, width=2 * r, height=2 * r)))).convert('RGB')

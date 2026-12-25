@@ -112,7 +112,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
     pull-=n*dot(pull,n);
     float bent=dot(pull,pull),crop=(1.-.3*clamp(-dot(swing,n),0.,1.))*inversesqrt(1.+.3*bent);
     pull*=inversesqrt(1.+.6*bent);
-    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=shade.rgb;
+    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=hued(ear>.5?vec3(0.,.8,.5):r);
     // Cropped about the face.
     if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));
     // One step slices through hairs. It sees them drawn out along the slice, or
@@ -154,7 +154,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
   if(gone<.004&&!met1){color=vec4(0);return;}
   // Light that is alike all through the coat: what shines about it on this
   // side and beyond its edge, the open air, and the lamp past what is above.
-  vec3 E=cross(U,V),mid=b.xyz+b.w*(B*p),one=shade.rgb,sum=vec3(0);
+  vec3 E=cross(U,V),mid=b.xyz+b.w*(B*p),one=hued(root),sum=vec3(0);
   if(gone>0.)n=normalize(ways);
   vec3 N0=B*n,near=diffuse(b.xy+N0.xy*b.w*.6),beyond1=diffuse(b.xy+N0.xy*b.w*1.45),room=mix(vec3(.34,.4,.44),vec3(.05,.045,.16),night)*skylight;
   float shaded=1.;

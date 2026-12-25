@@ -167,7 +167,7 @@ function hairShaders(g,surface,placed,gelled){
    deep+=.11*smoothstep(.03,-.03,hair(p+way*t));
    lit1+=.11*smoothstep(.03,-.03,hair(p+way*.1+lampward*t));
   }
-  vec3 col=shade.rgb,E=cross(U,V),N=B*n,home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(home.xy);
+  vec3 col=hued(vec3(p.x,min(p.y-.95,1.2),p.z)),hot=pow(col,vec3(.7)),E=cross(U,V),N=B*n,home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(home.xy);
   vec3 room=mix(vec3(.3,.36,.4),vec3(.06,.055,.17),night)*skylight,pale=mix(col,vec3(1.),.34);
   float facing=max(0.,-dot(n,ahead)),wrap=max(0.,.35+.65*dot(n,lampward)),milk=1.-exp(-6.*max(0.,deep-.06));
   vec3 c=exp(-rind*2.2*deep)*(min(diffuse(home.xy+(B*way).xy*.3),1.2)*.55+room*.5);
