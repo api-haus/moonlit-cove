@@ -151,11 +151,11 @@ body:not(.playing) #last{display:none}
 @keyframes breath{0%{opacity:0;scale:.96}35%{opacity:.75;scale:1}100%{opacity:0;scale:1.04}}
 .next{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:12px 14px;border-radius:16px;background:#1a2150}
 .next b{font-size:18px}.next time{font-size:18px;font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}.next span{grid-column:1/-1;font-size:13px;color:#a9b4dc}
-.year{position:relative;margin:12px 0 8px;border-radius:14px;overflow:hidden;background:#111741}
-.year i{position:absolute}.year .month{top:0;bottom:0;border-left:1px solid #8c9cff1f;padding-left:4px;font:600 10px/18px inherit;font-style:normal;color:#8d98c8}
-.year .span{position:absolute;height:15px;place-items:center start;padding:0 5px;border-radius:5px;font-size:10px;font-weight:650;color:#fff;white-space:nowrap;text-shadow:0 1px 2px #0a0f2c,0 0 4px #0a0f2c}.year .span:hover{outline:1px solid var(--gold)}
-.year .off{bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--gold)}.year .some{background:none;box-shadow:inset 0 0 0 1px var(--gold)}
-.year .mark{bottom:14px;height:6px;border-radius:3px;opacity:.9}.year .now{top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff}
+.year{position:relative;margin:12px 0 8px;border-radius:14px;overflow:auto hidden;background:#111741;scrollbar-width:thin;scrollbar-color:#8c9cff66 transparent}
+.year i{position:absolute}.year .month{top:0;bottom:0;border-left:1px solid #8c9cff1f;padding-left:6px;font:600 11px/20px inherit;font-style:normal;color:#a9b4dc}.year .month b{position:sticky;left:6px}
+.year .tint{top:0;bottom:0;opacity:.13}
+.year .span{position:absolute;display:block;height:20px;padding:0 6px;border-radius:6px;background:#232c66;font-size:11px;line-height:16px;font-weight:600;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.year button.span:hover{background:#303b80}
+.year .span i{left:0;bottom:0;height:3px}.year .now{top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
 .coming{list-style:none;margin:0;padding:0}.coming li{display:grid;grid-template-columns:1fr auto;padding:7px 4px;border-bottom:1px solid #8c9cff1f;font-size:14px;line-height:1.35}
 .coming b{font-weight:600}.coming i,.mixed i{display:inline-block;width:20px;height:12px;margin-right:7px;border-radius:4px;vertical-align:-1px}.coming button{display:grid;grid-template-columns:1fr auto;grid-column:1/-1;place-items:normal;text-align:left;border-radius:8px}
 .mixed{display:flex;flex-wrap:wrap;gap:6px;margin:10px 2px 0;font-size:12px;color:#a9b4dc}.mixed[hidden]{display:none}.mixed button{display:block;padding:5px 9px;border-radius:9px;background:#1a2150;font-size:12px;text-align:left}

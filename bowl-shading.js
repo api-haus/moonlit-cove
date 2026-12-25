@@ -1059,8 +1059,11 @@ function bowlShaders(g){
  // Paper stuck on: dull, with a little gloss, and a shade about its edge.
  vec4 glued=vec4(0);
  float ridge=0.;
+ // Where a face looks out through whatever is stuck on.
+ float faced=0.;
  vec3 stored(vec3 c){
   vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at))));
+  glued.a*=1.-faced;ridge*=1.-faced;
   if(glued.a+ridge>0.){
    vec3 m=n.x*U+n.y*V+n.z*cross(U,V),lit=key.rgb*.7*max(0.,dot(m,SUN))+diffuse(b.xy+b.w*.6*m.xy)*.9+mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight;
    c=mix(c*(1.-.4*ridge),glued.rgb*lit+key.rgb*.12*pow(max(0.,dot(m,shiny)),40.),glued.a);
@@ -1185,7 +1188,7 @@ function bowlShaders(g){
      vec3 c=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
      if(livery.z>0.)c=c.xzy;
      // Never over the eyes.
-     if(livery.z>0.&&c.z>.7&&abs(c.y)<.45)continue;
+     if(livery.z>0.&&c.z>.2&&abs(c.y)<.6)continue;
      float d=dot(l1,c);
      if(d>best){best=d;seat=c;tip=.5*sin(t*2.4);}
     }
@@ -1986,11 +1989,16 @@ function bowlShaders(g){
   vec3 ink=col*.03+vec3(.01,.004,.004)+col*.4*smoothstep(-.02,-.17,eye.y)*smoothstep(1.,.75,lid);
   float shine=smoothstep(.052+px,.052-px,length(eye-vec2(.05,.075)))+smoothstep(.028+px,.028-px,length(eye+vec2(.055,.075)));
   c=mix(c,mix(ink,vec3(1.5,1.4,1.15),min(1.,shine)*step(.5,jelly.w)),dark);
+  faced=dark;
   vec2 lip=vec2(abs(wide)-.062,high+.17);
   float curl=lip.y<0.?abs(length(lip)-.062):length(vec2(abs(lip.x)-.062,lip.y));
-  c=mix(c,ink,smoothstep(.016+px,.016-px,curl));
-  float cheek=length(vec2(abs(wide)-.6,high+.17)/vec2(.15,.075));
-  c=mix(c,(hot+vec3(.75,.42,.3))*.8*mix(vec3(1.),vec3(.95,.8,1.05),night),.6*smoothstep(1.+px*8.,.5,cheek));
+  float smile=smoothstep(.016+px,.016-px,curl);
+  c=mix(c,ink,smile);
+  float cheek=length(vec2(abs(wide)-.6,high+.17)/vec2(.15,.075)),blush=.6*smoothstep(1.+px*8.,.5,cheek);
+  c=mix(c,(hot+vec3(.75,.42,.3))*.8*mix(vec3(1.),vec3(.95,.8,1.05),night),blush);
+  // On paper it is drawn in the same ink, on a paler patch.
+  glued.rgb=mix(glued.rgb,vec3(1.),.45*smoothstep(1.,.3,length(vec2(wide/.79,(high+.05)/.31))));
+  faced=max(max(faced,smile),blush);
   }
   // Wet all over: the room and the lamp in the skin, and the waterline.
   vec3 N=B*n,mirror1=reflect(-E,N);

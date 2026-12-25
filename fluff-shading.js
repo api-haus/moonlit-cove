@@ -210,7 +210,8 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
    c=mix(c,mix(iris,vec3(1.5,1.4,1.15)*(.35+.65*skylight),shine),dark*felt1);
    vec2 lip=vec2(abs(f.x)-.036,f.y+.085);
    float curl=lip.y<0.?abs(length(lip)-.036):length(vec2(abs(lip.x)-.036,lip.y));
-   c=mix(c,ink,smoothstep(.0105+px,.0105-px,curl)*felt1);
+   float smile=smoothstep(.0105+px,.0105-px,curl)*felt1;
+   c=mix(c,ink,smile);faced=max(faced,left*felt1);
    sum+=left*c;left=0.;
   }
   float cover=1.-left;

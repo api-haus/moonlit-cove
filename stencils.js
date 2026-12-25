@@ -101,11 +101,11 @@ function dealtLayers(p){
  if(who)return who.layers;
  const key=look+'/'+kind+'/'+day;
  if(outfits.has(key))return outfits.get(key);
- const roll=rolls(look,101),list=[],colours=palettes[drawnOf(paletteNames,roll(),day,'palette ')],much=roll()/rising('dress',day,.85,1.25)*(kind===bombKind?.46:1),stuck=rising('stickers',day,.35,.8);
+ const roll=rolls(look,101),list=[],colours=palettes[drawnOf(paletteNames,roll(),day,'palette ')],faces=[slimeKind,fluffKind].includes(kind),much=roll()/rising('dress',day,.85,1.25)*(kind===bombKind?.46:1),stuck=rising('stickers',day,.35,.8);
  const mixed=()=>{const at=Math.floor(roll()*3);return [0,1,2].map(i=>colours[(at+i)%3])};
  const lay=layer=>list.push({...plainLayer,colours:mixed(),turn:roll()<.5?0:Math.round(360*roll()-180),...layer});
- const pattern=()=>lay({stencil:1+drawnOf(patternNames,roll(),day,'pattern '),size:.35+.4*roll(),part:kind in partsOf&&roll()<.3?1:0,stuck:+(roll()<.4*stuck)});
- const emblem=spread=>lay({stencil:firstEmblem+drawnOf(emblemNames,roll(),day,'emblem '),size:spread?.3+.12*roll():.4+.2*roll(),spread,up:[slimeKind,fluffKind].includes(kind)?.38:0,across:.3*roll()-.15,stuck:+(roll()<stuck),turn:Math.round(50*roll()-25),part:1});
+ const pattern=()=>lay({stencil:1+drawnOf(patternNames,roll(),day,'pattern '),size:.35+.4*roll(),part:kind in partsOf&&roll()<.3?1:0,stuck:+(roll()<.4*stuck&&!faces)});
+ const emblem=spread=>lay({stencil:firstEmblem+drawnOf(emblemNames,roll(),day,'emblem '),size:spread?.3+.12*roll():faces?.18+.12*roll():.4+.2*roll(),spread,up:faces?.55:0,across:.3*roll()-.15,stuck:+(roll()<stuck),turn:Math.round(50*roll()-25),part:1});
  if(much<.55){
   if(much>.41)pattern();
   else if(much>.28)emblem(1);

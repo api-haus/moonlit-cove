@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const read=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
-const {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until}=new Function(['seasons','tides','bead-art','stencils','characters','occasions','calendar'].map(name=>read(name+'.js')).join('\n')+'\nreturn {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until}')();
+const {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}=new Function(['seasons','tides','bead-art','stencils','characters','occasions','calendar'].map(name=>read(name+'.js')).join('\n')+'\nreturn {occasions,occasionDay,occasionsOn,orthodoxOf,nextDay,feasts,almanac,scenery,guise,easterOf,easterFrom,countryOf,upcoming,until,dealtLayers,firstEmblem,slimeKind,fluffKind}')();
 const on=(y,m,d)=>almanac(new Date(y,m-1,d,12));
 for(const [y,m,d] of [[2024,3,31],[2025,4,20],[2026,4,5],[2027,3,28],[2030,4,21]])assert.equal(easterOf(y),Date.UTC(y,m-1,d));
 for(const [id,m,d] of [['christmas',12,24],['christmas',1,1],['newyear',12,31],['valentine',2,14],['patrick',3,17],['halloween',10,31],['winter',1,15],['autumn',10,20]])
@@ -25,6 +25,9 @@ assert(Math.abs(count('Pumpkin')-.18)<.02&&Math.abs(count('Tombstone')-.07)<.02)
 const quiet=Array.from({length:997},(_,i)=>guise(i,plain)).filter(Boolean);
 for(const [name,share] of [['Specimen',.07],['Fluff',.1],['Bath bomb',.012]])assert(Math.abs(quiet.filter(v=>v===name).length/997-share)<.2*share+.002);
 assert(quiet.every(v=>['Specimen','Fluff','Bath bomb'].includes(v)));
+// No creature is dealt a sticker over its face.
+for(const kind of [slimeKind,fluffKind])for(let look=0;look<997;look++)for(const l of dealtLayers({look,kind,day:20812}))
+ assert(l.stencil<firstEmblem?!l.stuck:l.spread||l.up>=.55&&l.size<=.3,JSON.stringify([look,kind,l]));
 // Smaller days, on the dates that the world keeps them.
 const dayOn=(name,y)=>new Date(occasionDay(occasions.find(o=>o.name.includes(name)),y)*864e5).toISOString().slice(0,10);
 for(const [name,day] of [['International Transgender Day of Visibility','2027-03-31'],['Vyshyvanka','2027-05-20'],['Lunar New Year','2027-02-06'],['Spirit Day','2027-10-21'],['Pancake','2027-02-09'],['Ace Week','2027-10-24'],['Wear It Purple','2027-08-27']])assert.equal(dayOn(name,+day.slice(0,4)),day,name);

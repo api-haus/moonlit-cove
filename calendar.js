@@ -1,5 +1,6 @@
-// The year ahead: a strip of every season and feast, the official holidays of
-// the country the clock belongs to, and a countdown to whatever comes next.
+// The year ahead: a strip of every day with a name, each as large as the next,
+// the official holidays of the country the clock belongs to, and a countdown to
+// whatever comes next.
 
 // The country a time zone is in, else the one the language names.
 // Null where nobody has listed its holidays.
@@ -40,49 +41,49 @@ function createCalendar({host,controls,shelf,tell,deal}){
  const last=make('div',{id:'last','aria-hidden':'true'});
  controls.section('Year').prepend(next,mixed,strip,list,make('label',{class:'where'},'Holidays of',where));
  host.append(last);
- // A bowl as it will be dealt on that day.
- const visit=o=>{controls.set('season',o.id);deal();tell(o.cheer+'. "By the calendar" brings today back.')};
+ // A bowl as it will be on that day.
+ const visit=o=>{controls.set('season',o.id);if(o.lean)deal();tell(o.cheer+'. "By the calendar" brings today back.')};
+ const hueOf=h=>h.o?ribbonOf(h.o):h.id?feasts.find(f=>f.id===h.id).hue:'var(--gold)',wide=32,tall=23;
  let ahead=[],known={},drawnFor='';
  const text=(node,v)=>{if(node.textContent!==v)node.textContent=v};
  function draw(){
-  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1),span=365*day,at=t=>(100*(t-start)/span);
-  ahead=upcoming(now,known);drawnFor=now.toDateString();
+  const now=new Date(),today1=numberOf(now),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),at=t=>wide*Math.round((t-start)/day);
+  drawnFor=now.toDateString();
+  // One list for every day with a name. None stands above another.
+  const marks=marksAhead(now).map(({o,day:d})=>({o,name:o.name,at:midnight(d),days:o.days}));
+  ahead=[...upcoming(now,known),...marks].sort((a,b)=>a.at-b.at);
   const lanes=[],parts=[];
-  for(let i=0;i<12;i++){
+  for(let i=0;i<13;i++){
    const from=new Date(now.getFullYear(),now.getMonth()+i,1);
-   parts.push(make('i',{class:'month',style:`left:${at(from)}%`},from.toLocaleDateString('en-GB',{month:'narrow'})))
+   parts.push(make('i',{class:'month',style:`left:${Math.max(0,at(from))}px;width:${at(new Date(from.getFullYear(),from.getMonth()+1,1))-Math.max(0,at(from))}px`},make('b',{},from.toLocaleDateString('en-GB',{month:'long'}))))
   }
-  const bars=[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].flatMap(year=>feasts.map(f=>({f,span:spanOf(f,year)})))
-   .filter(({span:[from,,,gone]})=>at(gone)>0&&at(from)<100).sort((a,b)=>!!b.f.pieces-!!a.f.pieces||a.span[0]-b.span[0]);
-  for(const {f,span:[from,full,fade,gone]} of bars){
-   const left=Math.max(0,at(from)),right=Math.min(100,at(gone)),share=t=>100*(at(t)-left)/(right-left);
-   if(right-left<1.5)continue;
-   // Each takes the first lane with room for it and its name.
-   const end=Math.max(right,left+3+2*f.name.length);
+  // Behind them the seasons fade into each other.
+  for(const year of [now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1])for(const f of feasts)if(f.day===undefined){
+   const [from,full,fade,gone]=spanOf(f,year).map(at),share=x=>100*(x-Math.max(0,from))/(Math.min(367*wide,gone)-Math.max(0,from));
+   if(gone>0&&from<367*wide)parts.push(make('i',{class:'tint',style:`left:${Math.max(0,from)}px;width:${Math.min(367*wide,gone)-Math.max(0,from)}px;--hue:${f.hue};background:linear-gradient(90deg,transparent ${share(from)}%,var(--hue) ${share(full)}%,var(--hue) ${share(fade)}%,transparent ${share(gone)}%)`}))
+  }
+  for(const h of ahead){
+   const left=at(h.at),end=left+Math.max(wide*(h.days??1),Math.min(180,16+6.4*h.name.length));
    let lane=0;
-   while(lanes[lane]?.some(([a,b])=>left<b&&end>a))lane++;
-   (lanes[lane]??=[]).push([left,end]);
-   parts.push(make('button',{class:'span',title:`${f.name}: ${dated(new Date(from))} to ${dated(new Date(gone-day))}. Press to see it now.`,style:`left:${left}%;width:${right-left}%;top:${21+lane*18}px;--hue:${f.hue};background:linear-gradient(90deg,transparent ${share(from)}%,var(--hue) ${share(full)}%,var(--hue) ${share(fade)}%,transparent ${share(gone)}%)`,
-    onclick:()=>{controls.set('season',f.id);tell(f.name+'. "By the calendar" brings today back.')}},f.name))
+   while(lanes[lane]>left)lane++;
+   lanes[lane]=end;
+   parts.push(make(h.o||h.id?'button':'span',{class:'span',title:`${h.name}, ${dated(h.at)}${h.off?', holiday':''}`,style:`left:${left}px;width:${end-left-3}px;top:${22+lane*tall}px`,
+    ...h.o||h.id?{onclick:()=>visit(h.o??h)}:{}},h.name,make('i',{style:`width:${wide*(h.days??1)-3}px;background:${hueOf(h)}`})))
   }
-  for(const h of ahead)if(h.off)parts.push(make('i',{class:h.some?'off some':'off',title:`${h.off}, ${dated(h.at)}`,style:`left:${at(h.at)}%`}));
-  // Every day worth marking is a tick in its own colours.
-  const marks=marksAhead(now);
-  for(const {o,day:d} of marks)parts.push(make('i',{class:'mark',title:`${o.name}, ${dated(midnight(d))}`,style:`left:${at(midnight(d))}%;width:max(3px,${o.days/3.65}%);background:${ribbonOf(o)}`}));
-  const on=occasionsOn(numberOf(now)).slice(0,6);
+  const on=occasionsOn(today1).slice(0,6);
   mixed.hidden=!on.length;mixed.replaceChildren('In the mix today',...on.map(([o])=>make('button',{title:o.cheer,onclick:()=>visit(o)},make('i',{style:'background:'+ribbonOf(o)}),o.name)));
-  parts.push(make('i',{class:'now',title:'Today',style:`left:${at(now)}%`}));
-  strip.style.height=46+18*lanes.length+'px';strip.replaceChildren(...parts);
-  const soon=[...ahead.slice(1),...marks.filter(({o,day:d})=>o.strength>=.4&&d>numberOf(now)).map(({o,day:d})=>({o,name:o.name,at:midnight(d)}))].sort((a,b)=>a.at-b.at);
-  list.replaceChildren(...soon.slice(0,14).map(h=>{
-   const said=[make('b',{},...h.o?[make('i',{style:'background:'+ribbonOf(h.o)})]:[],h.name),make('time',{},until(h.at-now)),
+  parts.push(make('i',{class:'now',title:'Today',style:`left:${at(now)}px`}));
+  strip.style.height=34+tall*lanes.length+'px';strip.replaceChildren(...parts);
+  list.replaceChildren(...ahead.slice(1,15).map(h=>{
+   const said=[make('b',{},make('i',{style:'background:'+hueOf(h)}),h.name),make('time',{},until(h.at-now)),
     make('span',{},(h.own?h.own+' · ':'')+h.at.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(h.off?h.some?' · holiday in some regions':' · holiday':''))];
-   return make('li',{},...h.o?[make('button',{title:'Press to see it now',onclick:()=>visit(h.o)},...said)]:said)
+   return make('li',{},...h.o||h.id?[make('button',{title:'Press to see it now',onclick:()=>visit(h.o??h)},...said)]:said)
   }));
   tick()
  }
+ strip.addEventListener('wheel',e=>{if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();strip.scrollLeft+=e.deltaY},{passive:false});
  // On the day itself, the one after it takes over in the afternoon.
- const nearest=now=>ahead[0].at>now||now.getHours()<12?ahead[0]:ahead[1]??ahead[0];
+ const nearest=now=>ahead[0].at>now||now.getHours()<12?ahead[0]:ahead.find(h=>h.at>now)??ahead[0];
  // Says once what the week has in store.
  function announce(){
   if(!ahead[0]||world.countdown==='never')return;
@@ -102,7 +103,7 @@ function createCalendar({host,controls,shelf,tell,deal}){
   if(!next.firstChild)next.append(make('b'),make('time'),make('span'));
   text(next.children[0],first.name);text(next.children[1],said);
   text(next.children[2],(first.own?first.own+' · ':'')+dated(first.at)+(first.off?first.some?' · holiday in some regions':' · official holiday':''));
-  const shown=nearest(now),far=shown.at-now,final=shown.id&&far>0&&far<=1e4&&world.countdown!=='never'?String(Math.ceil(far/1000)):'';
+  const shown=ahead.find(h=>h.id&&h.at>now)??first,far=shown.at-now,final=far>0&&far<=1e4&&world.countdown!=='never'?String(Math.ceil(far/1000)):'';
   if(last.textContent!==final){
    if(last.textContent==='1'&&!final)tell(shown.cheer??first.cheer??'It is time.');
    last.textContent=final;last.classList.remove('on');void last.offsetWidth;last.classList.toggle('on',!!final)

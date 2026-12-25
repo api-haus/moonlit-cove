@@ -17,7 +17,7 @@ function personOf({look,kind,day}){
  // A hat in its own colours, more often than not.
  if(kind===slimeKind&&roll()<.6)list.push({part:3,colours:[dark?pale:hair,body,pale]});
  const many=roll()<.5;
- list.push({part:1,stencil:firstEmblem+loves,stuck:+(roll()<.65),spread:+many,size:many?.32:.42,up:many?0:.4,across:.3*roll()-.15,turn:Math.round(40*roll()-20),colours:[dark?pale:hair,spark,tinted(h,.7,.3)]});
+ list.push({part:1,stencil:firstEmblem+loves,stuck:+(roll()<.65),spread:+many,size:many?.32:.26,up:many?0:.55,across:.3*roll()-.15,turn:Math.round(40*roll()-20),colours:[dark?pale:hair,spark,tinted(h,.7,.3)]});
  const who=somebody?{name:givenNames[Math.floor(roll()*givenNames.length)],loves:`Loves ${colour} and ${emblems[loves].fond}`,layers:list.map(layer=>({...plainLayer,...layer}))}:null;
  if(people.size>3000)people.clear();
  people.set(key,who);
