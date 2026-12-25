@@ -1,13 +1,14 @@
 // Hair for slimes, of their own slime: one skin found by stepping, in the space
 // of the slime below, that flows into its head. Milky within, so that light
 // hangs in it, and clear at its edges.
-function hairShaders(g,surface,placed,gelled){
+function hairShaders(g,surface,placed,gelled,heaped1){
  const held=`
  const vec3 HELD=vec3(0.,1.62,0.);
  const float REACH=1.52;
 `;
  const combed=surface+gelled.replaceAll('IO','in')+held+`
- flat in float which;
+ // brim is where a hat sits on it, or zero.
+ flat in float which,brim;
  float strand(vec3 p,vec3 a,vec3 c,float ra,float rc){
   vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);
   return length(v-w*h)-mix(ra,rc,h);
@@ -19,7 +20,7 @@ function hairShaders(g,surface,placed,gelled){
   float d=(dot(p.xz,p.xz)-q)/(2.*sqrt(dot(p.xz,p.xz)+slope*slope+.02));
   return p.y>1.9?max(d,length(p-vec3(0.,1.72,0.))-.29):d;
  }
- float hair(vec3 p){
+ float curls(vec3 p){
   float side=fract(own*.37)<.5?-1.:1.,up=max(0.,p.y-1.5);
   // Its tips trail when it moves, and never hang quite still.
   p.x+=(.55*jelly.x+.035*sin(clock*1.1+own))*up*(1.+up);
@@ -114,6 +115,11 @@ function hairShaders(g,surface,placed,gelled){
   d=melt(d,strand(m,vec3(.8,1.8,.24),vec3(1.02,1.34,.34),.15,.12),.09);
   return melt(d,strand(m,vec3(1.02,1.34,.34),vec3(.94,.92+bob,.44),.12,.02),.05)*.7;
  }
+ // Whatever would stand inside a hat is tucked under it.
+ float hair(vec3 p){
+  float d=curls(p);
+  return brim>0.?max(d,-max(brim-p.y,length(p.xz)-.42)):d;
+ }
  float all1(vec3 p){return melt(hair(p),head(p),.1);}
  void main(){
   vec3 o=at.x*across+at.y*down+foot-ahead*1.4,v=o-HELD;
@@ -132,13 +138,14 @@ function hairShaders(g,surface,placed,gelled){
   float cover=smoothstep(px,0.,low-.2*px)*smoothstep(-.1,-.02,head(p));
   if(cover<=0.){color=vec4(0);return;}
 `;
- const rooted=placed+gelled.replaceAll('IO','out')+held+`
- flat out float which;
+ const rooted=placed+gelled.replaceAll('IO','out')+held+heaped1+`
+ flat out float which,brim;
  uniform int first;
  uniform float soft;
  void main(){
   place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
-  which=texelFetch(pieces,ivec2(bead,26),0).w;
+  float worn3=max(0.,texelFetch(pieces,ivec2(bead,26),0).w);
+  which=floor(worn3/16.);brim=mod(worn3,16.)<.5?0.:1.76+perched(which);
   if(which<5.5){gl_Position=vec4(2.);return;}
   jelly=texelFetch(pieces,ivec2(bead,18),0);
   own=wish.x*2.399;
@@ -167,6 +174,7 @@ function hairShaders(g,surface,placed,gelled){
    deep+=.11*smoothstep(.03,-.03,hair(p+way*t));
    lit1+=.11*smoothstep(.03,-.03,hair(p+way*.1+lampward*t));
   }
+  zone=2;
   vec3 col=hued(vec3(p.x,min(p.y-.95,1.2),p.z)),hot=pow(col,vec3(.7)),E=cross(U,V),N=B*n,home=b.xyz+b.w*(at.x*U+at.y*V),near=diffuse(home.xy);
   vec3 room=mix(vec3(.3,.36,.4),vec3(.06,.055,.17),night)*skylight,pale=mix(col,vec3(1.),.34);
   float facing=max(0.,-dot(n,ahead)),wrap=max(0.,.35+.65*dot(n,lampward)),milk=1.-exp(-6.*max(0.,deep-.06));

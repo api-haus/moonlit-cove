@@ -37,4 +37,34 @@ easterFrom(days);
 assert.equal(on(2027,5,2).easter,1);assert(on(2027,3,28).easter<.2);
 assert.equal(+upcoming(new Date(2027,3,1),days).find(e=>e.id==='easter').at,+new Date(2027,4,2));
 for(const code of map.countries)for(const rows of Object.values(JSON.parse(read(`days/${code}.json`))))assert(rows.length&&rows.every(([d,own])=>/^\d\d-\d\d$/.test(d)&&own),code);
+// Themes come and go over the days. A flag is never rare, and nothing takes over.
+const dealt=new Function(['seasons','tides','bead-art','stencils','characters','toybox'].map(name=>read(name+'.js')).join('\n')+'\nreturn {plainPiece,schemeOf,flagCount,layersOf,stencils,personOf,tombKind,today}')();
+const flagged=[];
+for(let day=dealt.today;day<dealt.today+120;day+=6){
+ const seen={};let flags=0,all=0,motifs=0;
+ for(let look=0;look<997;look++)for(const kind of [0,3,6,9,11,20]){
+  const piece={...dealt.plainPiece,look,kind,day},scheme=dealt.schemeOf(piece);
+  all++;flags+=scheme>=0&&scheme<dealt.flagCount;
+  for(const {stencil} of dealt.layersOf(piece))if(stencil){seen[stencil]=(seen[stencil]??0)+1;motifs++}
+ }
+ flagged.push(flags/all);
+ assert(flags/all>=.1&&flags/all<.45,`flags on day ${day}: ${flags/all}`);
+ assert(Object.keys(seen).length===dealt.stencils.length-1&&Math.max(...Object.values(seen))<.2*motifs,`motifs on day ${day}`)
+}
+assert(Math.max(...flagged)>1.5*Math.min(...flagged));
+assert(dealt.schemeOf({...dealt.plainPiece,kind:dealt.tombKind,look:3})===-1&&!dealt.layersOf({...dealt.plainPiece,kind:dealt.tombKind}).length);
+// Water between frames of uneven length must not break into waves one cell long.
+const pool=new Function(read('flip.js')+'\nreturn createBowlFlow')()([1.6,1.18],112),lie=new Float32Array(50),was=new Float32Array(50);
+for(let s=0;s<1400;s++){
+ const dt=[1/60,1/40,.09,1/60][s*7%4],t=s*.03;
+ for(let i=0;i<10;i++)lie.set([1.3*Math.sin(i*2.4)*(i+1)/10+.05*Math.sin(t+i),Math.cos(i*2.4)*(i+1)/10,.14,0,.3],5*i);
+ if(!s)was.set(lie);
+ pool.step(lie,was,dt,1)
+}
+let ragged=0,cells=0;
+for(let j=2;j<pool.h-2;j++)for(let i=2;i<pool.w-2;i++,cells++){
+ const at=k=>pool.pixels[4*k+2],k=j*pool.w+i;
+ ragged+=(at(k)-.25*(at(k-1)+at(k+1)+at(k-pool.w)+at(k+pool.w)))**2
+}
+assert(Math.sqrt(ragged/cells)<.004,`waves one cell long: ${Math.sqrt(ragged/cells)}`);
 console.log('Seasons passed');

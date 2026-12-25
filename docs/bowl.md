@@ -62,6 +62,7 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`toybox.js`](../toybox.js) | The list of pieces by lasting number, undo, saved bowls and the six ready-made ones |
 | [`sandbox.js`](../sandbox.js) | Tray, tools, gestures, the ring and the card on a chosen ball |
 | [`album.js`](../album.js) | The pieces changed by hand, with their pictures, newest first |
+| [`dresser.js`](../dresser.js) | The layers of the chosen ball on its card |
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |
 | [`sandbox.h`](../sandbox.h) | The same operations inside the audio thread |
 

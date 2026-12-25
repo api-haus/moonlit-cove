@@ -170,7 +170,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   float I=wish.w,wrap=max(0.,.2+.8*dot(n,lampward));
   vec3 near=diffuse(home.xy+N.xy*b.w*.5);
   if(is>1.5){
-   c=mix(vec3(.12,.14,.04),vec3(.32,.26,.12),rub.r)*fall1(n,N,home,room,open);
+   c=dyed(mix(vec3(.12,.14,.04),vec3(.32,.26,.12),rub.r),p,2)*fall1(n,N,home,room,open);
   }else{
    vec2 q=facing2(p),v=carve(q);
    float behind=step(-.15,p.z),cut=behind>0.?v.x:1.,thin=mod(own,7.)<4.&&p.z<-.1?1.:v.y;
@@ -472,19 +472,21 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c+=brim*.25*(near+room+key.rgb*.3);
    c=c*(1.-fresnel)+sky(out1,.05)*fresnel+window(out1,.03)*.12;
    c+=near*.5*pow(1.-turned,3.);
+   c*=dyed(vec3(1.),p,2);
   }else if(is==1.||is==5.){
    vec3 metal=k>=4.&&k<5.?vec3(.98,.3,.1):vec3(.72,.75,.8);
+   metal=dyed(metal,p,2);
    bool cup=n.y>.7&&p.y>.0&&length(p.xz)<wide(p.y)-.05&&is==1.;
    if(k>=3.&&k<4.){
     // Staves held by two iron hoops.
     float stave=abs(fract(a*2.2282)-.5),hoop=smoothstep(.008,-.008,abs(abs(p.y+.06)-.4)-.055)*step(is,1.5);
-    vec3 wood=vec3(.33,.16,.06)*(.6+.7*texture(grain,vec2(a*2.,p.y*.18)+floor(a*2.2282)*.37).r)*(.35+.65*smoothstep(.5,.45,stave));
+    vec3 wood=dyed(vec3(.33,.16,.06),p,2)*(.6+.7*texture(grain,vec2(a*2.,p.y*.18)+floor(a*2.2282)*.37).r)*(.35+.65*smoothstep(.5,.45,stave));
     c=wood*light+.03*sky(out1,.2);
     c=mix(c,vec3(.13,.13,.14)*light+.35*vec3(.5,.52,.56)*sky(out1,.18),hoop);
    }else if(k>=5.&&k<6.){
     // Half a coconut: fibre outside, white within, milk in it.
     float rind1=length(p.xz)/wide(p.y);
-    c=vec3(.13,.065,.03)*(.5+1.1*texture(grain,vec2(a*3.,p.y*.5)).r)*light;
+    c=dyed(vec3(.13,.065,.03),p,2)*(.5+1.1*texture(grain,vec2(a*3.,p.y*.5)).r)*light;
     if(n.y>.6)c=rind1>.84?vec3(.9,.88,.82)*light:mix(vec3(.92,.86,.74),vec3(1.,.62,.3),.5*a1.r)*(light+near*.3)+.05*sky(out1,.03);
    }else{
     // Beaten metal.
@@ -495,7 +497,8 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     if(k>=6.)c*=1.-.5*smoothstep(.02,.0,abs(abs(p.y-.18)-.12));
    }
    if(cup&&!(k>=5.&&k<6.)){
-    vec3 hue=k<5.?vec3(.85,.8,.45):vec3(.35,.01,.04);
+    vec4 livery1=worn2(vec3(p.x,-p.z,.6));
+    vec3 hue=mix(k<5.?vec3(.85,.8,.45):vec3(.35,.01,.04),livery1.rgb,livery1.a);
     c=hue*(light*.8+near*.4)+sky(vec3(0.,.2,1.),.05)*.05;
     vec2 f=fract(p.xz*3.2+own)-.5;
     if(k<5.)c=mix(c,c*1.2+.25*(near+room+key.rgb*.3),smoothstep(.03,-.03,max(abs(f.x),abs(f.y))-.3));

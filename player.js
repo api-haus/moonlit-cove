@@ -374,7 +374,7 @@ function welcome(){
  return true
 }
 for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
-const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...piece,x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
+const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...whole(piece),x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
 const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
 
 // ---- Drawing

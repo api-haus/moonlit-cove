@@ -112,6 +112,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
     pull-=n*dot(pull,n);
     float bent=dot(pull,pull),crop=(1.-.3*clamp(-dot(swing,n),0.,1.))*inversesqrt(1.+.3*bent);
     pull*=inversesqrt(1.+.6*bent);
+    zone=ear>.5?2:1;
     vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=hued(ear>.5?vec3(0.,.8,.5):r);
     // Cropped about the face.
     if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));

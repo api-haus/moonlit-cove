@@ -134,14 +134,19 @@ function bowlShaders(g){
   return way<1.?vec2(.72,.5-.5*L.y+.16*fold.r):way<2.?vec2(.5+.5*L.x,.5-.52*L.y+.05*fold.r):
    vec2(.72,abs(fract(atan(L.y,L.x)*.3183+.9*length(L.xy)+.22*fold.r)*2.-1.));
  }
+ // What is laid over a piece. See packLayers.
+ uniform sampler2D layers;
  // The colour piece i shows towards m, a way in the room: what it throws on
  // the water and on its neighbours. Stripe by stripe if it wears any.
- vec3 thrown(int i,vec3 m){
-  vec4 its=liveryOf(i);
+ vec3 flown(int i,vec4 its,vec3 m){
   if(its.x<0.||its.y>2.5)return texelFetch(pieces,ivec2(i,14),0).rgb;
   vec3 L=vec3(m.x,-m.y,m.z);
   if(its.z<.5){vec4 q=texelFetch(pieces,ivec2(i,3),0);q.xyz=-q.xyz;L=m+2.*cross(q.xyz,cross(q.xyz,m)+q.w*m);}
   return banner(its.x,draped(its.y,L,look(i).x),2.7);
+ }
+ vec3 thrown(int i,vec3 m){
+  vec4 its=liveryOf(i),over=its.w>0.?texelFetch(layers,ivec2(i,${2*mostLayers}),0):vec4(0);
+  return mix(flown(i,its,m),over.rgb,over.a);
  }
  // Turn the hue of everything the water colours. dial = cos, sin.
  vec3 tone(vec3 c){
@@ -1028,9 +1033,17 @@ function bowlShaders(g){
   vec3 lit=key.rgb*.62*max(0.,-.1+1.1*dot(soft1,vec3(dot(SUN,U),dot(SUN,V),dot(SUN,cross(U,V)))))+diffuse(b.xy+b.w*.6*(n.x*U.xy+n.y*V.xy))*.9+room;
   return mix(c,vec3(.86,.92,1.)*lit*(.6+.4*smoothstep(0.,.3,deep)),white);
  }
+ // Paper stuck on: dull, with a little gloss, and a shade about its edge.
+ vec4 glued=vec4(0);
+ float ridge=0.;
  vec3 stored(vec3 c){
+  vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at))));
+  if(glued.a+ridge>0.){
+   vec3 m=n.x*U+n.y*V+n.z*cross(U,V),lit=key.rgb*.7*max(0.,dot(m,SUN))+diffuse(b.xy+b.w*.6*m.xy)*.9+mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight;
+   c=mix(c*(1.-.4*ridge),glued.rgb*lit+key.rgb*.12*pow(max(0.,dot(m,shiny)),40.),glued.a);
+  }
   if(laden<=0.)return plainly(c);
-  vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at)))),own1=n.x*Lu+n.y*Lv+n.z*cross(Lu,Lv);
+  vec3 own1=n.x*Lu+n.y*Lv+n.z*cross(Lu,Lv);
   // What dips into the water is gone.
   float amount=(dot(own1,crown)-1.)*3.2+laden-.6*smoothstep(.25,.0,laden)-1.6*smoothstep(.3,.02,n.x*U.z+n.y*V.z+n.z*cross(U,V).z);
   if(amount<=-.5)return plainly(c);
@@ -1039,7 +1052,7 @@ function bowlShaders(g){
  }
  // The colours it wears at L, on a ball of radius one in its own block, y up,
  // and how much of the spot they cover.
- vec4 worn2(vec3 L){
+ vec4 pennant(vec3 L){
   if(livery.x<0.)return vec4(0);
   float lod=log2(max(1.,fwidth(at.x)*44.)),cover=1.,edge=0.;
   vec2 q;
@@ -1070,7 +1083,119 @@ function bowlShaders(g){
   vec3 c=banner(livery.x,q,lod);
   return vec4((.012+.95*mix(c,vec3(1.),edge))*mix(vec3(1.),vec3(.93,.82,1.08),night),cover);
  }
+ uniform sampler2D stencils;
+ // The part being coloured: 1 the body, 2 the other one. See partsOf.
+ int zone=1;
+ // Rows of cells round a ball, each row with as many as fit: xy is where in
+ // the cell p lies, in cells, and zw which one it is. No seam, no pinched pole.
+ vec4 celled(vec3 p,float rows,float even){
+  float up=asin(clamp(normalize(p).y,-1.,1.))/3.1416+.5,row=min(floor(up*rows),rows-1.),a=atan(p.x,p.z)/6.2832+.5;
+  float round2=cos(((row+.5)/rows-.5)*3.1416),many=even>0.?2.*rows:max(1.,floor(2.*rows*round2+.5));
+  float along=a*many+(even>0.?0.:.5*mod(row,2.)),cell=mod(floor(along),many);
+  return vec4((fract(along)-.5)*(even>0.?1.:2.*rows*round2/many),up*rows-row-.5,cell,row);
+ }
+ float inside1(float d,float px){return smoothstep(-px,px,d);}
+ // One of the patterns at p, as how much there is of each colour. by is its
+ // size, and px how far apart two pixels are in it.
+ vec3 patterned(int which,vec3 p,float by,float px,float own){
+  vec3 q=p/by;
+  vec4 cloud=texture(grain,q.xy*.31+q.z*vec2(.15,-.21)+own*.37);
+  float a=atan(q.x,q.z),rows=max(3.,floor(6./by));
+  if(which==0)return vec3(1,0,0);
+  if(which==1)return vec3(inside1(-.1-q.y+.09*sin(3.*a+own)+.2*(cloud.r-.5),px),0,0);
+  if(which==2)return vec3(inside1(abs(fract(q.y*1.3)-.5)-.25,px),0,0);
+  if(which==4){vec4 c=celled(p,2.*floor(rows*.5),1.);float odd=mod(c.z+c.w,2.),d=.5-max(abs(c.x),abs(c.y));return vec3(.5+(odd-.5)*smoothstep(0.,2.*px,d),0,0);}
+  if(which==3||which==11||which==15){
+   vec4 c=celled(p,which==15?rows*1.5:rows,0.);
+   float k=iceChance(c.z+13.*c.w+own,31.),k1=iceChance(c.z-7.*c.w+own,37.);
+   px*=2.;
+   if(which==3)return vec3(inside1(.3-length(c.xy),px),0,0);
+   vec2 v=c.xy;
+   if(which==11){
+    v+=.14*vec2(k-.5,k1-.5);
+    float r=length(v)*(1.+.1*sin(3.*atan(v.y,v.x)+6.*k)),gap=abs(sin(atan(v.y,v.x)+9.*k1));
+    return vec3(inside1(.17-r,px),inside1(.075-abs(r-.29),px)*smoothstep(.98,.9,gap),0);
+   }
+   float turn1=6.28*k;v-=.2*(vec2(k,k1)-.5);v=mat2(cos(turn1),-sin(turn1),sin(turn1),cos(turn1))*v;
+   float bit=inside1(.07-length(max(abs(v)-vec2(.2,.04),0.)),px);
+   return bit*vec3(step(k1,.34),step(.34,k1)*step(k1,.67),step(.67,k1));
+  }
+  if(which==5)return vec3(inside1(.7*(cloud.r+.3*cloud.g-.68),.5*px),0,0);
+  if(which==6){
+   // Where the noise crosses its middle, drawn as thin as it is steep.
+   return vec3(smoothstep(1.6,.6,abs(cloud.r-.5)/max(fwidth(cloud.r),1e-3)*max(px,1e-4)/.03),0,0);
+  }
+  if(which==7){
+   float k=.5+.3*sin(5.*a+own)+.28*sin(8.*a+2.6*own);
+   return vec3(inside1(q.y-.4+.95*k*k,2.*px),0,0);
+  }
+  if(which==8)return vec3(1,1.-smoothstep(-.8,.8,p.y/by+.3*(cloud.r-.5)),0);
+  if(which==9)return vec3(1,inside1(sin(2.*atan(q.y,q.x)+7.*length(q.xy)+1.2*(cloud.r-.5))*.28,px),0);
+  if(which==10)return vec3(1,inside1(.25-abs(fract(2.1*length(q-vec3(0,0,1./by)))-.5),2.*px),0);
+  if(which==12)return vec3(1,inside1(.25-abs(fract(1.5*q.y+.34*abs(fract(a*1.2732)-.5))-.5),px),0);
+  if(which==13){float k=clamp(1.5-1.6*q.y,0.,3.);return vec3(1,inside1(k-1.,px)*inside1(2.-k,px),inside1(k-2.,px));}
+  return vec3(1,inside1(.7*(cloud.r-.55),.5*px),inside1(.7*(cloud.g-.58),.5*px));
+ }
+ vec3 inkOf(float v){return pow(vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.,vec3(2.2))*.95+.012;}
+ vec4 over(vec4 below,vec3 c,float a){float all=a+below.a*(1.-a);return vec4((c*a+below.rgb*below.a*(1.-a))/max(all,1e-4),all);}
+ // Every layer that lies on this part, from the lowest up.
+ vec4 layered(vec4 w,vec3 L){
+  glued=vec4(0);ridge=0.;
+  float wide=max(fwidth(at.x),1e-4)*1.2;
+  for(int j=0;j<int(livery.w);j++){
+   vec4 inks=texelFetch(layers,ivec2(bead,2*j),0),set1=texelFetch(layers,ivec2(bead,2*j+1),0);
+   int code=int(inks.w),part=(code>>6)&3,which=code&63;
+   if(part!=0&&part!=zone)continue;
+   float c1=cos(set1.y),s1=sin(set1.y),by=1.;
+   vec3 mask;float back=0.,round1=0.;
+   if(which<${firstEmblem}){
+    float size=.35+1.3*set1.x;
+    vec3 p=L-vec3(set1.zw,0.);
+    p=vec3(c1*p.x+s1*p.y,c1*p.y-s1*p.x,p.z);
+    mask=patterned(which,p,size,wide/size,wish.x+float(j)*7.);
+    back=max(mask.x,max(mask.y,mask.z));
+   }else{
+    // One in front, or seven spread over the ball.
+    float yaw=set1.z*3.1416,lift=set1.w*1.5708,best=-1.,tip=0.;
+    vec3 seat=vec3(sin(yaw)*cos(lift),sin(lift),cos(yaw)*cos(lift)),l1=normalize(L);
+    if((code>>9)>0)for(int n=0;n<7;n++){
+     float t=float(n),z=1.-(2.*t+1.)/7.,a=t*2.39996+yaw+float(j)*1.3;
+     vec3 c=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
+     if(livery.z>0.)c=c.xzy;
+     // Never over the eyes.
+     if(livery.z>0.&&c.z>.7&&abs(c.y)<.45)continue;
+     float d=dot(l1,c);
+     if(d>best){best=d;seat=c;tip=.5*sin(t*2.4);}
+    }
+    if(dot(l1,seat)<.25)continue;
+    vec3 x=normalize(cross(abs(seat.y)<.85?vec3(0,1,0):vec3(0,0,1),seat)),y=cross(seat,x);
+    float size=.12+.75*set1.x;
+    vec2 v=vec2(dot(L,x),dot(L,y))/size;
+    c1=cos(set1.y+tip);s1=sin(set1.y+tip);
+    v=vec2(c1*v.x+s1*v.y,s1*v.x-c1*v.y);
+    if(max(abs(v.x),abs(v.y))>1.)continue;
+    int n=which-${firstEmblem};
+    vec2 at1=(vec2(n%8,n/8)+.5+.5*v)*${stencilSide}./vec2(textureSize(stencils,0));
+    float texels=wide/size*${stencilSide/2}.,lod=log2(max(1.,texels)),soft1=clamp(.5*texels,.1,.5);
+    vec4 s=smoothstep(vec4(.5-soft1),vec4(.5+soft1),textureLod(stencils,at1,lod));
+    mask=s.rgb;back=(code&256)>0?s.a:max(mask.x,max(mask.y,mask.z));
+    round1=textureLod(stencils,at1+vec2(0.,-.004),lod+3.).a;
+   }
+   vec3 c=(code&256)>0?vec3(.9):inkOf(inks.x);
+   c=mix(mix(mix(c,inkOf(inks.x),mask.x),inkOf(inks.y),mask.y),inkOf(inks.z),mask.z);
+   if((code&256)>0){glued=over(glued,c,back);ridge=max(ridge*(1.-back),round1);}
+   else{w=over(w,c*mix(vec3(1.),vec3(.93,.82,1.08),night),back);glued.a*=1.-back;}
+  }
+  return w;
+ }
+ vec4 worn2(vec3 L){vec4 w=pennant(L);return livery.w>0.?layered(w,L):w;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
+ // Another part of a piece, whose own colour is c.
+ vec3 dyed(vec3 c,vec3 L,int part){
+  if(livery.w<1.)return c;
+  zone=part;vec4 w=layered(vec4(0),L);zone=1;
+  return mix(c,w.rgb,w.a);
+ }
  // Into the piece's own block.
  vec3 inward(vec3 v){return dot(v,U)*Lu+dot(v,V)*Lv+dot(v,cross(U,V))*cross(Lu,Lv);}
  vec4 flecks(vec3 q){return texture(grain,q.xy*.38+q.z*vec2(.14,-.22)+wish.x*.315,-.5);}
@@ -2115,7 +2240,7 @@ function bowlShaders(g){
   vec4 fold=texture(grain,q*.21+own*.37);
   vec3 band=own-floor(own*.3333)*3.<1.?vec3(.8,.62,.2):own-floor(own*.3333)*3.<2.?vec3(.86,.84,.8):vec3(.62,.03,.06);
   if(distance(band,paper)<.35)band=vec3(.85,.66,.22);
-  vec3 col=satin?band:paper;
+  vec3 col=satin?dyed(band,p/size,2):paper;
   if(!satin)n=normalize(n+.16*(fold.rgb-.5));
   N=n.x*X+n.y*Y+n.z*Z;
   // The bow and the ribbon shade the paper by them.
@@ -2178,6 +2303,7 @@ function bowlShaders(g){
    near=diffuse(home1.xy);
    float around=atan(v.y,v.x);
    vec3 brass=vec3(.83,.56,.2)*(cap&&!hung?.75+.25*sin(around*16.):1.);
+   brass=dyed(brass,vec3(v*3.,.7),2);
    vec3 c=brass*(key.rgb*max(0.,dot(m,SUN))*.6+near*.8+.7*sky(reflect(-E,m),.12));
    color=vec4(stored(c),cover);return;
   }
@@ -2252,8 +2378,10 @@ function bowlShaders(g){
  // Hats, in the space of the slime below: it is two high, and y is up.
  // Hats against the size they would be to fit.
  const mini=.48;
+ // How far hair lifts a hat off the head.
+ const heaped1=` float perched(float hair){return hair<6.?0.:float[7](.46,.38,.28,.3,.2,.32,.4)[int(hair-5.5)];}`;
  const brimmed=surface+gelled.replaceAll('IO','in')+`
- flat in float which,tall;
+ flat in float which,tall,perch;
  const float MINI=${mini},SEAT=1.72;
  float rod(vec3 p,vec3 a,vec3 c,float ra,float rc){
   vec3 v=p-a,w=c-a;float h=clamp(dot(v,w)/dot(w,w),0.,1.);
@@ -2262,7 +2390,7 @@ function bowlShaders(g){
  float fuse(float a,float c,float k){float h=max(0.,k-abs(a-c))/k;return min(a,c)-h*h*k*.25;}
  vec3 seat(vec3 p){
   float tilt=(which<1.5?.16:.07)*(fract(own*.37)<.5?-1.:1.)+.25*jelly.x;
-  p.y-=SEAT;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
+  p.y-=SEAT+perch;p.xy=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.xy;
   return p/MINI;
  }
  vec3 bloom(vec3 p){vec3 h=p-vec3(.24,.17,.44);h.xz=mat2(.88,.48,-.48,.88)*h.xz;return h;}
@@ -2340,7 +2468,7 @@ function bowlShaders(g){
   vec3 o=at.x*across+at.y*down+foot-ahead*1.4,p;
   float s=0.,low=9.,near1=0.,px=fwidth(at.x)*1.3;
   // Only through the ball that holds it.
-  vec3 v=o-vec3(0.,SEAT+.42*tall*MINI,0.);
+  vec3 v=o-vec3(0.,SEAT+perch+.42*tall*MINI,0.);
   float along1=dot(v,ahead),inside=along1*along1-dot(v,v)+sq((.06+length(vec2(.95,.42*tall)))*MINI);
   if(inside<0.){color=vec4(0);return;}
   inside=sqrt(inside);s=near1=-along1-inside;
@@ -2353,13 +2481,15 @@ function bowlShaders(g){
   }
 `;
  const crowned=placed+gelled.replaceAll('IO','out')+`
- flat out float which,tall;
+ flat out float which,tall,perch;
+`+heaped1+`
  uniform int first;
  uniform float soft;
  void main(){
   place(int(texelFetch(pieces,ivec2(first+gl_InstanceID,16),0).x));
-  which=texelFetch(pieces,ivec2(bead,26),0).w;
-  if(which<.5||which>5.5){gl_Position=vec4(2.);return;}
+  float worn3=max(0.,texelFetch(pieces,ivec2(bead,26),0).w);
+  which=mod(worn3,16.);perch=perched(floor(worn3/16.));
+  if(which<.5){gl_Position=vec4(2.);return;}
   jelly=texelFetch(pieces,ivec2(bead,18),0);
   own=wish.x*2.399;
   // Half the top hats are stovepipes.
@@ -2373,9 +2503,9 @@ function bowlShaders(g){
   // A square about the hat, over the top of its head.
   int k=gl_VertexID%6;
   vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
-  vec3 top=B*((vec3(0.,1.72+(.07+.45*tall)*${mini},0.)-foot)/fit);
+  vec3 top=B*((vec3(0.,1.72+perch+(.07+.45*tall)*${mini},0.)-foot)/fit);
   vec3 p=b.xyz+b.w*(top+${mini}*(q.x*(.9+.3*tall)*U+q.y*(.55+.45*tall)*V));
-  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
+  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004-step(.01,perch)*.004,1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
@@ -2397,6 +2527,7 @@ function bowlShaders(g){
    float ring=length(p.xz)*20.+p.y*9.,l=length(bloom(p).xy),plait=.5+.5*sin(ring*3.1416)*sin(atan(p.z,p.x)*38.+3.1416*floor(ring));
    col=kind==1.?mix(vec3(.42,.24,.07),vec3(.9,.64,.27),plait):kind==2.?vec3(.02,.3,.32):kind==3.?mix(vec3(.45,.0,.06),mix(vec3(1.,.12,.2),vec3(1.,.5,.05),step(.5,fract(own*.61))),smoothstep(.02,.13,l)):vec3(1.,.72,.12);
   }
+  col=dyed(col,vec3(p.x,1.6*p.y-.8,p.z),3);
   bool soft1=santa||kind==1.;
   if(santa&&kind==2.)n=normalize(n+.8*(weave.rgb-.5));
   float wrap=max(0.,(soft1?.3+.7*dot(n,lampward):dot(n,lampward))),facing=max(0.,-dot(n,ahead));
@@ -2847,5 +2978,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
 }

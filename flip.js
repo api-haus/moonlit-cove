@@ -7,7 +7,7 @@ function createBowlFlow(bounds,longSide,old){
  const w=nx+2,h=ny+2,size=w*h;
  const grid=()=>new Float32Array(size);
  const u=grid(),v=grid(),du=grid(),dv=grid(),massU=grid(),massV=grid();
- const height=grid(),rate=grid(),pressure=grid(),density=grid();
+ const height=grid(),rate=grid(),level=grid(),pressure=grid(),density=grid();
  let foam=grid(),drift=grid(),time=old?.time()??0;
  const pixels=new Float32Array(size*4);
  const count=2*nx*ny, particles=()=>new Float32Array(count);
@@ -17,14 +17,16 @@ function createBowlFlow(bounds,longSide,old){
   y[i]=.75+Math.floor(i/(nx*2))+.5*(i&1);
   if(old){vx[i]=old.read('u',(x[i]-.5)/nx,(y[i]-.5)/ny);vy[i]=old.read('v',(x[i]-.5)/nx,(y[i]-.5)/ny)}
  }
- const show=()=>{for(let k=0;k<size;k++){pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=height[k];pixels[4*k+3]=foam[k]}};
+ const show=()=>{for(let k=0;k<size;k++){pixels[4*k]=u[k];pixels[4*k+1]=v[k];pixels[4*k+2]=level[k];pixels[4*k+3]=foam[k]}};
  if(old){
   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
    const X=(i-.5)/nx,Y=(j-.5)/ny;
-   u[k]=old.read('u',X,Y);v[k]=old.read('v',X,Y);height[k]=old.read('height',X,Y);rate[k]=old.read('rate',X,Y);foam[k]=old.read('foam',X,Y)
+   u[k]=old.read('u',X,Y);v[k]=old.read('v',X,Y);height[k]=old.read('height',X,Y);level[k]=height[k];rate[k]=old.read('rate',X,Y);foam[k]=old.read('foam',X,Y)
   }
   show()
  }
+ const tick=.4/(scale*.52);
+ let owed=0;
  const limit=(value,max)=>Math.max(-max,Math.min(max,value));
  // One component of every particle onto its faces, then back. The faces sit
  // half a cell along x for u and along y for v.
@@ -128,19 +130,25 @@ function createBowlFlow(bounds,longSide,old){
    x[i]=X<.501?X+across:X>nx+.499?X-across:X;
    y[i]=Y<.501?Y+down:Y>ny+.499?Y-down:Y
   }
-  // Damped surface waves. They cross at most half a cell at a time, in as many
-  // short goes as that takes: held back, they would pile up where they are.
+  // Damped surface waves, on a clock of their own: every tick is as long as the
+  // last, under half a cell. Ticks that kept changing length with the picture
+  // would feed waves one cell long until they covered the water.
   // They run out through the fence instead of coming back from it.
-  const goes=Math.ceil(scale*dt*1.04),speed=scale*dt*.52/goes,part=beat/goes,calm=damping**(1/goes);
+  owed+=dt;
+  const goes=Math.floor(owed/tick),speed=.4,part=tick*30,calm=Math.exp(-tick*viscosity*1.3),shove=.003*tick/dt;
+  owed-=goes*tick;
   for(let go=0;go<goes;go++){
    for(let j=1,k=w;j<=ny;j++,k+=w){height[k]+=speed*(height[k+1]-height[k]);height[k+nx+1]+=speed*(height[k+nx]-height[k+nx+1])}
    for(let i=0,k=(ny+1)*w;i<w;i++,k++){height[i]+=speed*(height[i+w]-height[i]);height[k]+=speed*(height[k-w]-height[k])}
    for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
     const lap=height[k-1]+height[k+1]+height[k-w]+height[k+w]-4*height[k];
-    rate[k]=limit((rate[k]+lap*speed*speed/part+pressure[k]*.003/goes-height[k]*.026*part)*calm,.23)
+    rate[k]=limit((rate[k]+lap*speed*speed/part+pressure[k]*shove-height[k]*.026*part)*calm,.23)
    }
    for(let k=w;k<size-w;k++)height[k]=limit(height[k]+part*rate[k],1)
   }
+  // What is seen glides from one tick to the next.
+  const behind=(1-owed/tick)*part;
+  for(let k=0;k<size;k++)level[k]=height[k]-behind*rate[k];
   // Foam rides the flow. Steep, fast water makes it and time takes it away.
   const fade=Math.exp(-dt/1.1);
   for(let j=1;j<=ny;j++)for(let i=1,k=j*w+1;i<=nx;i++,k++){
@@ -161,5 +169,5 @@ function createBowlFlow(bounds,longSide,old){
    const i=Math.max(1,Math.min(nx,(X+bx)*scale+.5)),j=Math.max(1,Math.min(ny,(Y+by)*scale+.5));
    return [sample(u,i+.5,j),sample(v,i,j+.5)]
   },
-  elevation:(X,Y)=>sample(height,Math.max(.5,Math.min(nx+.5,(X+bx)*nx/(2*bx)+.5)),Math.max(.5,Math.min(ny+.5,(Y+by)*ny/(2*by)+.5)))}
+  elevation:(X,Y)=>sample(level,Math.max(.5,Math.min(nx+.5,(X+bx)*nx/(2*bx)+.5)),Math.max(.5,Math.min(ny+.5,(Y+by)*ny/(2*by)+.5)))}
 }

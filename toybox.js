@@ -3,12 +3,17 @@
 // through here, so all of it can be taken back.
 //
 // A piece: {id, look, kind, stone, r, weight, bounce, charge, still, pitch, tint,
-// mark, dye, glow}. r is its natural size, which the bowl may stretch to fit.
+// mark, dye, glow, layers, name}. r is its natural size, which the bowl may stretch to fit.
 //  stone, bounce, mark, dye, scheme and way below zero mean "as the material has
-// it", and a null tint keeps the material's own colour.
-const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,glow:1,hat:-1,ice:-1,born:null};
-const nameOf=p=>(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
+// it", and a null tint keeps the material's own colour. Null layers are the ones
+// it was dealt, see stencils.js.
+const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',glow:1,hat:-1,hair:-1,day:0,ice:-1,born:null};
+const nameOf=p=>p.name||kindName(p);
+const kindName=p=>titleOf(p)||materialName(p);
+const materialName=p=>(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
 // What makes a piece itself, wherever it lies and whatever its number.
+// One saved before there was all that there is now.
+const whole=piece=>({...plainPiece,...piece,...(piece.hat>5?{hat:-1,hair:piece.hat}:{})});
 const essence=({id,x,y,still,born,...own})=>JSON.stringify(own);
 // How large a piece is as what a feast makes of it, against how it was dealt.
 const festiveSize={Fluff:look=>1.45+.75*((look*.4142+.3)%1),Specimen:look=>1.25+.5*((look*.4142+.3)%1),Gift:look=>.7+.9*((look*.4142+.3)%1),Pumpkin:look=>1.15+.75*((look*.4142+.3)%1),Tombstone:look=>1.2+.4*((look*.4142+.3)%1),Moai:look=>1.25+.7*((look*.4142+.3)%1),'Leaf lantern':look=>1.15+.5*((look*.4142+.3)%1),Drink:look=>1.1+.35*((look*.4142+.3)%1),Egg:look=>.85+.4*((look*.4142+.3)%1),Ornament:()=>1};
@@ -79,13 +84,13 @@ function createToybox({send,changed}){
   adopt({from,beads}){
    beads.forEach(([kind,r,,,charge],i)=>{
     const id=from+i;
-    known.set(id,{...plainPiece,id,look:id%997,kind,r,charge,born:{kind,r}})
+    known.set(id,{...plainPiece,id,look:Math.random()*997|0,day:today,kind,r,charge,born:{kind,r}})
    });
    next=Math.max(next,from+beads.length);
    changed()
   },
   add(wishes,key){
-   const list=put(wishes.map(wish=>{const id=next++;return {...plainPiece,look:id%997,...wish,id}}));
+   const list=put(wishes.map(wish=>{const id=next++;return {...plainPiece,look:Math.random()*997|0,day:today,...wish,id}}));
    if(list.length)record(key,()=>take(list.map(p=>p.id)));
    changed();
    return list.map(p=>p.id)
@@ -154,7 +159,9 @@ function createToybox({send,changed}){
   // Start again from a saved bowl, or from nothing.
   restore(list=[]){
    known.clear();waiting.clear();leaving.clear();past.length=0;ids=[];next=0;
-   for(const piece of list){known.set(piece.id,piece);waiting.add(piece.id);next=Math.max(next,piece.id+1)}
+   for(const kept of list){
+    const piece=whole(kept);
+    known.set(piece.id,piece);waiting.add(piece.id);next=Math.max(next,piece.id+1)}
   }
  };
  return toys

@@ -27,7 +27,8 @@ const drawnHats=[drawnMarks[0],[-2,'Bare head','<circle cx="12" cy="12" r="9"/><
  [3,'Leprechaun hat','<path d="M3 18h18M7 18 8 6h8l1 12M7.300 14h9.400"/><rect x="10" y="12" width="4" height="4"/>'],
  [4,'Witch hat','<path d="M2 18c6 2.500 14 2.500 20 0M6.500 18 11 5l5 1-3 2 4.500 10M7.500 15c3 1 6 1 9 0"/>'],
  [5,'Straw hat','<ellipse cx="12" cy="16" rx="10" ry="3.500"/><path d="M6.500 15.500C6.500 9 8 7 12 7s5.500 2 5.500 8.500M6.700 13c3 1.500 7.600 1.500 10.600 0"/>']];
-const drawnHair=[[6,'Great swoop','<path d="M6 19c-4 0-5-5-3-8C4 6 8 4 12 5c1-4 9-3 9 1 0 2-1 3-2 4 2 2 2 5 1 9-1-3-3-5-5-6 0 2 0 3-1 5-2-2-3-3-4-5-2 1-2 3-2 5 0 1-1 1-2 1Z"/>'],
+const drawnHair=[drawnHats[0],[-2,'Bald','<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/>'],
+ [6,'Great swoop','<path d="M6 19c-4 0-5-5-3-8C4 6 8 4 12 5c1-4 9-3 9 1 0 2-1 3-2 4 2 2 2 5 1 9-1-3-3-5-5-6 0 2 0 3-1 5-2-2-3-3-4-5-2 1-2 3-2 5 0 1-1 1-2 1Z"/>'],
  [7,'Quiff','<path d="M4 17C2 9 7 4 13 4s9 4 7 8c-3-2-6-2-8 0-2 0-3 2-3 5-2-1-3-2-3-4Z"/><circle cx="18" cy="5" r="2.500"/>'],
  [8,'Bob','<path d="M8 20c-2 1-5 0-5-2C2 9 6 4 12 4s10 5 9 14c0 2-3 3-5 2V12c-2 0-3-1-4-2-1 1-2 2-4 2Z"/>'],
  [9,'Dripping locks','<path d="M5 9c1-7 13-7 14 0M5 9v8M9 7v5M13 7v7M19 9v7"/><circle cx="5" cy="19" r="2"/><circle cx="9" cy="14" r="1.500"/><circle cx="13" cy="16" r="1.500"/><circle cx="19" cy="18" r="2"/>'],
@@ -217,6 +218,12 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   b.onclick=()=>{if(pulled){pulled=false;return}choose(tool===kind?'hand':kind)};
   strip.append(b)
  });
+ // A plain wheel turns the row too, for a mouse that only rolls one way.
+ strip.addEventListener('wheel',event=>{
+  if(event.ctrlKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||strip.scrollWidth<=strip.clientWidth)return;
+  event.preventDefault();
+  strip.scrollLeft+=event.deltaY*(event.deltaMode?30:1)
+ },{passive:false});
  const undo=button('Undo','<path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/>',()=>{if(toys.undo()){say.classList.remove('on');refresh()}});
  tray.append(
   make('div',{class:'group'},hand,scoop),strip,
@@ -248,7 +255,8 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   const b=make('button',{title,'aria-label':title,style,innerHTML:face,onclick});
   b.pressed=pressed;return b
  };
- const heading=make('h2'),name=make('div',{class:'name'},heading);
+ const heading=make('input',{type:'text',class:'called',maxlength:48,'aria-label':'Name',spellcheck:'false',oninput(){toys.change([picked],{name:heading.value.trim()},'name')}}),worn=make('small'),name=make('div',{class:'name'},heading,worn);
+ const dresser=createDresser({edit:(layers,key)=>edit({layers},key)});
  const bin=button('Take out','<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',()=>{const gone=reach();pick(null);toys.drop(gone)});
  const pin=button('Hold still','<path d="M9 4h6l-1 6 3 3H7l3-3ZM12 13v7"/>',()=>edit({still:+!toys.get(picked).still},'still'));
  const twin=button('Copy','<rect x="4" y="4" width="11" height="11" rx="3"/><path d="M9 19h7a4 4 0 0 0 4-4V8"/>',()=>{
@@ -270,12 +278,12 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  const stripesOf=({stripes,chevrons=[],ring,wedge})=>'linear-gradient('+[...(chevrons.length||wedge||ring?[...chevrons,wedge,ring].filter(Boolean):[]),...stripes].flatMap((c,i,all)=>[c+' '+100*i/all.length+'%',c+' '+100*(i+1)/all.length+'%'])+')';
  const liveries=make('div',{class:'tiles dots'},
   tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
-  tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2},'scheme'),'--dot:#8b929c'),
+  tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2,layers:[]},'scheme'),'--dot:#8b929c'),
   ...schemes.map((s,scheme)=>tile('',s.name,p=>schemeOf(p)===scheme,()=>edit(p=>({scheme,way:wayOf(p)}),'scheme'),'--dot:'+stripesOf(s))));
  const ways=make('div',{class:'tiles words'},...schemeWays.map((name,way)=>tile(name,name,p=>wayOf(p)===way,()=>edit(p=>({way,scheme:schemeOf(p)}),'way'))));
  const marks=make('div',{class:'tiles marks'},...drawnMarks.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.mark===v,()=>edit({mark:v},'mark'))));
  const hats=make('div',{class:'tiles marks'},...drawnHats.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),hatted=make('h3',{},'Hat'),
-  cuts=make('div',{class:'tiles marks'},...drawnHair.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hat===v,()=>edit({hat:v},'hat')))),haired=make('h3',{},'Hair');
+  cuts=make('div',{class:'tiles marks'},...drawnHair.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.hair===v,()=>edit({hair:v},'hair')))),haired=make('h3',{},'Hair');
  const ices=make('div',{class:'tiles marks'},...drawnIces.map(([v,title,icon])=>tile(drawn(icon),title,p=>p.ice===v,()=>edit({ice:v},'ice')))),iced=make('h3',{},'Ice');
  const inks=make('div',{class:'tiles dots'},...dyes.map(([v,title,dot])=>tile('',title,p=>p.dye===v,()=>edit(p=>({dye:v,mark:p.mark===-2?-1:p.mark}),'dye'),'--dot:'+dot)));
  const bar=(field,options)=>(parts[field]=createBar({id:'ball-'+field,home:null,value:options.min,...options})).row;
@@ -285,7 +293,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
-   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Flags and colours'),liveries,ways,
+   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Layers'),...dresser.row,make('h3',{},'Flags and colours'),liveries,ways,
    hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
    bar('glow',{name:'Glow',min:0,max:300,show:share,home:100,change:v=>edit({glow:v/100},'glow')}),
    make('h3',{},'Feel and sound'),
@@ -300,8 +308,9 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   if(!p){pick(null);return}
   sitting.piece=p;
   if(essence(p)!==sitting.was)sitting.due=performance.now()+150;
-  heading.textContent=nameOf(p);
-  const worn=schemeOf(p);if(worn>=0)heading.append(make('small',{},schemes[worn].name));ways.hidden=worn<0;
+  heading.placeholder=kindName(p);if(document.activeElement!==heading)heading.value=p.name;
+  const flag=schemeOf(p);worn.textContent=[(p.name||titleOf(p))&&materialName(p),flag>=0&&schemes[flag].name,personOf(p)?.loves].filter(Boolean).join(' · ');ways.hidden=flag<0;
+  dresser.show(p,sitting.fresh);sitting.fresh=false;
   for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=[slimeKind,soapKind,fluffKind].includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.charge.set(p.charge);
@@ -312,8 +321,13 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   if(id===picked)return;
   const was=picked;
   picked=id;
-  if(sitting&&essence(sitting.piece)!==sitting.was)keep({...sitting.piece,still:0,born:null},sitting.picture);
-  sitting=id===null?null:{was:essence(toys.get(id)),picture:''};
+  if(sitting&&essence(sitting.piece)!==sitting.was){
+   const done={...sitting.piece,still:0,born:null};
+   keep(done,sitting.picture);
+   // Closed before its picture was taken: the next frame shows it still.
+   if(sitting.due<Infinity)parting={id:was,done}
+  }
+  sitting=id===null?null:{fresh:true,was:essence(toys.get(id)),picture:''};
   ring.hidden=card.hidden=id===null;
   host.classList.toggle('editing',id!==null);
   if(id===null){if(was!==null)controls.toggled?.();return}
@@ -328,7 +342,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  // when the ball grows or drifts under it. Narrow screens dock it below.
  let seat=null;
  // The piece as it was when the card opened, as it is, and its picture.
- let sitting=null;
+ let sitting=null,parting=null;
  function makeRoom([x,y,r]){
   if(innerWidth<=640){card.style.left=card.style.top='';return}
   if(seat&&(x+r+20<seat.left||x-r-20>seat.left+seat.width))return;
@@ -341,6 +355,11 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  }
  // The ring stays on the ball, and its knob pulls the size.
  function follow(){
+  if(parting){
+   const spot=water.locate(parting.id);
+   if(spot)keep(parting.done,water.picture(spot));
+   parting=null
+  }
   if(picked===null)return;
   const spot=water.locate(picked);
   if(!spot)return;
@@ -363,7 +382,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
   if(way){e.preventDefault();scaled('r',toys.get(picked).r*1.08**way,'size')}
  };
  document.addEventListener('keydown',e=>{
-  if(!playing())return;
+  if(!playing()||e.target.matches('[type=text]'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(toys.undo()){say.classList.remove('on');refresh()}}
   else if((e.key==='Delete'||e.key==='Backspace')&&picked!==null){const gone=[picked];pick(null);toys.drop(gone)}
  });

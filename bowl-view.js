@@ -313,7 +313,8 @@ async function createBowlView(canvas){
  const rows=30,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
- const params={zoom:0,flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
+ const coats=new Float32Array(4*crowd*layerRows),coated=[];
+ const params={zoom:0,layers:g.texture(crowd,layerRows,null,false,'RGBA32F'),stencils:g.texture(...stencilSheet(),true),flags:g.texture(flagsW,flagsH,flagData,true),grain:g.texture(n,n,grain,true),pieces:g.texture(crowd,rows,null,false,'RGBA32F'),
   sphere:row(0),finish:row(1),pigment:row(2),spin:row(3),clock:0};
  const look=row(12),paint=row(13),shade=row(14);
  // Drawn once. The marks of a piece are drawn again when it takes new ones.
@@ -339,6 +340,7 @@ async function createBowlView(canvas){
  gl.bindTexture(gl.TEXTURE_2D,params.rims.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  params.atlas=[1024,512];
  [params.glaze,params.shine,params.image]=g.layers(3,...params.atlas);
+ let recoat=true;
  const worn=[],dealt={key:''};let laid='',turn=0,slice=0,phase=3,lastSolve=0;
  const linear=v=>Math.pow(v,2.2),mix=(a,b,t)=>a+(b-a)*t;
  const profiles=[
@@ -639,7 +641,7 @@ async function createBowlView(canvas){
     finish[k+1]=poses[j+3];
     stones.set([2*lean[2*i]+.03*Math.sin(.6*params.clock+piece.look),2*lean[2*i+1]+.03*Math.cos(.5*params.clock+2*piece.look),0,0],k)
    }
-   lead[k+3]=hatOf(piece,felt)-ice1;
+   lead[k+3]=hatOf(piece,felt)+16*hairOf(piece)-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
    const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
    // It turns with the piece, and dissolves once it dips into the water. New snow
@@ -700,7 +702,9 @@ async function createBowlView(canvas){
    }
    // What it wears lights the water about it too.
    const scheme=schemeOf(piece),way=wayOf(piece),stood=+(kind===slimeKind||kind>=pumpkinKind);
-   badge.set([scheme,way,stood,0],k);
+   const over=layersOf(piece);
+   badge.set([scheme,way,stood,over.length],k);
+   if(coated[i]!==over){coated[i]=over;packLayers(over,coats,i,crowd);recoat=true}
    if(scheme>=0&&way<3)for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    if(kind===9){
     const which=gemstones.length*piece.look+shade[k+3];
@@ -719,6 +723,9 @@ async function createBowlView(canvas){
   // the cards have moved.
   params.half1=dealCards(row(17),sizes,ids,dealt,params.atlas)||resized||!(elapsed<100)?-1:turn^=1;
   params.third=params.half1<0?-1:slice=(slice+1)%3;
+  if(recoat){
+   gl.bindTexture(gl.TEXTURE_2D,params.layers.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,layerRows,gl.RGBA,gl.FLOAT,coats);recoat=false
+  }
   gl.bindTexture(gl.TEXTURE_2D,params.pieces.tex);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,crowd,rows,gl.RGBA,gl.FLOAT,table);
   const goal1=far?light.zoom||0:0,step1=goal1-params.zoom;
@@ -887,7 +894,7 @@ async function createBowlView(canvas){
   const by=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs],laid1=row(16);
   runs.forEach((n,i)=>{
    if(n)g.draw(by[i%kindsApart],scene,params,n,30);
-   if(n&&i%kindsApart===4)for(const worn1 of [shader.hats,shader.locks])g.draw(worn1,scene,params,n,6);
+   if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,scene,params,n,6);
    if(laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,scene,params,n,30);
    params.first+=n
   });

@@ -107,8 +107,18 @@ def desktop(b,url):
     p.click('#card >> text=Every ball');p.click('#card .dots [aria-label="#ffd21f"]');check('every ball at once',p.evaluate("toys.all().every(id=>toys.get(id).tint===0xffd21f)"));p.wait_for_timeout(300)
     p.keyboard.press('Control+z');check('undo restores each colour',p.evaluate("new Set(toys.all().map(id=>toys.get(id).tint)).size")==2)
     k=size();p.click('#card >> text=This ball');p.click('#card [aria-label="Copy"]');p.wait_for_timeout(200);check('copy',size()==k+1);p.click('#card [aria-label="Take out"]');p.wait_for_timeout(200);check('take out',size()==k and not p.is_visible('#card'))
+    # Layers: hair and body coloured apart, a sticker on top, and a name of its own.
+    p.evaluate("()=>{const [x,y]=[0,0];toys.drop(toys.all().slice(-3));window.dressed=toys.add([{kind:11,x,y,r:.3,hair:8,hat:1,still:1,layers:[]}])[0]}");p.wait_for_timeout(500)
+    q=p.evaluate("water.locate(dressed)");p.mouse.click(q[0],q[1]);p.wait_for_timeout(200)
+    p.click('#card [aria-label="Add a layer"]');p.click('#card [aria-label="All of it"]');p.click('#card [aria-label="Ink #7dff3a"]');p.click('#layer-part [value="2"]');p.click('#layer-finish [value="0"]')
+    p.click('#card [aria-label="Add a layer"]');p.click('#card [aria-label="Strawberry"]')
+    p.fill('#card .called','Mr Papaya');k=size();p.keyboard.press('Backspace');p.keyboard.press('Delete');s=p.evaluate("toys.get(dressed)")
+    check('layers stack and typing a name deletes nothing',size()==k and s['name']=='Mr Papay' and [(l['part'],l['stuck']) for l in s['layers']]==[(2,0),(0,1)] and s['layers'][0]['colours'][0]=='#7dff3a',json.dumps(s))
+    p.click('#card .shut')
+    # A plain wheel turns the row of balls.
+    q=p.locator('#tray .toys').bounding_box();p.mouse.move(q['x']+200,q['y']+20);p.mouse.wheel(0,300);p.wait_for_timeout(200);check('the wheel turns the tray',p.evaluate("document.querySelector('#tray .toys').scrollLeft")>99)
     # What was changed by hand is kept, and comes back.
-    kept=p.evaluate("shelf.get('touched').map(one=>[one.piece.tint,one.picture.length>99])");check('changed pieces are kept with a picture',len(kept)>=1 and kept[0][1],kept)
+    kept=p.evaluate("shelf.get('touched').map(one=>[one.piece.tint,one.picture.length>99])");check('changed pieces are kept with a picture',len(kept)>=2 and all(seen for _,seen in kept),kept)
     k=size();p.click('#rail [data-topic=Yours]');p.click('.album button >> nth=0');p.wait_for_timeout(200)
     check('a kept piece comes back',size()==k+1 and p.evaluate("essence(toys.get(toys.all().at(-1)))===essence(shelf.get('touched')[0].piece)"));p.keyboard.press('Control+z');p.wait_for_timeout(200)
     # panels

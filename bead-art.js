@@ -78,11 +78,13 @@ const glowKind=13,lampKind=14,ownColours={[slimeKind]:jellies,[soapKind]:bars,
 const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||kind===fluffKind||ice===-2?0:ice>0?2:
  +((look*.5698403+.37)%1<(kind===specimenKind?1:[pumpkinKind,eggKind,drinkKind].includes(kind)?.2:.03)*(1+cold));
 // What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
-// 4 a witch's, 5 a straw hat with a hibiscus; or hair: 6 a swoop, 7 a quiff,
-// 8 a bob, 9 dripping locks, 10 spikes, 11 two buns, 12 orange peel. When nobody has chosen, the season does.
-const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||slimeHair(look);
-// One in eight of those without a hat has hair.
-const slimeHair=look=>(look*.7548777+.11)%1<.125?6+Math.floor((look*.5698403+.37)%1*7):0;
+// 4 a witch's, 5 a straw hat with a hibiscus. When nobody has chosen, the
+// season does, and now and then one simply likes hats.
+const plainHats=[1,5,4,3];
+const hatOf=({kind,hat,look,day},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||((look*.3819660+.47)%1<rising('hats',day,.08,.3)?plainHats[drawnOf(['top','straw','witch','green'],(look*.2360680+.3)%1,day,'hat ')]:0);
+// Its hair, under any hat: 6 a swoop, 7 a quiff, 8 a bob, 9 dripping locks,
+// 10 spikes, 11 two buns, 12 orange peel.
+const hairOf=({kind,hair,look,day})=>kind!==slimeKind||hair===-2?0:hair>=6?hair:(look*.7548777+.11)%1<rising('hair',day,.15,.45)?6+drawnOf(['swoop','quiff','bob','locks','spikes','buns','peel'],(look*.5698403+.37)%1,day,'hair '):0;
 // Colours a piece may wear instead of its own, all year round: stripes from the
 // top down. chevrons lie over them from the left, inmost first; ring is a circle
 // in the middle; wedge a triangle at the left. The first ones are flags.
@@ -137,14 +139,15 @@ function flagSheet(){
  });
  return [w,h,data]
 }
-// Which one a piece wears, or -1, and how. Three in ten do by themselves, and
-// most of those a flag. A piece somebody has painted keeps its paint. A flag
+// Which one a piece wears, or -1, and how. One in eight has a flag of its own
+// accord, and up to two in five when that tide is in. A piece somebody has painted keeps its paint. A flag
 // dealt onto a grave could be read as a threat, so only a person paints those.
-function schemeOf({kind,scheme,tint,look}){
+const schemeNames=schemes.map(s=>s.name);
+function schemeOf({kind,scheme,tint,look,day}){
  if(scheme>=0)return scheme;
- if(scheme<-1||tint!=null||kind===tombKind||(look*.4142136+.53)%1>.3)return -1;
- const pick=(look*.7320508+.29)%1;
- return pick<.75?Math.floor(pick/.75*flagCount):flagCount+Math.floor((pick-.75)/.25*(schemes.length-flagCount))
+ if(scheme<-1||tint!=null||kind===tombKind)return -1;
+ const chance=(look*.4142136+.53)%1,pick=(look*.7320508+.29)%1,flags=rising('flags',day,.12,.42);
+ return chance<flags?drawnOf(schemeNames.slice(0,flagCount),pick,day,'flag '):chance>.94?flagCount+drawnOf(schemeNames.slice(flagCount),pick,day,'scheme '):-1
 }
 const wayOf=({kind,way,look})=>{const n=way>=0?way:Math.floor((look*.2360680+.71)%1*4);return kind===22?Math.min(1,n):n};
 const schemeLight=schemes.map(({stripes})=>[1,3,5].map(i=>stripes.reduce((sum,hex)=>sum+(parseInt(hex.slice(i,i+2),16)/255)**2.2,0)/stripes.length));

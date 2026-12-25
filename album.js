@@ -9,7 +9,7 @@ function createAlbum({controls,shelf,put,tell}){
  // One let go stays in its place, so it can be kept after all, until the next.
  const save=()=>shelf.set('touched',kept.filter(one=>!one.gone));
  function cell(one){
-  const {piece,picture}=one,name=nameOf(piece);
+  const {piece,picture}=one,name=nameOf(whole(piece));
   const back=make('button',{title:name,'aria-label':'Put back '+name,onclick(){tell(put(piece)?'Back in the bowl.':'The bowl is full. Scoop a few out first.')}},
    picture?make('img',{src:picture,alt:''}):make('i',{class:'face',style:'--kind:'+piece.kind}),make('span',{},name));
   const bin=make('button',{class:'let'});
@@ -27,7 +27,7 @@ function createAlbum({controls,shelf,put,tell}){
  return {
   keep(piece,picture){
    const same=essence(piece);
-   kept=[{piece,picture},...kept.filter(one=>!one.gone&&essence(one.piece)!==same)].slice(0,mostKept);
+   kept=[{piece,picture},...kept.filter(one=>!one.gone&&essence(whole(one.piece))!==same)].slice(0,mostKept);
    save();draw()
   }
  }
