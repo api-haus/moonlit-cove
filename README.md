@@ -81,7 +81,7 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | **Grow** | Makes one thing larger, without end: once it is as large as a thing can be, the view zooms out and everything else shrinks |
 | **Shrink** | Makes things smaller |
 | **Mutate** | Turns them into who knows what |
-| **Merge** | Draws things together and makes one of two. The smaller is stirred into the larger like ink, marks and all, and stays the way it settles. Nothing is lost: it swells to the size of both, and past the largest size the world shrinks instead. A slime that takes in a fluff gets its ears |
+| **Merge** | Draws things together and makes one of two. The smaller is stirred into the larger like ink, marks and all, and stays the way it settles. Nothing is lost: one shrinks into the other, which grows by just as much and quivers, and past the largest size the world shrinks instead. A slime that takes in a fluff gets its ears |
 | **Split** | Makes two of one |
 | **Dryer** | Blows things about, dries fresh paint, melts ice and snow |
 | **Vacuum** | Takes in balls, foam and coloured water |

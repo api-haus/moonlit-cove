@@ -19,6 +19,11 @@ const mingleIn=48;
 // taken in, in one number: bits 0, 1 and 3, and bit 2.
 const flownBy=(n,borne)=>n&3|(n&4)<<1|(borne?4:0),timesFlown=f=>f&3|(f&8)>>1;
 const impacts=new WeakSet();
+// Who has just taken one in, by id: since when, from which side, and which one.
+const unions=new Map();
+// How far it is drawn out toward the other: it reaches for it, and then it
+// quivers, less and less.
+const twitched=t=>t<.35?.2*Math.sin(t/.35*Math.PI/2):.2*Math.exp(-3.4*(t-.35))*Math.cos(12.5*(t-.35));
 // The disc of the smaller: how far across, and how far out it starts.
 const discOf=mix=>coated1(mix)?1:Math.round(12*Math.sqrt(mix.much))/12;
 const trimmed=(mix,deep=mostMerges)=>{
@@ -169,7 +174,7 @@ function createMingler(gl,g,shader,table,across,first){
   if(!one)return 0;
   const within=node(mix.within,look+1,true),under=node(mix.under,look+2,true),key=[run.slot,within,under].join();
   if(one.key!==key){
-   one.key=key;one.wide=run.wide;fresh=true;
+   one.key=key;one.wide=run.wide;one.rings=0;fresh=true;
    const way=mix.way??anyWay(look),came=mix.came??way,put=(row,...v)=>table.set(v,4*((first+row)*across+one.slot));
    put(0,mix.kind,packed(mix.ink),within,under);
    put(1,...way.slice(0,3),run.wide);put(2,...way.slice(3),run.slot);
@@ -177,6 +182,8 @@ function createMingler(gl,g,shader,table,across,first){
   }
   // It comes in little by little, so its size follows the clock at first.
   const t=run.live?Math.min(1,run.step/mingleIn):1,wide=run.wide*Math.sqrt(t*t*(3-2*t));
+  const rings=run.live&&run.step<108?(run.step+1)/60:0;
+  if((one.rings??0)!==rings){one.rings=rings;fresh=true;table[4*((first+3)*across+one.slot)+3]=rings}
   if(one.wide!==wide){one.wide=wide;fresh=true;table[4*((first+1)*across+one.slot)+3]=wide}
   return one.slot+1
  }

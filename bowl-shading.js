@@ -1040,6 +1040,12 @@ function bowlShaders(g){
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+ // Drawn out toward what it takes in, as full as before.
+ vec3 twitched(vec3 p){
+  vec4 t=texelFetch(pieces,ivec2(bead,33),0);
+  vec3 o=p-b.xyz,w=vec3(t.xy,0.)*dot(o.xy,t.xy);
+  return p+(w-.45*(o-w))*t.z;
+ }
  void place(int i){
   bead=i;
   b=sphere(i);style=finish(i);wish=look(i);
@@ -1471,7 +1477,7 @@ function bowlShaders(g){
   // A slime stands up on the screen, taller than its footprint.
   bool tall=style.x==11.;
   p=b.xyz+(b.w*(${size})+soft)*(cos(a)*U+sin(a)*V)-(tall?.24*b.w*V:vec3(0));
-  gl_Position=vec4(project(p),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
+  gl_Position=vec4(project(twitched(p)),-.7*dot(b.yz+e.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y),1.);
   // Where the line of sight through this corner passes the centre.
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
@@ -2597,7 +2603,7 @@ function bowlShaders(g){
   vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
   vec3 top=B*((vec3(0.,1.72+perch+(.07+.45*tall)*${mini},0.)-foot)/fit);
   vec3 p=b.xyz+b.w*(top+${mini}*(q.x*(.9+.3*tall)*U+q.y*(.55+.45*tall)*V));
-  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004-step(.01,perch)*.004,1.);
+  gl_Position=vec4(project(twitched(p)),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004-step(.01,perch)*.004,1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));

@@ -108,8 +108,21 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
  }
  // This spot as the other kind has it, lit anew.
  vec3 remade(vec3 c){
-  vec3 L=spotted;
+  vec3 L=spotted,ring=vec3(0);
   int k=int(mixed.x);
+  float age=0.;
+  if(mixed.w>0.){
+   // Rings run over all of it from where they met, for as long as it is new.
+   int node=int(mixed.w)-1;
+   age=texelFetch(layers,ivec2(node,${2*mostLayers+2}+3),0).w;
+   if(age>0.){
+    vec3 met=normalize(.45*texelFetch(layers,ivec2(node,${2*mostLayers+2}+1),0).xyz+texelFetch(layers,ivec2(node,${2*mostLayers+2}+2),0).xyz);
+    float far1=acos(clamp(dot(normalize(L),met),-1.,1.))-2.5*age,h=.12*sin(10.*far1)*exp(-sq(far1/.5))*exp(-1.1*age);
+    ring=-clamp(dFdx(h)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),-1.5,1.5)*U-clamp(dFdy(h)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),-1.5,1.5)*V;
+    vec3 n0=at.x*U+at.y*V+sqrt(max(0.,1.-dot(at,at)))*cross(U,V);
+    c=c*max(.35,1.+1.1*dot(ring,SUN))+key.rgb*.5*max(0.,pow(max(0.,dot(normalize(n0+ring),shiny)),30.)-pow(max(0.,dot(n0,shiny)),30.));
+   }
+  }
   if(mixed.w>0.){
    mingled(L,max(1e-4,fwidth(at.x)));
    c*=1.-.45*smoothstep(-.13,.01,lee1)*(1.-smoothstep(.55,.95,faced));
@@ -136,7 +149,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   part*=1.-smoothstep(.55,.95,faced);
   if(part<=0.)return c;
   vec4 way=ways[k];
-  vec3 pig=mixed.w>0.?pig2:inkOf(mixed.z),bump=vec3(0);
+  vec3 pig=mixed.w>0.?pig2:inkOf(mixed.z),bump=ring;
   pig=mix(pig,dressed.rgb,(mixed.w>0.?.92:.55)*dressed.a);
   vec3 rub=vec3(fine.rg-.5,cloud.g-.5),shine=vec3(0),more=vec3(0);
   float sparkle=fract(sin(dot(floor(L*34.),vec3(12.99,78.23,37.72)))*43758.5);
@@ -145,7 +158,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
    vec3 q=L+vec3(.35,0.,.2);
    float r=length(q.xz)+.16*(cloud.r-.5)+.05*L.y,ring=fract(r*(k==3?4.5:6.5)+wish.x),line=smoothstep(0.,.75,ring)*smoothstep(1.,.86,ring)*smoothstep(.09,.03,apart1);
    float fibre=grained(vec2(atan(q.x,q.z)*1.1,q.y*.09),1.2).r;
-   pig*=mix(.45,1.3,1.-.8*line)*(.7+.6*fibre);bump=.25*rub;
+   pig*=mix(.45,1.3,1.-.8*line)*(.7+.6*fibre);bump+=.25*rub;
   }else if(k==5)pig*=.65+.7*cloud.r;
   else if(k==6)pig*=.86+.22*smoothstep(.3,.7,grained(vec2(L.y*1.3+.2*cloud.r,L.x*.1),1.2).r);
   else if(k==7){float vein=abs(sin(7.*(cloud.r+cloud.g)+3.*L.y));pig=mix(vec3(.85,.87,.9),pig,smoothstep(.0,.5,vein)*.75);pig*=.35+.65*smoothstep(0.,.09,vein);}
@@ -153,27 +166,27 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   else if(k==9){
    // Flat faces: each spot takes the nearest of a set of ways.
    vec3 turned1=normalize(n.x*vec3(.8,.36,-.48)+n.y*vec3(-.6,.48,-.64)+n.z*vec3(0.,.8,.6)),flat1=normalize(floor(turned1*2.3+.5)+.001);
-   bump=1.4*(flat1.x*vec3(.8,-.6,0.)+flat1.y*vec3(.36,.48,.8)+flat1.z*vec3(-.48,-.64,.6)-n);
+   bump+=1.4*(flat1.x*vec3(.8,-.6,0.)+flat1.y*vec3(.36,.48,.8)+flat1.z*vec3(-.48,-.64,.6)-n);
    float face=fract(sin(dot(flat1,vec3(41.3,17.7,29.1)))*917.3);
    float twinkle=smoothstep(.55,1.,sin(6.283*face+9.*dot(flat1,E)+.25*clock));
    pig*=.22+1.65*face;more=pig*(.25+.6*face)+(.22*spectrum(fract(face*3.+dot(flat1,shiny)))+.35*key.rgb*twinkle)*face*(.35+.65*skylight);
   }
-  else if(k==11){bump=.35*rub;float thick1=max(0.,dot(n,E));pig=pow(pig,vec3(1.+.7*thick1))*mix(1.25,.72,thick1*thick1)*(.8+.4*cloud.r);more=key.rgb*.9*step(.985,sparkle)*smoothstep(.2,.9,fract(sparkle*91.+.15*clock)*(1.-fract(sparkle*91.+.15*clock))*4.);}
+  else if(k==11){bump+=.35*rub;float thick1=max(0.,dot(n,E));pig=pow(pig,vec3(1.+.7*thick1))*mix(1.25,.72,thick1*thick1)*(.8+.4*cloud.r);more=key.rgb*.9*step(.985,sparkle)*smoothstep(.2,.9,fract(sparkle*91.+.15*clock)*(1.-fract(sparkle*91.+.15*clock))*4.);}
   else if(k==12){pig=mix(pig,vec3(.95),.25);more=.07*spectrum(fract(1.5*cloud.r+.8*dot(n,E)));}
   else if(k==15){pig=mix(pig,vec3(.95,.92,.85),dots1(L,9.,.3));}
   else if(k==16)pig=mix(pig,vec3(.95,.9,.75),smoothstep(.04,.0,abs(abs(L.y)-.3)));
-  else if(k==17){float rib=atan(L.x,L.z)*5.,dip=pow(abs(cos(rib)),6.);pig*=1.-.55*dip;bump=.5*sin(2.*rib)*dip*normalize(cross(vec3(0,1,0),n)+1e-4);}
+  else if(k==17){float rib=atan(L.x,L.z)*5.,dip=pow(abs(cos(rib)),6.);pig*=1.-.55*dip;bump+=.5*sin(2.*rib)*dip*normalize(cross(vec3(0,1,0),n)+1e-4);}
   else if(k==18)pig=mix(pig,pig*.35+.04,dots1(L,13.,.22));
-  else if(k==19||k==20){float pit=dots1(L,k==20?12.:17.,.3);pig*=(.6+.8*fine.r)*(1.-.5*pit);bump=.9*rub;}
+  else if(k==19||k==20){float pit=dots1(L,k==20?12.:17.,.3);pig*=(.6+.8*fine.r)*(1.-.5*pit);bump+=.9*rub;}
   else if(k==21){vec2 w=vec2(atan(L.x,L.z)*5.,L.y*8.);float weave=sin(w.x*3.1416)*sin(w.y*3.1416);pig*=.55+.6*smoothstep(-.4,.5,weave);more=pig*.5*smoothstep(-.1,-.6,weave)*night;}
   else if(k==22){float bead1=dots1(L+vec3(0.,.02*sin(clock*.5),0.),11.,.16);pig*=1.25-.35*L.y;more=key.rgb*.18*bead1;}
   else if(k==23)pig=mix(pig,spectrum(fract(.55*dot(n,E)+.3*cloud.r+.2)),.45);
-  else if(k==24){pig*=.5+.3*fine.r;bump=.5*rub;}
-  else if(k==25){pig=mix(pig,vec3(.92),.18*step(.6,fine.r))*(.75+.5*fine.g);bump=.8*rub;more=key.rgb*.5*step(.992,sparkle);}
+  else if(k==24){pig*=.5+.3*fine.r;bump+=.5*rub;}
+  else if(k==25){pig=mix(pig,vec3(.92),.18*step(.6,fine.r))*(.75+.5*fine.g);bump+=.8*rub;more=key.rgb*.5*step(.992,sparkle);}
   else if(sweet){
    vec3 has=treats[treat],l=normalize(L);int sort=int(has.x);
    float tall=piled(L,sort),e=max(.012,2.*wide);
-   bump=-(vec3(piled(L+Lx*e,sort)-tall)*U+vec3(piled(L+Ly*e,sort)-tall)*V)/e*(sort==2?1.5:1.1);
+   bump+=-(vec3(piled(L+Lx*e,sort)-tall)*U+vec3(piled(L+Ly*e,sort)-tall)*V)/e*(sort==2?1.5:1.1);
    if(has.z>0.){
     float swirl=cloud.r+.6*cloud.g+.5*l.y+.12*sin(3.*l.x+wish.x),band=abs(fract(2.2*swirl+wish.x*.3)-.5)*2.;
     pig=mix(pig,rippleInks[treat],smoothstep(has.z+.1,has.z-.1,band));

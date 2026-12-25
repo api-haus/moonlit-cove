@@ -114,8 +114,9 @@ function bowlRims(memory,level,wet,froth){
  }
 }
 // The pieces that can lean into the lamp of each one, four at the most and the
-// closest to its rays first. Then everyone in order, the furthest first.
-function sortPieces(sphere,near,over,order,count,[,s,c],[X,Y,Z]){
+// closest to its rays first. Then everyone in order, the furthest first, and
+// before them who is being taken in.
+function sortPieces(sphere,near,over,order,count,[,s,c],[X,Y,Z],behind){
  const line=[...Array(count).keys()];
  for(let i=0;i<count;i++){
   const a=4*i,found=[];
@@ -129,7 +130,7 @@ function sortPieces(sphere,near,over,order,count,[,s,c],[X,Y,Z]){
   found.sort((a,b)=>a[0]-b[0]);
   for(let k=0;k<4;k++)over[a+k]=found[k]?.[1]??-1
  }
- const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c;
+ const height=i=>sphere[4*i+1]*s+sphere[4*i+2]*c-9*behind.has(i);
  line.sort((a,b)=>height(a)-height(b)).forEach((i,k)=>order[4*k]=i)
 }
 // Where the sun or the moon stands at an hour from 0 to 1, what it sheds, and
@@ -318,7 +319,7 @@ async function createBowlView(canvas){
  // stones, how far it moves before its light is seen, and two for what a slime
  // has swallowed, the colours it wears, and how
  // fast it stains the water. Last the birds: which they are, and how large.
- const rows=33,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ const rows=34,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[],noded=[];
@@ -576,6 +577,18 @@ async function createBowlView(canvas){
    poses[j]+=(goal[j]-poses[j])*(jump||memory.fresh[i]?1:ids[i]===grabbed?tight:smooth)
   }
   params.accent=session.palette.lampColors[1].map(v=>v/255);
+  // What is taken in slides into who takes it, on the side where they met.
+  row(33).fill(0);const behind=new Set();
+  for(const [id,{from,to,gone,soft}] of unions){
+   const i=ids.indexOf(id),j=ids.indexOf(gone),t=(now-from)/1000;
+   if(i<0||t>2.4){unions.delete(id);continue}
+   if(t<0)continue;
+   if(!still)row(33).set([to[0],to[1],soft*twitched(t),0],4*i);
+   if(j<0)continue;
+   behind.add(j);
+   const e=Math.min(1,t/.8),far=(poses[5*i+2]+poses[5*j+2])*(1-.95*e*e*(3-2*e)),on=Math.min(1,t/.12);
+   for(let c=0;c<2;c++)poses[5*j+c]+=(poses[5*i+c]+to[c]*far-poses[5*j+c])*on
+  }
   const waterHz=still?6:profile[4];
   if(!lastWater||now-lastWater>=1000/waterHz-1){
    const dt=lastWater?Math.min(.09,(now-lastWater)*.001):1/waterHz;
@@ -799,7 +812,7 @@ async function createBowlView(canvas){
    if(wet&&params.zoom<=5)bathed=params.clock;
    gl.bindTexture(gl.TEXTURE_2D,params.crumbs.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mostSprinkles,3,gl.RGBA,gl.FLOAT,sprinkles.rows)
   }
-  sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
+  sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN,behind);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
   const across=scene.w*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.275*across*sphere[4*i+3]+4)/8)));

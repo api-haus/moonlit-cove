@@ -165,7 +165,7 @@ function hairShaders(g,surface,placed,gelled,heaped1){
   int k=gl_VertexID%6;
   vec2 q=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.);
   vec3 p=b.xyz+b.w*(B*((HELD-foot)/fit)+1.6*(q.x*U+q.y*V));
-  gl_Position=vec4(project(p),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
+  gl_Position=vec4(project(twitched(p)),-.7*dot(b.yz+E.yz*b.w*1.2,camera.yz)/max(bounds.x,bounds.y)-.004,1.);
   vec3 eye=vec3(0.,camera.yz)/camera.w,o=(eye-b.xyz)/b.w,way=normalize(p-eye);
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));
