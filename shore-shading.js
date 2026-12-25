@@ -222,47 +222,52 @@ function shoreShaders(g,common,lighting){
   lay=vec4(n.xy,(.2+.8*clamp(sun,0.,1.)*(1.-.62*barred(p+.067*SUN.xy/SUN.z)))/(1.+1.1*open),gloss);
  }`);
  // The same ground from further off. zoom counts how often the width of the
- // picture has doubled since the lagoon. Noise is kept by its true size, so a
- // hill shrinks as the picture grows and a larger one comes in behind it.
+ // picture has doubled since the lagoon. What lies where is fixed in the world,
+ // and made at the scale of how far out it lies: as the picture widens the land
+ // draws together, keeps its shape, and goes under the rim.
  const realm=rough+`
- float octaves(vec2 p,uint k,int n){
-  float whole=floor(zoom),part=zoom-whole,sum=0.;
+ // How far out, 1 at the rim, and the zoom at which the rim gets there.
+ float afar(vec2 p){return max(.3,length(p/bounds));}
+ float reach(vec2 p){return zoom+log2(afar(p));}
+ float octaves(vec2 p,float at,uint k,int n){
+  float whole=floor(at),part=at-whole,sum=0.;
+  p*=.8*exp2(zoom-whole);
   for(int m=0;m<n;m++){
-   float size=exp2(-part-float(m));
-   sum+=(m==0?part:1.)*size*noise(p/size*.8+float(m)*vec2(.31,.17),k+uint(64+int(whole)-m)*7u);
+   float level=whole-float(m);
+   sum+=(m==0?part:m==n-1?1.-part:1.)*exp2(-part-float(m))*noise(p*exp2(float(m))+vec2(.31,.17)*level+seed,k+uint(64+int(level))*7u);
   }
   return sum;
  }
- // Grows from nothing to one and goes again as the picture widens.
- float while1(float a,float b,float c,float d){return smoothstep(a,b,zoom)*smoothstep(d,c,zoom);}
- // Which way the land lies: one beach, then two banks of a river, the shore
- // round a lake, the far coasts of a sea, then islands in an ocean.
- float lie(vec2 p){
-  vec2 q=p/bounds;
-  float beach=dot(q,vec2(-.82,.57)),banks=abs(q.x*.93+q.y*.37)-.72,round=length(q*q)-.8,coasts=abs(q.x*.6-q.y*.8)-1.;
-  return beach*while1(-1.,0.,6.,8.5)+banks*while1(6.,8.5,10.,12.)+round*while1(10.,12.,14.,16.)+coasts*while1(14.,16.,18.,20.)+.02*smoothstep(18.,20.,zoom)
-   -.25*while1(2.,4.,12.,13.)-2.4*while1(13.4,14.2,16.8,17.9);
+ // Grows from nothing to one and goes again on the way out.
+ float while1(float at,float a,float b,float c,float d){return smoothstep(a,b,at)*smoothstep(d,c,at);}
+ // Which way the land lies: one beach, then two banks of a river, one
+ // long coast, the far coasts of a sea, then islands in an ocean.
+ float lie(vec2 p,float at){
+  vec2 q=p/bounds/afar(p);
+  float far1=exp2(at-9.2),beach=dot(q,vec2(-.82,.57)),banks=abs(q.x*.93+q.y*.37)-.72/far1,coast=dot(q,vec2(.86,-.5))-.35,coasts=abs(q.x*.6-q.y*.8)-1./exp2(at-17.3);
+  return beach*while1(at,-1.,0.,6.,8.5)+max(-1.2,banks)*while1(at,6.,8.5,10.,12.)+max(-1.2,coast)*while1(at,10.,12.,14.,16.)+max(-1.2,coasts)*while1(at,14.,16.,18.,20.)+.02*smoothstep(18.,20.,at)
+   -.25*while1(at,2.,4.,12.,13.)-2.4*while1(at,13.4,14.2,16.8,17.9);
  }
  // Walls of rock along some sides of the pool, as far off as they are large:
- // they come in from the edges of the picture and sink away as it widens. One
+ // they come in from the edges of the picture and go under the rim. One
  // number for each doubling, few of them: how tall, for its size.
- const float walls[22]=float[22](0.,0.,0.,0.,0.,0.,0.,0.,0.,2.,0.,0.,2.3,0.,0.,0.,0.,0.,0.,0.,0.,0.);
+ const float walls[22]=float[22](0.,0.,0.,0.,0.,0.,0.,0.,0.,1.2,0.,0.,1.3,0.,0.,0.,0.,0.,0.,0.,0.,0.);
  float crag(vec2 p,int n){
   float d=wall(p)-.1,sum=0.;int whole=int(floor(zoom));
   if(d<0.)return 0.;
   for(int k=max(0,whole-1);k<=min(21,whole+3);k++){
    float tall=walls[k],size=exp2(float(k)-zoom);
-   if(tall==0.||d<size*.12)continue;
+   if(tall==0.||afar(p)<size*1.12)continue;
    vec2 q=p/size+float(k)*vec2(3.7,1.9)+seed;uint own=uint(1000+k*9);
    float way1=-1.57+1.2*sin(seed*3.1+float(k)*2.3);
-   float edge=d/size-.5+.3*noise(q*.9,own)-1.1*smoothstep(.15,-.45,dot(normalize(p/bounds),vec2(cos(way1),sin(way1))));
+   float ring=afar(p)/size-1.,edge=ring-.5+.3*noise(q*.9,own)-1.6*smoothstep(.8,.25,dot(normalize(p/bounds),vec2(cos(way1),sin(way1))));
    if(edge<-.12)continue;
    // Buttresses and gullies down its face.
    edge+=.075*(1.-2.*abs(noise(q*4.3,own+1u)))+(n>4?.02*noise(q*13.,own+2u):0.);
-   float up=.72*smoothstep(.0,.07,edge)+.28*smoothstep(.13,.24,edge),ridge=1.-1.5*abs(noise(q*1.5,own+4u));
-   sum+=tall*size*.62*up*mix(1.,.45+.8*ridge*smoothstep(0.,.5,edge),smoothstep(8.,10.,float(k)))*smoothstep(.25,.5,size);
+   float up=.72*smoothstep(.0,.15,edge)+.28*smoothstep(.2,.4,edge),ridge=1.-1.5*abs(noise(q*1.5,own+4u));
+   sum+=tall*size*.62*up*mix(1.,.45+.8*ridge*smoothstep(0.,.5,edge),smoothstep(8.,10.,float(k)))*smoothstep(1.75,.95,ring+.25*noise(q*.7,own+6u));
   }
-  sum*=smoothstep(0.,.1,d);
+  sum*=smoothstep(0.,.25,d);
   return sum>.6?.6+.35*(1.-exp((.6-sum)/.35)):sum;
  }
  // What people have built. All of it is ground, in metres: x out from the rim,
@@ -298,12 +303,14 @@ function shoreShaders(g,common,lighting){
   return c;
  }
  float country(vec2 p,int n){
-  float d=max(0.,wall(p)-.1),way=lie(p)+.55*octaves(p*1.6+seed,3u,min(n,4))+.12;
-  float rise=mix(-.55,1.35,smoothstep(-.35,.85,way)),relief1=octaves(p*2.3-seed,900u,n);
-  float hills=smoothstep(3.,10.,zoom)*smoothstep(.0,.12,rise*d);
-  float h=-.105+rise*d/(1.+1.6*d)+(.03+.1*hills)*(relief1+hills*(.25-abs(relief1)))*smoothstep(0.,.12,d);
+  float d=max(0.,wall(p)-.1),at=reach(p),way=lie(p,at)+.55*octaves(p*1.6,at,3u,min(n,4))+.12;
+  float rise=mix(-.55,1.35,smoothstep(-.35,.85,way)),relief1=octaves(p*2.3,at,900u,n);
+  float hills=smoothstep(3.,10.,at)*smoothstep(.1,.5,rise);
+  float h=(rise-.32)*mix(.12,.15,smoothstep(3.,8.,at))+(.03+.1*hills)*(relief1+hills*(.25-abs(relief1)));
   // The shelf falls away.
-  h=h<0.?h*(1.+5.*smoothstep(1.,8.,zoom)):h;
+  h=h<0.?h*(1.+5.*smoothstep(1.,8.,at)):h;
+  // The pool always has a little water round it.
+  h=mix(-.105,h*afar(p),smoothstep(0.,.55,d));
   float rock1=crag(p,n);
   h=mix(h,max(h,.04),smoothstep(0.,.03,rock1))+rock1;
   return mix(h,.035,claimed(p));
@@ -453,9 +460,12 @@ function shoreShaders(g,common,lighting){
   }
   // Towns too small for their houses to show: lights that gather by the sea.
   if(zoom>8.&&h>.0){
-   float near=octaves(p*3.,700u,6),town=smoothstep(.1,.5,near)*smoothstep(.12,.01,h);
-   vec2 q=p*240.,spot=roll(floor(q),710u+uint(floor(zoom*2.)));
-   lit=max(lit,town*step(.62,spot.x)*smoothstep(8.,10.,zoom)*exp(-6.*dot(fract(q)-.5,fract(q)-.5)));
+   float near=octaves(p*3.,reach(p),700u,6),town=smoothstep(.1,.5,near)*smoothstep(.12,.01,h/afar(p))*smoothstep(8.,10.,zoom);
+   for(int m=0;m<2;m++){
+    float whole=floor(zoom)+float(m),part=fract(zoom);
+    vec2 q=p*170.*exp2(zoom-whole+1.),spot=roll(floor(q),710u+uint(whole));
+    lit=max(lit,(m==0?1.-part:part)*town*step(.62,spot.x)*exp(-6.*dot(fract(q)-.5,fract(q)-.5)));
+   }
   }
   color=vec4(h,kind,lit,own);
  }`);
@@ -468,7 +478,7 @@ function shoreShaders(g,common,lighting){
  // Walls hang over at the top: below it the rock is hollowed out, and its beds
  // stand out in ledges.
  vec2 hang(vec2 p,float z){
-  float bed=z*30.+.8*sin(p.x*2.3+p.y*1.7),up=smoothstep(.05,.25,z)*(while1(8.2,9.,10.6,11.2)+while1(11.2,11.8,13.6,14.4));
+  float bed=z*30.+.8*sin(p.x*2.3+p.y*1.7),up=smoothstep(.05,.25,z)*(while1(zoom,8.2,9.,10.6,11.2)+while1(zoom,11.2,11.8,13.6,14.4));
   return p*(1.-up*(.075*smoothstep(.5,.3,z)+.012*smoothstep(-.5,.5,sin(bed)+.7*sin(bed*2.3+1.))));
  }
  void main(){
@@ -496,14 +506,14 @@ function shoreShaders(g,common,lighting){
    sun=min(sun,.5+(h+t*SUN.z/length(SUN.xy)-high(p+t*normalize(SUN.xy)))/(.14*t+.0015));
   }
   vec2 cloth=p+vec2(.6,1.1)*h;
-  float patch1=octaves(cloth*4.+seed,500u,7),fine=octaves(cloth*22.,520u,5);
-  float green=smoothstep(3.,7.,zoom),snow=smoothstep(9.,13.,zoom);
+  float at2=reach(p),tall1=h/afar(p),patch1=octaves(cloth*4.,at2,500u,7),fine=octaves(cloth*22.,at2,520u,5);
+  float green=smoothstep(3.,7.,at2),snow=smoothstep(9.,13.,at2);
   vec3 sand1=mix(vec3(.86,.68,.45),vec3(.98,.87,.68),clamp(.5+patch1,0.,1.));
   vec3 grass=mix(vec3(.06,.2,.035),vec3(.3,.42,.08),clamp(.5+1.2*patch1+fine,0.,1.));
-  grass=mix(grass,vec3(.62,.44,.2),smoothstep(.15,.6,patch1)*smoothstep(11.,16.,zoom));
+  grass=mix(grass,vec3(.62,.44,.2),smoothstep(.15,.6,patch1)*smoothstep(11.,16.,at2));
   vec3 stone=mix(vec3(.16,.14,.13),vec3(.5,.42,.34),clamp(.5+fine+.5*patch1,0.,1.));
-  float beach=mix(.05,.004,smoothstep(3.,11.,zoom));
-  vec3 c=mix(sand1,grass,green*smoothstep(beach,beach*2.+.004,h+.02*fine));
+  float beach=mix(.05,.004,smoothstep(3.,11.,at2));
+  vec3 c=mix(sand1,grass,green*smoothstep(beach,beach*2.+.004,tall1+.02*fine));
   c=mix(c,stone,green*smoothstep(.86,.62,n.z+.2*fine));
   vec3 cliff=mix(vec3(.72,.56,.4),mix(vec3(.62,.36,.25),vec3(.42,.38,.38),smoothstep(-.1,.3,ledge)),smoothstep(-.35,.1,ledge))*(.8+.5*fine);
   cliff=mix(cliff,vec3(.5,.48,.55)*(.8+.6*fine),snow);
@@ -514,9 +524,9 @@ function shoreShaders(g,common,lighting){
   for(int i=1;i<=5;i++){float t=.02*float(i*i)+.01;shade1=max(shade1,smoothstep(.0,.9,(high(p+normalize(p)*t)-h)/t-.6)/(1.+.3*float(i)));}
   c=mix(c,vec3(.6,.66,.75)*(.85+.3*fine),snow*smoothstep(.1,.15,h+.16*patch1+.05*fine)*smoothstep(.45,.75,n.z));
   // Fields: each its own crop, sown its own way.
-  float farm=while1(9.,9.8,11.,11.8)*smoothstep(.012,.02,h)*smoothstep(.13,.08,h)*step(it.g,.1);
+  float farm=while1(at2,9.,9.8,11.,11.8)*smoothstep(.012,.02,tall1)*smoothstep(.13,.08,tall1)*step(it.g,.1);
   if(farm>0.){
-   vec2 w=mat2(.9,.43,-.43,.9)*(p+.05*vec2(noise(p*2.,1220u),noise(p*2.,1221u)))*metres()/vec2(420.,260.),a1=roll(floor(w),1222u),q=min(fract(w),1.-fract(w));
+   vec2 w=mat2(.9,.43,-.43,.9)*(p*metres()+80.*vec2(noise(p*metres()/760.,1220u),noise(p*metres()/760.,1221u)))/vec2(420.,260.),a1=roll(floor(w),1222u),q=min(fract(w),1.-fract(w));
    vec3 crop=a1.x<.3?vec3(.72,.58,.2):a1.x<.5?vec3(.34,.46,.1):a1.x<.7?vec3(.16,.32,.06):a1.x<.82?vec3(.5,.34,.18):a1.x<.92?vec3(.62,.66,.22):vec3(.5,.36,.66);
    crop*=.88+.2*sin((a1.y<.5?w.x:w.y)*110.)*smoothstep(11.,9.6,zoom)+.4*fine;
    c=mix(c,mix(vec3(.05,.13,.03),crop,smoothstep(.015,.035,min(q.x,q.y))),farm*step(.22,a1.y));

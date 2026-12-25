@@ -125,7 +125,7 @@ On the Deck at 1280 × 800 smoothing takes 0.18 ms, and the whole frame went fro
 
 - **Resizing** keeps the light solver, the light, the water with its foam, and every piece in its place, stretched to the new shape. Only targets whose size changed are made again. A change of detail does the same.
 - **Pieces past the rim** are moved by `roam` in [the kernel](../bowl.h). A piece goes over when it hits the edge faster than 1.2 bowl radii a second while thrown, shaken or stirred hard, or when it is held past the rim. It rolls over the top, then drifts outwards on the water. From 17 to 19 doublings the water gives way to space, where nothing slows it. At 1.5 times the half width or height, plus its diameter, the audio thread drops it and the page records one Undo step. **Stray** draws shade, foam and lamp glow round such pieces, only while there are any.
-- **Zoom** counts how often the width of the picture has doubled: 0 is 3 metres, 21 a planet. Pieces and rim never move. [Terrain and Nation](../shore-shading.js) lay out the ground in place of **Land** and **Strand**, only while the zoom moves: the ground in one frame, its light in the next. **Land** is kept and blends over in the first 1.2. Noise is kept by its true size, so it shrinks as the picture widens and larger shapes come in behind it. Boulders, parasols, palms, huts and towns each have a size in metres and show while they span a readable number of pixels. The rim turns from wood to reef, wooded hills and a snowy range.
+- **Zoom** counts how often the width of the picture has doubled: 0 is 3 metres, 21 a planet. Pieces and rim never move. [Terrain and Nation](../shore-shading.js) lay out the ground in place of **Land** and **Strand**, only while the zoom moves: the ground in one frame, its light in the next. **Land** is kept and blends over in the first 1.2. What lies where is fixed in the world and made at the scale of how far out it lies (`reach`), so a zoom step never reshapes it: land draws together and goes under the rim, larger shapes come in from the edges. Boulders, parasols, palms, huts and towns each have a size in metres and show while they span a readable number of pixels. The rim turns from wood to reef, wooded hills and a snowy range.
 - **The camera** draws back .16 once the picture widens (`restingPull`) and up to .15 more while the zoom moves: .35 s going out, 1.1 s settling. The ground is laid at half size while it moves, sharp when it slows, and once more when the camera rests. In between, `ashore` finds the laid ground under the camera of the moment, so settling lays nothing.
 - **Tall ground** is a height map seen along the eye: Nation steps down through Terrain (`steep`, up to 40 steps and 6 halvings) and takes what it meets first. Heights lean 3 times as far as the pool's perspective, always away from the pool. `hang` hollows walls out under their tops. The Lagoon lights a wall from the nearest part of the pool.
 
@@ -134,9 +134,9 @@ On the Deck at 1280 × 800 smoothing takes 0.18 ms, and the whole frame went fro
   | 2.4–4.2 | Skate park, true size: pool, quarter pipe, steps, ledges, rail, lamps |
   | 3.7–8.5 | Roof of a skyscraper: the deck grows out from the rim, then its edge comes in |
   | 4.3–10.5 | City below: streets, squares, towers, a ring road on pillars |
-  | 8.2–11 | Cliffs with overhangs, on some sides |
+  | 8.2–11 | One cliff with overhangs, on one side |
   | 9–11.8 | Fields |
-  | 11.2–14 | Mountains, on some sides |
+  | 11.2–14 | One long coast, one mountain wall |
   | 13.4–17.9 | Open sea, tall waves |
 
   The city is drawn as from 330 metres per half pool further off (`fallen1`), and its heights are flattened to match, so it holds still under the roof and grows true as the eye climbs.
