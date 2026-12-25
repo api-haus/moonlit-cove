@@ -180,6 +180,8 @@ npm run build
 CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh
 node test_spatial.mjs
 node test_places.mjs
+node test_bird.mjs
+node test_tape.mjs
 node test_seasons.mjs
 python test_radiance.py
 python test_switch.py

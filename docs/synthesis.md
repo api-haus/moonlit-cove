@@ -38,22 +38,53 @@ Each sound keeps its direct stereo image. The [room send](../ambience.h) takes t
 
 Only the pieces, the drops and 5% of the rest enter this space. A bed of water in a 13-second field would turn to noise.
 
+### The tape
+
+[`cassette.h`](../cassette.h) is the last stage. It works like a worn cassette that softens as one falls asleep. It remembers how loud it has been over some ten seconds and presses down what stands out from that, a knock or a swell. It rounds off loud treble only, so fine detail stays. The whole sinks by 3 dB at first and 11 dB in the end. Peace brings that on over some fifteen minutes, and so does going far out. A hand on the bowl undoes it in some seconds. There is no wow and no hiss. `test_tape.mjs` checks it.
+
+### The 67 bird
+
+[`bird.h`](../bird.h) is kind 26. It has the slimes' throat, naps and shyness, and two words of its own: a round quack that ends in a coo close by, two breaths through feathers from afar. The page asks for the rest with `{bird:[id, what, strength, seconds]}`. Strength is 0–1, seconds 0 takes the usual length.
+
+| What | | Sounds like |
+|---|---|---|
+| 0 | flap | Two or three soft strokes |
+| 1 | crackle | Wool on wool with a few round sparks. All but gone from afar |
+| 2 | beam | A hum on one steady pitch that swells and goes. It stays out of the long echo |
+| 3 | wave | One low slow swell |
+| 4 | tongue | A small wet lick, close by only |
+
+All of it is slower and lower with size and zoom. `test_bird.mjs` checks that each sound is there, ends and stays with the water.
+
 ### Places
 
-[`scape.h`](../scape.h) adds what lies around the bowl at each zoom. All of it is synthesised. It joins before the room, and 35% of it goes to the open space, less as that grows.
+[`scape.h`](../scape.h) adds what lies around the bowl at each zoom. All of it is synthesised. It joins before the room, and 35% of it goes to the open space, less as that grows. It is there to fall asleep to, which sets four rules:
+
+- **Air is broad and dark.** Pink noise under two soft low-passes. White noise through a resonator is sand in the ear, and a narrow band growls.
+- **Only loudness moves, over seconds.** A band that slides up and down sounds like an engine or a siren. Changes from 3 to 150 times a second sound like scratching.
+- **No held note.** The open space rings for up to 18 s and runs repeated notes together into a horn. Birds, crickets and bells send it 8% of what the air does, the drone sends nothing, and satellites have no pitch.
+- **What is close stays behind.** `remote()` in [`vast.h`](../vast.h) goes from 0 at zoom 1 to 1 at 3.4. By then the balls' own small touches, which would rattle like a motor, drops, foam, the purr in the surf and the voices of slimes have all but gone. Aimed hits still carry. The surf falls back over land and above the air (`inland`), and the drone recedes.
 
 | Place | Zoom | What sounds |
 | --- | --- | --- |
-| Leaves | 0–4.2, 8.6–12.8 | Two noise bands per side, moved by gusts. Birds by day. Three crickets and an owl by night |
-| Wind | 0–17.6 | Wide noise band at 150–370 Hz, strongest over the roof and along cliffs |
-| Skate park | 2–4.6 | Wheels over slab joints, a board set down, on the side where the park is drawn |
-| City | 4.2–10.4 | Street bed, passing cars, a far train, a clock tower |
-| Fields | 8.8–12.4 | Herd bells |
-| Heights | 10.8–14.4 | Higher wind, higher bells |
-| Open sea | 12.8–18.2 | Two swells of 11.5 s out of step, foam, a buoy |
-| Orbit | 16.8–21 | Deep bed. Satellites: three beeps and a rest as long, panned along their flight |
+| Leaves | 0–4.4 | Three willows, one to each side and one overhead, over a dark breath of wind. Gusts of 3–8 s, each side its own. A few quick bird notes by day. By night crickets, each chirp from another one |
+| Wind | 2.6–15.4 | Steady colour, slow swells |
+| Skate park | 2–4.8 | Somebody rolls past, on the side where the park is drawn. Fewer at night |
+| City | 4.4–10.4 | Street bed, passing cars, now and then a far train |
+| Fields | 8.6–12.8 | Meadow grass, the birds and crickets again, sheep bells by day |
+| Heights | 10.8–15 | More wind, bells |
+| Open sea | 12.8–18.6 | A swell of 10–15 s to each side: it heaves up, then draws back with a long sigh |
+| Orbit | 16.6–21 | Dark bed. Satellites: three dark swells and a rest as long, in step with their lamp, panned along their flight |
 
-No note glides. `test_places.mjs` keeps every place no more than 2 dB above the water, and limits its rise to 14 dB in 20 ms.
+[`leaves.h`](../leaves.h) is the willow canopy of Stampede's short "The Latch", reduced for the callback. Every touch is one of eight leaves or four grasses with a length, a fold and a roughness: it presses, slides and lets go at the tip in a tenth to half a second, 80 a second at most over a tree in a gust. What is stirred goes on brushing for a second or so. It lies under the wind and is heard some way off, so little is left above 2 kHz. A little of it stays with the city and the heights.
+
+`test_places.mjs` keeps every width within 3 dB of the bowl, its rise within 8 dB in 20 ms, and beyond zoom 3 limits what lies above 2 kHz and how long one pitch may stand out. It cannot say that a sound is calm. Listen as well:
+
+```sh
+node hear.mjs .scratch/3d-current/check.wasm /tmp/places.wav 10 0,3.3,5,7,10.5,15.5,20.5 night   # ten seconds of each zoom
+WITHOUT=balls node hear.mjs ...                                                                   # the same less one layer
+python film.py /tmp/way-out.mp4 --sky day                                                         # a minute from the bowl to space, picture and sound
+```
 
 ### Sound controls
 
