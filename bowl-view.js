@@ -784,12 +784,12 @@ async function createBowlView(canvas){
   const lapse=dt1||1/60;
   if(step1){params.zoom=Math.abs(step1)<.004||still||laidFrom===undefined?goal1:params.zoom+step1*(1-Math.exp(-lapse/.3));wide=false}
   // Zooming draws the camera back; let go, it slowly settles round the pool.
-  const rush=far&&!still?Math.min(1,Math.abs(step1)*2):0;
+  const rush=far&&!still?Math.min(1,Math.max(Math.abs(step1)*2,light.roll||0)):0;
   away+=(rush-away)*(1-Math.exp(-lapse/(rush>away?.35:1.1)));if(still||!rush&&away<.004)away=0;
   const pull=restingPull(params.zoom)+.15*away;
   // Going out, the ground is laid anew. Coming back it is all there already, so
   // it is only laid once more, sharp, when the camera stands still.
-  const swift=!still&&(Math.abs(step1)>.04||pull>params.pull+1e-3);
+  const swift=!still&&(Math.abs(step1)>.04||light.roll>.05||pull>params.pull+1e-3);
   if(pull>params.pull+1e-5||planned&&!swift&&(planned!==shore1[0]||pull===params.pull&&planned.from!==params.camera))wide=false;
   if(pull!==params.pull){
    params.pull=pull;params.third=params.half1=-1;

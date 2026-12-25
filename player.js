@@ -35,7 +35,7 @@ function season(){
  return felt
 }
 const bowlLight=()=>({season:season(),night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
- thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,snow:world.snow/100,fairy:world.fairy/100,flyers:world.flyers/100,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
+ thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,snow:world.snow/100,fairy:world.fairy/100,flyers:world.flyers/100,roll:controls.way.rolling,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
  clearTimeout(blackTimer);
@@ -279,7 +279,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(document.body.classList.contains('bare'))bare(false);else if(controls.open)controls.show(null);else if(!sandbox.back())end()}
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();play()}
 });
-for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,reveal,{passive:true});
+for(const event of ['pointermove','pointerdown','keydown','focusin','wheel'])document.addEventListener(event,reveal,{passive:true});
 function visibility(){
  if(document.hidden){
   restorePicture=visualsOn;
@@ -290,7 +290,7 @@ function visibility(){
  }
 }
 document.addEventListener('visibilitychange',visibility);
-window.addEventListener('pagehide',()=>{while(sandbox.back());if(bowlTimer)saveBowl();if(session)finish(session)});
+window.addEventListener('pagehide',()=>{explored(controls.way.far);while(sandbox.back());if(bowlTimer)saveBowl();if(session)finish(session)});
 
 // ---- The bowl
 let scene,preparing,broken=false,frame=0;
@@ -333,7 +333,7 @@ const toys=createToybox({send,day(){const o=occasionBy.get(world.season);return 
  if(toys.size!==world.count)controls.set('count',toys.size,true);
  sandbox.refresh();wakeBowl();keepBowl()
 }});
-const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,changed(key,value){
+const controls=createControls({rail:id('rail'),panel:id('panel'),side:document.querySelector('main'),toggled:reveal,explored,changed(key,value){
  if(key==='count'){if(session){toys.fill(value,sandbox.anywhere);toys.dress(season())}}
  else if(key==='magnets'){if(session)toys.magnetise(value/100)}
  else if(key==='level'){if(mode==='live')session.output.gain.setTargetAtTime(gain(),session.ctx.currentTime,.09)}
@@ -381,7 +381,17 @@ function welcome(){
  sandbox.tell('Tap a ball to change it. Pull new ones up from the tray.');
  return true
 }
-for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
+// How far out one has been is kept twice, and outlives putting all else back.
+function explored(far){
+ shelf.set('way',Math.max(far,shelf.get('way')??0));
+ keepsake.set('way',shelf.get('way')??far);
+ // Chromium decides by itself. Firefox would ask.
+ if(navigator.userAgentData)navigator.storage?.persist?.().catch(()=>{})
+}
+const outmost=shelf.get('way')??0;
+controls.way.know(outmost);
+keepsake.get('way').then(far=>{if(far>outmost){controls.way.know(far);explored(far)}});
+for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,key==='scale'?Math.min(value,outmost):value);
 const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...whole(piece),x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
 const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell,deal:()=>toys.deal()});
 

@@ -4,6 +4,7 @@
 //   bar   a slider as tall as a finger, dragged anywhere along it
 //   hue   the same, over a rainbow
 //   chips one choice out of a few
+//   way   down the side of the screen, see way.js
 // `when` names a control that must be above zero for this one to be heard.
 const signed=unit=>v=>(v>0?'+':'')+v+unit,share=v=>v+'%';
 const topics=[
@@ -24,7 +25,7 @@ function vista(v){
 const dials=[
  {topic:'Bowl',id:'count',name:'Balls',min:0,max:96,value:bowlful(),show:String},
  {topic:'Bowl',id:'girth',name:'Ball size',min:40,max:220,value:100,show:share},
- {topic:'Bowl',id:'scale',name:'Zoom out',min:0,max:210,value:0,show:v=>vista(v).name},
+ {topic:'Bowl',id:'scale',kind:'way',name:'Zoom out',min:0,max:210,value:0,marks:vistas,show:v=>vista(v).name},
  {topic:'Bowl',id:'magnets',name:'Magnets',min:0,max:100,value:42,show:share},
  {topic:'Water',id:'hue',kind:'hue',name:'Colour',min:-180,max:180,value:0,show:v=>v?signed('°')(v):'Azure'},
  {topic:'Water',id:'viscosity',name:'Thickness',min:55,max:230,value:100,show:share},
@@ -99,7 +100,7 @@ function createChips({id,name,options,value,change}){
  return {row,set}
 }
 // Panels, one per topic, and the rail that opens them.
-function createControls({rail,panel,changed,toggled}){
+function createControls({rail,panel,side,changed,toggled,explored}){
  const parts={},sections={};
  let open=null;
  const title=make('h2'),body=make('div',{class:'body'});
@@ -112,13 +113,14 @@ function createControls({rail,panel,changed,toggled}){
  const dependents=id=>{for(const c of dials)if(c.when===id)parts[c.id].row.hidden=!world[id]};
  const turn=(id,v)=>{world[id]=v;dependents(id);changed(id,v)};
  for(const c of dials){
-  const part=parts[c.id]=(c.kind==='chips'?createChips:createBar)({...c,change:v=>turn(c.id,v)});
+  const part=parts[c.id]=({chips:createChips,way:createWay}[c.kind]||createBar)({...c,explored,change:v=>turn(c.id,v)});
   if(c.kind==='chips')sections[c.topic].append(make('h3',{},c.name));
-  sections[c.topic].append(part.row)
+  (c.kind==='way'?side:sections[c.topic]).append(part.row)
  }
  for(const c of dials)dependents(c.id);
  const api={
   section:name=>sections[name],
+  way:parts.scale,
   get open(){return open},
   show(name){
    if(name===open)return;

@@ -102,6 +102,15 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - **[Air](../air.js)** lies under those sheets, over the pool only, and thins by a fixed scale height, so at every zoom feet are drowned and heads stand clear. Heights come from the map the suds use. Light is thrown to the eye by [the fit of Jendersie and d'Eon](https://research.nvidia.com/labs/rtr/approximate-mie/) to Mie scattering in water drops: 20 micrometres near by, 5 from the sky, then partly the blue of clear air.
 - **[Vapor](../vapor.js)** runs past zoom 13.5: velocity, depth and spin on a grid 352 cells long, two short steps a frame at half of real time. Three banks well up, a draught carries each over the rim, eddies curl it, pieces part it, and outside it rushes away, falls down the picture and comes apart into wisps. It is seen as clouds through seven levels at a third of the resolution: lumps on broad billows, a lifted dark base, shade from the side of the lamp, and a shadow on what lies below.
 - **Gloom** (in [air.js](../air.js)) comes in between zoom 5 and 11, at a sixth of the resolution, every other frame. Each piece is a ball drawn over all it may darken, at the height the map gives. One channel keeps the least light any ball lets through from sun or moon, held low, with a penumbra that widens on the way. The other multiplies up the sky each ball hides, most at its foot. Clouds and vapor read it.
+- **The way out** ([`way.js`](../way.js)) is the zoom as a slider that ends where one has been.
+
+| Input | In known parts | Beyond |
+| --- | --- | --- |
+| Wheel notch | 2 of 210 | .25, stored |
+| Two fingers, twice as wide | 36 | 2.1, the most that is stored |
+| Slider | Anywhere, at once | Stops at the edge |
+
+  The store is let out at up to .7 a second, so the whole way takes 300 s or more. While it runs the view draws back as with any zoom, and the ground is laid at half size. How far one has been is kept in local storage and in IndexedDB. The greater one counts, and putting everything back leaves it.
 - **Pixels** follow the GPU clock (`createMeter`): 1.1 million to begin with, then as many as fit in 2.2 ms, or 5 ms on High, up to the size of the screen. A browser that does not share the clock stays at 1.1 million. The canvas has the pixels of the screen, up to four for each of the scene.
 - **Edges**: `smooth` follows each stair to its ends and moves the colour across by as much as the edge lies there. `enlarge` then fits a smaller scene to the canvas with twelve texels under a cubic kernel turned along the edge. Neither looks at earlier frames, so nothing ghosts.
 

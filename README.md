@@ -28,7 +28,8 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 | **Scoop**, then sweep | Take balls out |
 | **Tools** | Slide the drawer out of the tray, pick a tool and hold it over the water. Push the drawer in to put the tool away |
 | Tap a ball | Name it, dress it in up to six **Layers** of patterns and stickers, each in any colours and on any part, or change its size, material, gem, colour, glowing mark, weight, bounce, note or magnet, hold it still, copy it, or do the same to all like it or to every ball |
-| Scroll, pinch, press `-` and `+`, or drag **Zoom out** under **Bowl** | Widen the picture, from a fishing hole to a planet, past a skate park, a ring road, cliffs, a tiny city, fields, mountains and tall seas. The view draws back while you zoom and settles when you stop. The balls stay where they are and come to look and sound enormous |
+| Scroll, pinch, press `-` and `+`, or drag the slider on the left | Widen the picture, from a fishing hole to a planet, past a skate park, a ring road, cliffs, a tiny city, fields, mountains and tall seas. The view draws back while you zoom and settles when you stop. The balls stay where they are and come to look and sound enormous |
+| Scroll on past the ring on the slider | Go where you have not been yet. All the way to space takes about five minutes. What you have seen stays open, also next time |
 | Scroll over the chosen ball, or pull its ring | Resize it |
 | **Shake**, **New**, **Undo** | Rattle the bowl, deal another, take back the last thing |
 

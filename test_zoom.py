@@ -18,21 +18,48 @@ with sync_playwright() as pw:
     at = lambda: page.evaluate('world.scale')
     assert at() == 0
     size = page.evaluate('toys.size')
+    far = lambda: page.evaluate('controls.way.far')
+    page.mouse.move(8, 380)
+    # Where nobody has been, a notch opens a little at once and glides on. A
+    # storm of them goes no faster than five minutes for the whole way.
+    page.mouse.wheel(0, 100)
+    page.wait_for_function('controls.way.far>.2')
+    page.wait_for_function('!controls.way.rolling')
+    assert .2 < far() < .3 and abs(at()-far()) < .06, (at(), far())
+    began, clock = far(), page.evaluate('performance.now()')
+    for _ in range(12):
+        for _ in range(8): page.mouse.wheel(0, 100)
+        page.wait_for_timeout(250)
+    pace = (far()-began)/(page.evaluate('performance.now()')-clock)*1000
+    assert .4 < pace <= .71, pace
+    page.wait_for_function('!controls.way.rolling')
+    # The slider stops at the edge of what is known.
+    way = page.locator('#way').bounding_box()
+    tap = lambda v: page.mouse.click(way['x']+29, way['y']+16+(way['height']-32)*v/210)
+    tap(200)
+    assert abs(at()-far()) < .06
+    page.evaluate('controls.way.know(150)')
+    tap(150); assert at() == 150
+    tap(75); assert abs(at()-75) < 1, at()
+    tap(1); assert at() == 0
+    # In known parts it goes as fast as ever.
     page.mouse.move(8, 380)
     for _ in range(30): page.mouse.wheel(0, 100)
     assert at() == 60, at()
-    for _ in range(80): page.mouse.wheel(0, 100)
-    assert at() == 210, at()
-    page.wait_for_timeout(1500)
-    assert page.evaluate('toys.size') == size
     page.keyboard.press('+')
-    assert at() == 205, at()
+    assert at() == 55, at()
     page.evaluate("""()=>{
      const touch=(type,xs)=>document.querySelector('#lagoon').dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,
       touches:xs.map((x,i)=>new Touch({identifier:i,target:document.querySelector('#lagoon'),clientX:x,clientY:300}))}));
      touch('touchstart',[400,600]);touch('touchmove',[300,700]);touch('touchend',[]);
     }""")
-    assert at() == 169, at()
+    assert at() == 19, at()
+    assert page.evaluate('toys.size') == size
+    # It is remembered, also when one of the two places that keep it is lost,
+    # and when all is put back.
+    page.evaluate("async()=>{explored(150);await keepsake.set('way',150);localStorage.removeItem('cove-way');forget();controls.reset()}")
+    kept = page.evaluate("keepsake.get('way')")
+    assert kept == 150 and far() == 150, (kept, far())
     page.evaluate("controls.set('scale',0)")
     page.wait_for_timeout(6000)
     # The camera draws back while the wheel turns, then settles about the pool.
@@ -65,6 +92,8 @@ with sync_playwright() as pw:
     assert fast[0] == 8e6 and fast[1] == 2, sizes
     assert 1.6e6 < middling[0] <= 2e6 and middling[1] <= 3, sizes
     assert slow == [1e6, 1] and silent == [1e6, 1], sizes
+    page.reload()
+    assert far() == 150 and at() <= 150, (at(), far())
     assert not errors, errors
-    print('Wheel, keys, pinch and dial passed')
+    print('Wheel, keys, pinch, the way out and pixels passed')
     browser.close()

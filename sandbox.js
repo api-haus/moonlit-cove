@@ -167,12 +167,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,pointer);
  window.addEventListener('blur',()=>release());
  // The picture takes in more or less of the world. The balls stay as they are.
- let wide1=0;
- function widen(by){
-  wide1=Math.max(0,Math.min(210,(Math.abs(wide1-world.scale)<1?wide1:world.scale)+by));
-  const next=Math.round(wide1);
-  if(next!==world.scale)controls.set('scale',next)
- }
+ const widen=controls.way.roll;
  // Two fingers pinch it.
  let apart=0;
  const spread=({touches:[a,b]})=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
@@ -192,7 +187,7 @@ function createSandbox({host,water,toys,controls,playing,keep}){
  });
  // A wheel zooms. Over the picked ball it blows it up or lets it down.
  document.addEventListener('wheel',event=>{
-  if(!playing()||event.ctrlKey||event.target.closest('.ui,#action'))return;
+  if(!playing()||event.ctrlKey||event.target.closest('.ui:not(#way),#action'))return;
   event.preventDefault();
   const [x,y]=water.point(event),id=picked;
   if(id===null||water.pick(x,y)!==id){widen(event.deltaY*(event.deltaMode?.4:.02));return}

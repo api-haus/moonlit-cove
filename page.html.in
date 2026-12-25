@@ -70,14 +70,26 @@ svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:
 .ui h3{margin:14px 2px 7px;font-size:13px;font-weight:600;color:#a9b4dc}
 #rail,#tray,#panel,#card{position:absolute;background:#0b1030f2;border:1px solid #8c9cff2e;border-radius:24px;box-shadow:0 12px 50px #0009}
 /* While a hand is in the water, the tools step aside. */
-.playing.handling :is(#rail,#quick,#tray,#panel,#card,#action){opacity:.16;pointer-events:none}
+.playing.handling :is(#rail,#quick,#way,#tray,#panel,#card,#action){opacity:.16;pointer-events:none}
 #rail{z-index:3;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:grid;gap:4px;padding:6px}
 #rail button{width:62px;height:58px;align-content:center;gap:3px}
 #rail span,#tray span{font-size:12px;line-height:1.1;font-weight:550}
 body:not(.playing) #rail{opacity:.72}body:not(.playing) #rail:is(:hover,:focus-within),body:not(.playing) #rail:has([aria-expanded=true]){opacity:1}
 #quick{position:absolute;z-index:3;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 72px);width:58px;padding:6px;display:grid;gap:4px;background:#0b1030f2;border:1px solid #8c9cff2e;border-radius:20px}
 #quick button{width:44px;height:44px}#quick svg{width:24px;height:24px}
-body:not(.playing) #quick{display:none}
+body:not(.playing) :is(#quick,#way){display:none}
+/* The way out, from the pool at the top down to space. */
+#way{position:absolute;z-index:2;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 190px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 98px);width:58px;touch-action:none;cursor:pointer;outline:none;--span:calc(100% - 32px)}
+#way::before,#way .known{content:"";position:absolute;left:27px;top:16px;width:4px;border-radius:4px}
+#way::before{height:var(--span);background:repeating-linear-gradient(#dfe6ff99 0 2px,#0a0f2c80 2px 9px);box-shadow:0 0 0 1px #0a0f2c4d}
+#way .known{height:calc(var(--span)*var(--far));background:linear-gradient(#ffcf8a,#8a7bff);box-shadow:0 0 0 1px #0a0f2c80}
+#way .mark,#way .edge,#way b{position:absolute;left:29px;border-radius:50%;transform:translate(-50%,-50%)}
+#way .mark{top:calc(16px + var(--span)*var(--v));width:8px;height:8px;background:#fff8ea;box-shadow:0 0 0 1.5px #0a0f2c99}
+#way .edge{top:calc(16px + var(--span)*var(--far));width:16px;height:16px;border:2px solid #cfc6ff;background:#0a0f2c99;box-shadow:0 0 14px #a99cff}
+#way b{top:calc(16px + var(--span)*var(--at));width:22px;height:22px;background:var(--gold);border:3px solid #0a0f2c;box-shadow:0 0 12px #ffcf8a66;transition:scale .15s}
+#way:is(:hover,.held) b{scale:1.2}#way:focus-visible b{outline:2px solid var(--gold);outline-offset:2px}
+#way output{position:absolute;left:32px;top:50%;translate:0 -50%;white-space:nowrap;font-size:14px;font-weight:600;color:#fff8ea;text-shadow:0 1px 2px #050a1ce6,0 0 12px #050a1cb3;opacity:0;transition:opacity .25s;pointer-events:none}
+#way:is(:hover,.held,:focus-visible) output{opacity:1}
 .bare .slash,.bare #lights{display:none}
 /* Bare water. What brought the tools down stays, faintly, to bring them back. */
 .playing.bare main>:not(#quick,#error){opacity:0;pointer-events:none}
@@ -174,6 +186,7 @@ body:not(.playing) #tray{display:none}
 .playing #action .glow{display:none}
 .playing #action .ink{inset:50% auto auto 50%;margin:calc(var(--mark)/-2);opacity:1!important}
 @media (max-width:900px){
+ #way{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 158px)}
  #tray{flex-wrap:wrap;justify-content:space-between;width:calc(100vw - 20px)}
  #tray .toys{order:-1;width:100%;border:0;padding:0}
  #tray .group button{min-width:min(60px,14.4vw);height:54px}
@@ -186,7 +199,7 @@ body:not(.playing) #tray{display:none}
  #card{left:10px!important;right:10px;top:auto!important;bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-height:48dvh}
  .editing #tray{display:none}
 }
-@media (max-height:560px){#tray .kit button{height:36px;min-width:52px}#tray .kit span{display:none}#say,#wait{bottom:144px}.tooled :is(#say,#wait){bottom:190px}#rail button{height:48px}#tray button{height:56px}#tray .toys .face{width:34px;height:34px}}
+@media (max-height:560px){#way{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 126px)}#tray .kit button{height:36px;min-width:52px}#tray .kit span{display:none}#say,#wait{bottom:144px}.tooled :is(#say,#wait){bottom:190px}#rail button{height:48px}#tray button{height:56px}#tray .toys .face{width:34px;height:34px}}
 .blackout *{transition:none!important;animation:none!important}
 .blackout #sea,.blackout main{visibility:hidden}
 </style>
