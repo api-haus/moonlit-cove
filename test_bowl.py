@@ -107,6 +107,10 @@ def desktop(b,url):
     p.click('#card >> text=Every ball');p.click('#card .dots [aria-label="#ffd21f"]');check('every ball at once',p.evaluate("toys.all().every(id=>toys.get(id).tint===0xffd21f)"));p.wait_for_timeout(300)
     p.keyboard.press('Control+z');check('undo restores each colour',p.evaluate("new Set(toys.all().map(id=>toys.get(id).tint)).size")==2)
     k=size();p.click('#card >> text=This ball');p.click('#card [aria-label="Copy"]');p.wait_for_timeout(200);check('copy',size()==k+1);p.click('#card [aria-label="Take out"]');p.wait_for_timeout(200);check('take out',size()==k and not p.is_visible('#card'))
+    # What was changed by hand is kept, and comes back.
+    kept=p.evaluate("shelf.get('touched').map(one=>[one.piece.tint,one.picture.length>99])");check('changed pieces are kept with a picture',len(kept)>=1 and kept[0][1],kept)
+    k=size();p.click('#rail [data-topic=Yours]');p.click('.album button >> nth=0');p.wait_for_timeout(200)
+    check('a kept piece comes back',size()==k+1 and p.evaluate("essence(toys.get(toys.all().at(-1)))===essence(shelf.get('touched')[0].piece)"));p.keyboard.press('Control+z');p.wait_for_timeout(200)
     # panels
     p.click('#rail [data-topic=Bowl]')
     for name,count in [('Pebbles',96),('A handful',12)]:

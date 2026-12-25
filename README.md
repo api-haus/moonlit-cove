@@ -33,7 +33,7 @@ Tap **Play** and the cove opens into a wooden pool of balls in a tropical lagoon
 
 The two small buttons under **Pause** clear the controls off the water, and put the lights out until the next press.
 
-The five buttons at the side open **Bowl**, **Water**, **Light**, **Sound** and **Rest**. Drag anywhere on a bar to set it and double-click to put it back. **Bowl** has six ready-made bowls. The bowl and the settings stay on your device for the next visit. `Ctrl`/`⌘` + `Z` undoes, `Delete` takes out the chosen ball and `Escape` puts the tool down.
+The buttons at the side open **Bowl**, **Yours**, **Water**, **Light**, **Sound**, **Year** and **Rest**. **Yours** appears once you have changed a piece. It keeps the last 120 you changed by hand, each with its picture, on your device. Tap one to put a copy in the bowl. Drag anywhere on a bar to set it and double-click to put it back. **Bowl** has six ready-made bowls. The bowl and the settings stay on your device for the next visit. `Ctrl`/`⌘` + `Z` undoes, `Delete` takes out the chosen ball and `Escape` puts the tool down.
 
 The scene needs WebGL2. Without it the sound still plays over the cove.
 
@@ -58,7 +58,7 @@ The cove follows the calendar. Each feast gathers for weeks, stands at its heigh
 
 **Fluff** comes in five skins: sugar cushion, bunny, lop-ear, cub and starfluff. Each is a soft cushion with a slime's face, and some have one ear up and one down. About one ball in ten is fluff. Tap one to change its skin. Its hair stands up when it is knocked, starfluff glows, and most doze off at night.
 
-About three pieces in ten wear colours that are not their own, all year round. Most of those are LGBTQIA+ flags: Rainbow, Progress, Transgender, Lesbian, Gay men’s, Bisexual, Pansexual, Nonbinary, Asexual, Aromantic, Aroace, Intersex, Genderqueer, Genderfluid, Agender, Bigender, Demisexual, Polysexual and Omnisexual. The rest are Sunset, Sherbet, Aurora, Lagoon, Forest and Embers. A piece wears them blended, striped, swirled or as stickers, and its card names the flag. Choose any under **Flags and colours**. Moai, carved lanterns, tombstones and small living things never wear one by themselves, only when somebody paints them.
+About three pieces in ten wear colours that are not their own, all year round. Most of those are LGBTQIA+ flags: Rainbow, Progress, Transgender, Lesbian, Gay men’s, Bisexual, Pansexual, Nonbinary, Asexual, Aromantic, Aroace, Intersex, Genderqueer, Genderfluid, Agender, Bigender, Demisexual, Polysexual and Omnisexual. The rest are Sunset, Sherbet, Aurora, Lagoon, Forest and Embers. A piece wears them blended, striped, swirled or as stickers, and its card names the flag. Choose any under **Flags and colours**. The cove uses every colour and every pattern, identity flags among them, on everything it deals but tombstones, which only you can paint.
 
 Things fly by, and which ones depends on how wide the picture is: snowflakes, raindrops, leaves, birds, planes, then saucers. They bump into the pieces, and slimes swallow them. **Light → Things that fly by** sets how many. Slimes also purr: softly to themselves now and then, with a coo or a slow sigh as they go over the rim, and a hum when they swallow something. They never get louder or sudden, so they suit falling asleep. Some slimes sleep, with a bubble at the nose, and murmur like sleepy birds as they breathe; a touch wakes them for a moment. The bigger the slime and the further out you zoom, the lower and slower it murmurs. **Sound → Slime voices** sets how loud.
 

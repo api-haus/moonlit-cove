@@ -44,7 +44,8 @@ const bowls=[
  {name:'Pebbles',kinds:[4,3,6],deal:{count:96,spread:.35,magnets:.1}},
  {name:'A handful',kinds:[3,9,5],deal:{count:12,spread:1.4,magnets:.2}}
 ];
-function createSandbox({host,water,toys,controls,playing}){
+// keep(piece, picture) hears of every piece somebody has changed, once done.
+function createSandbox({host,water,toys,controls,playing,keep}){
  let tool='hand',press=null,picked=null,scope='one',quiet;
  const anyKind=(rare=Math.random())=>rare<.065?slimeKind:rare<.155?glowKind:rare<.205?lampKind:Math.random()*10|0;
  const tray=host.querySelector('#tray'),card=host.querySelector('#card'),ring=host.querySelector('#ring'),say=host.querySelector('#say');
@@ -297,7 +298,9 @@ function createSandbox({host,water,toys,controls,playing}){
   if(picked===null)return;
   const p=toys.get(picked);
   if(!p){pick(null);return}
-  heading.textContent=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;
+  sitting.piece=p;
+  if(essence(p)!==sitting.was)sitting.due=performance.now()+150;
+  heading.textContent=nameOf(p);
   const worn=schemeOf(p);if(worn>=0)heading.append(make('small',{},schemes[worn].name));ways.hidden=worn<0;
   for(const [kind,tiles] of skins)tiles.hidden=p.kind!==kind;hatted.hidden=hats.hidden=haired.hidden=cuts.hidden=p.kind!==slimeKind;iced.hidden=ices.hidden=[slimeKind,soapKind,fluffKind].includes(p.kind);
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
@@ -309,6 +312,8 @@ function createSandbox({host,water,toys,controls,playing}){
   if(id===picked)return;
   const was=picked;
   picked=id;
+  if(sitting&&essence(sitting.piece)!==sitting.was)keep({...sitting.piece,still:0,born:null},sitting.picture);
+  sitting=id===null?null:{was:essence(toys.get(id)),picture:''};
   ring.hidden=card.hidden=id===null;
   host.classList.toggle('editing',id!==null);
   if(id===null){if(was!==null)controls.toggled?.();return}
@@ -322,6 +327,8 @@ function createSandbox({host,water,toys,controls,playing}){
  // The card sits beside the ball, on the roomier side, and moves over only
  // when the ball grows or drifts under it. Narrow screens dock it below.
  let seat=null;
+ // The piece as it was when the card opened, as it is, and its picture.
+ let sitting=null;
  function makeRoom([x,y,r]){
   if(innerWidth<=640){card.style.left=card.style.top='';return}
   if(seat&&(x+r+20<seat.left||x-r-20>seat.left+seat.width))return;
@@ -337,6 +344,7 @@ function createSandbox({host,water,toys,controls,playing}){
   if(picked===null)return;
   const spot=water.locate(picked);
   if(!spot)return;
+  if(sitting.due<performance.now()){sitting.due=Infinity;sitting.picture=water.picture(spot)}
   const [x,y,r]=spot;
   if(!knob.pull)makeRoom(spot);
   ring.style.transform=`translate(${x}px,${y}px)`;

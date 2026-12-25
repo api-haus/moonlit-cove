@@ -65,6 +65,8 @@ with sync_playwright() as pw:
         # Pictures of the balls come from the same renderer.
         assert page.evaluate("[...document.querySelectorAll('#tray canvas')].every(c=>c.getContext('2d').getImageData(56,56,1,1).data[3]===255)")
         # Pausing and playing again keeps the renderer.
+        # The controls may have faded while the bowl was made.
+        page.mouse.move(195,400);page.wait_for_function("!document.body.classList.contains('quiet')")
         page.tap('#action')
         page.wait_for_function("audio.state==='suspended'")
         page.tap('#action')

@@ -138,13 +138,11 @@ function flagSheet(){
  return [w,h,data]
 }
 // Which one a piece wears, or -1, and how. Three in ten do by themselves, and
-// most of those a flag. A piece somebody has painted keeps its paint. Graves,
-// moai and carved lanterns are somebody's heritage, and small animals their own
-// colour: only a person paints those.
-const plainKinds=new Set([tombKind,moaiKind,lanternKind,specimenKind]);
+// most of those a flag. A piece somebody has painted keeps its paint. A flag
+// dealt onto a grave could be read as a threat, so only a person paints those.
 function schemeOf({kind,scheme,tint,look}){
  if(scheme>=0)return scheme;
- if(scheme<-1||tint!=null||plainKinds.has(kind)||(look*.4142136+.53)%1>.3)return -1;
+ if(scheme<-1||tint!=null||kind===tombKind||(look*.4142136+.53)%1>.3)return -1;
  const pick=(look*.7320508+.29)%1;
  return pick<.75?Math.floor(pick/.75*flagCount):flagCount+Math.floor((pick-.75)/.25*(schemes.length-flagCount))
 }

@@ -8,6 +8,7 @@
 const signed=unit=>v=>(v>0?'+':'')+v+unit,share=v=>v+'%';
 const topics=[
  {name:'Bowl',icon:'<path d="M3 11h18c0 5-4 9-9 9s-9-4-9-9Z"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="6" r="3.4"/>'},
+ {name:'Yours',icon:'<path d="M12 20C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 12 19 15 12 20Z"/>'},
  {name:'Water',icon:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/><path d="M9 15a3 3 0 0 0 3 3"/>'},
  {name:'Light',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>'},
  {name:'Sound',icon:'<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>'},

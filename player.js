@@ -284,7 +284,7 @@ function visibility(){
  }
 }
 document.addEventListener('visibilitychange',visibility);
-window.addEventListener('pagehide',()=>{if(bowlTimer)saveBowl();if(session)finish(session)});
+window.addEventListener('pagehide',()=>{while(sandbox.back());if(bowlTimer)saveBowl();if(session)finish(session)});
 
 // ---- The bowl
 let scene,preparing,broken=false,frame=0;
@@ -305,6 +305,14 @@ const water={
  stir(x,y,down){if(down)scene?.touch(...water.within([x,y]));else scene?.touch();send({stir:[x,y,down]})},
  grab(id,x,y){send({grab:[id,x,y]})},
  shake(){scene?.wake();send({shake:1.3})},
+ // What the canvas shows around a spot, right after it was drawn.
+ picture([x,y,r]){
+  if(r<12)return '';
+  const by=lagoon.width/innerWidth,side=2.8*r*by,small=make('canvas',{width:120,height:120}),to=small.getContext('2d');
+  to.imageSmoothingQuality='high';
+  to.drawImage(lagoon,x*by-side/2,y*by-side/2,side,side,0,0,120,120);
+  return small.toDataURL('image/webp',.82)
+ },
  locate(id){
   const spot=scene?.locate(id);
   if(!spot)return null;
@@ -335,7 +343,7 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,
  }
  keepWorld()
 }});
-const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,playing:()=>mode==='live'&&visualsOn});
+const sandbox=window.sandbox=createSandbox({host:document.body,water,toys,controls,playing:()=>mode==='live'&&visualsOn,keep:(...one)=>album.keep(...one)});
 setInterval(()=>{if(session&&mode==='live')toys.dress(season())},36e5);
 const busy=()=>controls.open!==null||sandbox.busy||sandbox.held;
 const stop=make('button',{class:'wide',onclick(){controls.show(null);end()}},'End playback');
@@ -366,6 +374,7 @@ function welcome(){
  return true
 }
 for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
+const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...piece,x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
 const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
 
 // ---- Drawing
