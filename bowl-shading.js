@@ -124,6 +124,8 @@ function bowlShaders(g){
  uniform sampler2D flags;
  // Which colours a piece wears, how, and whether it stands up. See schemes.
  vec4 liveryOf(int i){return texelFetch(pieces,ivec2(i,29),0);}
+ // Whether its colours are those of its flag. One that came with a merge is only on a part.
+ bool waves(vec4 its){return its.x>=0.&&its.y<2.5&&fract(its.w)<.6;}
  vec3 banner(float which,vec2 q,float lod){
   q=clamp(q,0.,1.)*vec2(${flagWide-2*flagEdge}.,${flagTall-2*flagEdge}.)+${flagEdge}.+vec2(mod(which,5.),floor(which/5.))*vec2(${flagWide}.,${flagTall}.);
   return pow(textureLod(flags,q/vec2(textureSize(flags,0)),min(lod,2.7)).rgb,vec3(2.2));
@@ -141,7 +143,7 @@ function bowlShaders(g){
  // The colour piece i shows towards m, a way in the room: what it throws on
  // the water and on its neighbours. Stripe by stripe if it wears any.
  vec3 flown(int i,vec4 its,vec3 m){
-  if(its.x<0.||its.y>2.5)return texelFetch(pieces,ivec2(i,14),0).rgb;
+  if(!waves(its))return texelFetch(pieces,ivec2(i,14),0).rgb;
   vec3 L=vec3(m.x,-m.y,m.z);
   if(its.z<.5){vec4 q=texelFetch(pieces,ivec2(i,3),0);q.xyz=-q.xyz;L=m+2.*cross(q.xyz,cross(q.xyz,m)+q.w*m);}
   return banner(its.x,draped(its.y,L,look(i).x),2.7);
@@ -492,7 +494,7 @@ function bowlShaders(g){
    vec4 prior=texture(irradiance,.5+(sampleAt-f.rg*feedbackAge)/extent);
    vec3 incoming=pow(max(prior.rgb,0.),vec3(.4545))*(feedbackAge>0.?smoothstep(.25,.86,prior.a):0.);
    // Flags throw their light stripe by stripe, and catch the ultraviolet.
-   bool worn1=liveryOf(i).x>=0.&&liveryOf(i).y<2.5;
+   bool worn1=waves(liveryOf(i));
    vec3 thrown1=lamp1||worn1?thrown(i,vec3(delta/r,sqrt(max(.04,1.-dist/(r*r))))*min(1.,1./max(q,.001))):vec3(0),albedo=worn1?pow(thrown1,vec3(.4545)):pigment(i).rgb;
    if(worn1)thrown1=max(mix(vec3(dot(thrown1,vec3(.3,.5,.2))),thrown1,1.3),0.);
    vec3 direct=mix(vec3(.91,.74,.55),vec3(.56,.07,.82),night)*facing*shaft*skylight;
@@ -1265,7 +1267,7 @@ function bowlShaders(g){
  }
  vec4 worn2(vec3 L){
   spotted=L;spottedOn=zone;
-  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,(int(mixed.y)&3)|((int(mixed.y)&8)>>1),(int(mixed.y)&4)>0,fwidth(at.x)):1.;
+  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,(int(mixed.y)&3)|((int(mixed.y)&8)>>1),(int(mixed.y)&4)>0,fwidth(at.x)):zone!=1&&mixed.w>0.&&(int(mixed.y)&4)>0?0.:1.;
   vec4 w=pennant(keep<1.?l:L);w.a*=keep;
   if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}

@@ -166,7 +166,7 @@ function packLayers(list,mix,node,flown,table,i,across){
   at(2*j,...colours.map((_,n)=>packed(colours[n<inks?n:0])),stencil+partBit*part+stuckBit*stuck+spreadBit*spread+pastBit*past+borneBit*borne+ownBit*(own??j));
   at(2*j+1,size,turn*Math.PI/180,x,up);
   // How much of the piece it covers, about.
-  const share=(part===2?.3:1)*(stencil===0?1:stencil<firstEmblem?.55:spread?.35:.15);
+  const share=(borne?mix?.much??1:1)*(part===2?.3:1)*(stencil===0?1:stencil<firstEmblem?.55:spread?.35:.15);
   for(let c=0;c<3;c++){
    let mean=0;for(let n=0;n<inks;n++)mean+=(parseInt(colours[n].slice(1+2*c,3+2*c),16)/255)**2.2/inks;
    light[c]+=(mean-light[c])*(light[3]?share/(share+light[3]*(1-share)):1)

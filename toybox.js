@@ -131,6 +131,8 @@ function createToybox({send,changed,day=()=>today}){
    record(key,()=>put(list));
    changed()
   },
+  // The same to look at, but simpler. No step to take back.
+  tidy(id,patch){reshape([{...known.get(id),...patch}])},
   // patch is an object, or a function of the piece that returns one. stroke:
   // all that key does belongs together, whichever pieces it is done to.
   change(which,patch,key,stroke){

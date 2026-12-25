@@ -29,6 +29,8 @@ function mixOf(p){
 }
 // The colour one shows most of, and two of them mixed like paint that stays
 // bright: the hue goes the short way round.
+// The colour of all that shows on it, mixed.
+const wholeInk=p=>levelsOf(mixOf(p)).filter(m=>!m.wither).reduceRight((ink,m)=>coated1(m)?m.ink:blended(ink,m.ink,m.how==='split'?.5:m.much),inkFor(p));
 const shownInk=p=>{const mix=mixOf(p);return coated1(mix)?mix.ink:inkFor(p)};
 const blended=(a,b,t)=>{
  const [p,q]=[a,b].map(hex=>{
@@ -46,13 +48,13 @@ const blended=(a,b,t)=>{
 // how: 'split' for a half each. ink: a coat of that colour all over instead.
 function married(who,other,{way,came,how,ink}={}){
  // What is worn has one more merge behind it, as one of who stayed or not.
- // Who stays keeps all of it that shows, and the rest of the room is for the other's.
- const old1=baked(mixOf(who),who.look),base=settled(old1),bare=base!==old1,[mine1,its]=[who,other].map(p=>layersOf(p).map((l,i)=>({...l,own:l.own??i}))),mine=mine1.flatMap(l=>!bare||!l.past||l.past===1&&l.borne?[l]:(who.kind===slimeKind?hairOf(who):who.kind in partsOf)&&!l.borne&&l.part!==1?[{...l,part:l.part||2}]:[]).slice(-mostLayers).map(l=>({...l,past:Math.min(mostMerges,(l.past??0)+1)}));
- const layers=[...mine.length<mostLayers?its.slice(mine.length-mostLayers).map(l=>({...l,past:1,borne:1})):[],...mine];
+ who={...who,...tidied(who)};
+ const levels=levelsOf(baked(mixOf(who),who.look)),base=stacked(ink?levels:thinned(levels,who.flown)),[mine,its]=[who,other].map(p=>layersOf(p).map((l,i)=>({...l,own:l.own??i})));
+ const layers=[...its.slice(-5).slice(0,Math.max(0,mostLayers-mine.length)).map(l=>({...l,past:1,borne:1})),...mine.slice(-mostLayers).map(l=>({...l,past:Math.min(mostMerges,(l.past??0)+1)}))];
  const from=[who,other].find(p=>schemeOf(p)>=0),scheme=from?schemeOf(from):-2,flown=from===who?flownBy(Math.min(mostMerges,timesFlown(who.flown)+1),who.flown&4):flownBy(1,true);
  const [one,two]=[who,other].map(p=>p.name||personOf(p)?.name||''),all=who.r**3+other.r**3,share=other.r**3/all;
  const worn=mixOf(other),mix=trimmed({...(coated1(worn)?worn:mixFrom(other)),...ink?{ink}:{},how,much:ink?1:Math.min(.88,Math.max(.12,share)),way,came,
-  seed:Math.random()*997|0,even:0,under:base,within:ink||coated1(worn)?null:worn});
+  seed:Math.random()*1e6|0,even:0,wither:0,under:base,within:ink||coated1(worn)?null:worn});
  impacts.set(mix,performance.now());
  return {r:Math.min(.48,Math.cbrt(all)),weight:(who.weight*who.r**3+other.weight*other.r**3)/all,layers,scheme,flown,mix,
   hat:who.hat<1&&other.hat>=1?other.hat:who.hat,hair:who.hair<6&&other.hair>=6?other.hair:who.hair,name:one&&two?one.slice(0,Math.ceil(one.length/2))+two.slice(Math.floor(two.length/2)).toLowerCase():one||two}
@@ -77,14 +79,9 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
  // How far apart two pixels are on the piece, for patterns met after a branch.
  float apart1=.01;
  vec4 grained(vec2 q,float by){return textureLod(grain,q,max(0.,log2(apart1*by*float(textureSize(grain,0).x))));}
- // Poured over from the top, it runs down in fingers with round ends. Above
- // nothing is where it has got to.
  float poured(vec3 p,int sort){
   if(mixed.w>0.)return brink1+dot(lean1,p-spot1);
-  vec3 l=normalize(p);
-  float many=sort==0?11.:sort==1?9.:6.,f=(atan(l.x,l.z)/6.2832+.5)*many,id=mod(floor(f),many),u=fract(f)-.5;
-  float far1=(sort==2?.3:.62)*((.25+.75*iceChance(id+wish.x,17.))*smoothstep(.46,.14,abs(u))-1.8*u*u);
-  return mixed.y>.97?1.:(2.15*mixed.y-1.2+far1+l.y)*.5;
+  return mixed.y>.97?1.:pouring(p,sort,mixed.y);
  }
  // How high it stands: folds of what was poured, or the drag of a scoop.
  float piled(vec3 p,int sort){

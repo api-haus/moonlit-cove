@@ -786,7 +786,7 @@ async function createBowlView(canvas){
    const over=layersOf(piece),other=mixOf(piece),node=mingler.node(other,piece.look);
    // Its ears come out with the fur, and go in under a coat.
    const pricked=+!!furShown(other);row(34)[k]+=(pricked-row(34)[k])*(memory.fresh[i]?1:1-Math.exp(-dt1/.16));
-   badge.set([scheme,way,stood,over.length+(other?.5:0)],k);
+   badge.set([scheme,way,stood,over.length+(other?piece.flown&4?.75:.5:0)],k);
    if(coated[i]!==over||mixed[i]!==other||noded[i]!==node+128*piece.flown){coated[i]=over;mixed[i]=other;noded[i]=node+128*piece.flown;packLayers(over,other,node,piece.flown,coats,i,crowd);recoat=true}
    if(scheme>=0&&way<3&&!(piece.flown&4))for(let c=0;c<3;c++)shade[k+c]=schemeLight[scheme][c];
    // Fresh paint runs for a few seconds, and so does some of what has just

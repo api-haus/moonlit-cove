@@ -24,25 +24,24 @@ const dwindle=(id,by,{toys,key})=>{
 const entering=id=>unions.has(id),dyeing=new Map(),owes=new Map();let flowing=0,beats=0;
 const painted1=(p,ink)=>{const own=mixOf(p);return coated1(own)?{mix:sameMix(own,{ink})}:{tint:parseInt(ink.slice(1),16)}};
 // Who takes in a colour turns little by little to the one of both.
-function dye(id,ink,weight,beats,toys){
+function dye(id,ink,share,beats,toys){
  const now=shownInk(toys.get(id));
- dyeing.set(id,{now,to:blended(dyeing.get(id)?.to??now,ink,weight/(1+weight)),beat:0,beats})
+ dyeing.set(id,{now,to:blended(dyeing.get(id)?.to??now,ink,share),beat:0,beats})
 }
 const wears=p=>p.hat>=1||hairOf(p)>0;
 function unite(who,other,to,ink,hold){
  const size=other.r/who.r;
  // The larger, the longer it takes.
  unions.set(other.id,{who:who.id,gone:other.id,to,hold,since:performance.now(),soft:alive(who)?1:.6,dons:!wears(who)&&wears(hold.toys.get(who.id)),done:0,beat:0,beats:Math.round(24*Math.max(.7,Math.min(1.5,other.r/.17))),left:other.r**3});
- if(ink)dye(who.id,ink,size**3,unions.get(other.id).beats,hold.toys);else if(coated1(mixOf(hold.toys.get(who.id))))dyeing.delete(who.id);
+ if(ink)dye(who.id,ink,Math.max(.35,size**3/(1+size**3)),unions.get(other.id).beats,hold.toys);else if(coated1(mixOf(hold.toys.get(who.id))))dyeing.delete(who.id);
  flowing||=setInterval(flow,33)
 }
 function flow(){
  const rise=t=>t*t*(3-2*t),into=new Map(),sizes=new Map(),ended=[],spent=[];let hold;
  for(const m of unions.values()){
-  const {toys}=m.hold;
+  const {toys}=hold=m.hold;
   // What is left is a speck. It goes once the picture has caught up.
-  if(m.done===1){if(toys.get(m.gone)){hold=m.hold;if(++m.beat>m.beats+8)spent.push(m.gone)}continue}
-  hold=m.hold;
+  if(m.done===1){if(toys.get(m.gone)){if(++m.beat>m.beats+8)spent.push(m.gone)}continue}
   // Floated away, or taken by another tool.
   if(!toys.get(m.gone)||!toys.get(m.who)){unions.delete(m.gone);continue}
   const rest=1-m.done;m.done=++m.beat<m.beats?rise(m.beat/m.beats):1;
@@ -71,19 +70,20 @@ function flow(){
   for(const m of unions.values())if(m.who===gone){m.who=who;if(m.done===1)m.soft=0}
   dyeing.delete(gone)
  }
- if(spent.length)toys.drop(spent,key)
+ if(spent.length)toys.drop(spent,key);
+ for(const id of new Set([...unions.values()].map(m=>m.who))){const p=toys.get(id),patch=p&&tidied(p);if(patch)toys.tidy(id,patch)}
 }
 // What comes of two: mostly a half of each, or one colour mixed of both, either
 // in the stuff of who stays or in that of the other. Now and then a swirl.
-// Flags and stickers stay in sight. Nothing that shows is given up for room, so
-// a body with many merges on it takes a coat, or a colour.
+// Flags and stickers stay in sight. A colour alone would not show on a body with
+// patches, so that one takes a coat.
 function outcome(who,other,pose){
- const luck=Math.random(),worn=mixOf(who),deep=deepOf(settled(worn)),[flag,its]=[who,other].map(p=>schemeOf(p)>=0);
- const room=deep<mostMerges-1&&!poured1(worn);
- if(room&&(flag||its||other.layers?.length||luck<.5))return [married(who,other,{...pose,how:'split'})];
- if(room&&luck>.93)return [married(who,other,pose)];
- const [a,b]=[who,other].map(shownInk),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind},coats=deep<mostMerges&&!flag&&!poured1(worn)&&(deep===mostMerges-1||sort(who)!==sort(other)&&(sort(other)===fluffKind||Math.random()<.5));
- if(coats)return [married(who,other,{...pose,ink:blended(a,b,other.r**3/(who.r**3+other.r**3))})];
+ const luck=Math.random(),sort=p=>{const mix=mixOf(p);return coated1(mix)?mix.kind:p.kind},levels=levelsOf(mixOf(who)),patched=levels.some(m=>!coated1(m));
+ if([who,other].some(p=>schemeOf(p)>=0)||other.layers?.length||luck<(levels.length&&!patched?.75:.5))return [married(who,other,{...pose,how:'split'})];
+ if(luck>.93)return [married(who,other,pose)];
+ // However small it was, its colour is to be seen.
+ const [a,b]=[who,other].map(wholeInk),share=Math.max(.35,other.r**3/(who.r**3+other.r**3));
+ if(patched||sort(who)!==sort(other)&&(sort(other)===fluffKind||Math.random()<.5))return [married(who,other,{...pose,ink:blended(a,b,share)})];
  const {mix,flown,scheme,layers,...rest}=married(who,other);
  return [rest,b]
 }
@@ -132,6 +132,8 @@ const gadgets={
    let [who,other]=leading(...pair);
    // Of two much alike the one in front leads, as the other slides in behind it.
    if(lively(who)===lively(other)&&other.r>.7*who.r&&toys.where(other.id)[1]>toys.where(who.id)[1])[who,other]=[other,who];
+   // It waits for room, so that every one of them shows.
+   if(levelsOf(mixOf(who)).length>=mostMerges)return;
    const side=[who,other].map(p=>toys.where(p.id)),far=Math.hypot(side[1][0]-side[0][0],side[1][1]-side[0][1])||1,to=[(side[1][0]-side[0][0])/far,(side[1][1]-side[0][1])/far,0];
    const [way,came]=[who,other].map(p=>[...turned(p.id,[0,0,1])??[0,0,1],...turned(p.id,to)??[1,0,0]]);
    const [both,ink]=outcome(who,other,{way,came});
