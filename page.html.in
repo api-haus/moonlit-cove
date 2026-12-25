@@ -143,7 +143,7 @@ header button{width:44px;height:44px}
 .shelf button:hover{background:#28307a}
 .album>div{position:relative;display:grid}.album>div>button:first-child{height:108px}.album img,.shelf.album .face{width:72px;height:72px;margin:0;border-radius:14px}.album .let{position:absolute;right:2px;top:2px;width:30px;height:30px;background:#0b1030b0}.album .let svg{width:16px;height:16px}.album button:disabled{opacity:.35}
 .shelf i{display:flex}.shelf .face{width:34px;height:34px;margin:0 -5px}
-.face{display:block;border-radius:50%;background:url(textures/faces.avif) calc(100%*var(--kind)/25)/2600% 100%}
+.face{display:block;border-radius:50%;background:url(textures/faces.avif) calc(100%*var(--kind)/(var(--faces) - 1))/calc(100%*var(--faces)) 100%}
 .ui .wide{width:100%;height:46px;margin-top:6px;background:#1a2150;font-weight:600;font-size:15px}.ui .wide:hover{background:#28307a}
 body:not(.playing) #last{display:none}
 #last{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:min(30vmin,260px);font-weight:200;font-variant-numeric:tabular-nums;color:#fff4dc;text-shadow:0 0 60px #ffcf8a88;opacity:0}

@@ -970,6 +970,8 @@ async function createBowlView(canvas){
    params.first=0;params.asked=asked;
    runs.forEach((n,i)=>{
     if(n)g.draw(by[i%kindsApart],to,params,n,30);
+    // Whatever has fur on it that is no fluff.
+    if(n&&!asked&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
     if(n&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
     if(!asked&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(shader.ice,to,params,n,30);
     params.first+=n

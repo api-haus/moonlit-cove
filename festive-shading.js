@@ -895,5 +895,5 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   spark=vec4(mix(hue,vec3(1.,.95,.85),exp(-7.*t))*(2.2+5.*exp(-6.*t))*gone*glint*sparks,wide/(.5*len+wide));
   gl_Position=vec4(q/bounds,0.,1.);
  }`);
- return {...fluffShaders(g,{surface,seen,stands,rough1}),pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
+ return {...fluffShaders(g,{surface,seen,stands,rough1,outline}),pumpkins,eggs,tombs,idols,drinks,specimens,ice,drifting,iron,rockets}
 }

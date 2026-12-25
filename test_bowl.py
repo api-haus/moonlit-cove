@@ -110,7 +110,7 @@ def desktop(b,url):
     # Layers: hair and body coloured apart, a sticker on top, and a name of its own.
     p.evaluate("()=>{const [x,y]=[0,0];toys.drop(toys.all().slice(-3));window.dressed=toys.add([{kind:11,x,y,r:.3,hair:8,hat:1,still:1,layers:[]}])[0]}");p.wait_for_timeout(500)
     q=p.evaluate("water.locate(dressed)");p.mouse.click(q[0],q[1]);p.wait_for_timeout(200)
-    p.click('#card .mixes [aria-label="Diamond"]');s=p.evaluate("toys.get(dressed)");check('the card mixes in another kind',s['mix']['kind']==9 and p.is_visible('#ball-much'),s['mix']);p.click('#card .mixes [aria-label="Nothing else"]')
+    p.click('#card .mixes [aria-label="Diamond"]');s=p.evaluate("toys.get(dressed)");check('the card mixes in another kind',s['mix']['kind']==9 and p.is_visible('#ball-much'),s['mix']);p.click('#card .sweets [aria-label="Mint chip ice cream"]');s=p.evaluate("toys.get(dressed)");check('and in ice cream',s['mix']['kind']>=64 and p.is_visible('#ball-much'),s['mix']);p.click('#card .mixes [aria-label="Nothing else"]')
     p.click('#card [aria-label="Add a layer"]');p.click('#card [aria-label="All of it"]');p.click('#card [aria-label="Ink #7dff3a"]');p.click('#layer-part [value="2"]');p.click('#layer-finish [value="0"]')
     p.click('#card [aria-label="Add a layer"]');p.click('#card [aria-label="Strawberry"]')
     p.fill('#card .called','Mr Papaya');k=size();p.keyboard.press('Backspace');p.keyboard.press('Delete');s=p.evaluate("toys.get(dressed)")
@@ -220,6 +220,7 @@ def stickers(b,url):
     x,y=p.evaluate("(()=>{const [a,b]=pair.map(id=>water.locate(id));return [(a[0]+b[0])/2,(a[1]+b[1])/2]})()");p.mouse.move(x,y);p.mouse.down();p.wait_for_function("!toys.get(pair[0])||!toys.get(pair[1])",timeout=6000);p.mouse.up();p.wait_for_timeout(200)
     left=p.evaluate("(()=>{const p=toys.get(pair[1]);return p&&[p.kind,p.name,p.mix.kind,p.r>.24,materialName(p)]})()");check('a small slime merged with a big maple stays itself',left==[11,'Pip',0,True,'Maple slime'],left)
     p.keyboard.press('Control+z');p.wait_for_timeout(300);check('and one step back parts them',p.evaluate("pair.map(id=>toys.get(id)?.mix)")==[0,0])
+    dip=p.evaluate("(()=>{const slime={...plainPiece,kind:slimeKind,name:'Pip',r:.2,mix:0},ball={...plainPiece,...sweetBall(sweetTool+1),r:.16},m=married(slime,ball),names=sweets.map((s,n)=>materialName({...plainPiece,kind:sweetBody,mix:sweetMix(n)}));return [m.mix.kind>=sweetFrom,m.mix.much<1,materialName({...slime,...m}).endsWith('chocolate slime'),names.every((n,i)=>n===sweets[i].name)]})()");check('a slime merged with chocolate is dipped in it, and a sweet has its own name',dip==[True]*4,dip)
     pairs=p.evaluate("(()=>{let bad=0;for(let a=0;a<26;a++)for(let b=0;b<26;b++){const [x,y]=[a,b].map((kind,i)=>({...plainPiece,id:i,kind,look:7*a+b,r:.1+.1*i,mix:0})),[who,other]=leading(x,y),m=married(who,other);if((alive(x)||alive(y))&&!alive(who)||a!==b&&m.mix.kind!==other.kind||!(m.r>=.2))bad++}return bad})()");check('any two kinds merge, and the living lead',pairs==0,pairs)
     p.click('#tray [title=Stickers]')
     for size in [(390,844),(844,390),(640,900)]:

@@ -56,10 +56,10 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  }
  // One in three stands out, half of those light and half heavy.
  const heft=(kind=Math.random(),much=Math.random())=>kind<.16?.32+.25*much:kind>.84?1.9+1.3*much:.86+.3*much;
- const newcomer=(kind,x,y)=>({kind,x,y,r:(kind===slimeKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
+ const newcomer=(kind,x,y)=>({...sweetBall(kind),x,y,r:(kind===slimeKind?2.6:kind===giftKind?.7+.9*Math.random():1)*(.095+.075*Math.random()),weight:heft(),charge:+(kind===magnetKind)});
  function anywhere(){
   const [w,h]=water.size();
-  const p=newcomer(anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85));
+  const p=newcomer(Math.random()<.08?sweetTool+(3*Math.random()|0):anyKind(),w*(1.7*Math.random()-.85),h*(1.7*Math.random()-.85));
   return {...p,born:{kind:p.kind,r:p.r}}
  }
  function place(kind,x,y,key){
@@ -201,13 +201,15 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  },{passive:false});
 
  // ---- The tray
- const face=kind=>make('i',{class:'face',style:'--kind:'+kind});
+ document.documentElement.style.setProperty('--faces',facesDrawn);
+ const face=kind=>make('i',{class:'face',style:'--kind:'+faceAt(kind)});
  const button=(name,icon,onclick,more={})=>make('button',{title:name,'aria-label':name,innerHTML:drawn(icon)+`<span>${more.label??name}</span>`,onclick,...more.set});
  const hand=button('Hand','<path d="M8 12V5.500a1.5 1.5 0 0 1 3 0V11m0-6.500a1.5 1.5 0 0 1 3 0V11m0-4.500a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7s-5-2-7-5l-1.5-3a1.5 1.5 0 0 1 2.7-1.300L8 13"/>',()=>choose('hand'),{set:{'data-tool':'hand'}});
  const scoop=button('Scoop out','<path d="m14 10 7-7M4 11l9 9c-3 2-6 1-8-1s-3-5-1-8Z"/><path d="m7 9 8 8"/>',()=>choose(tool==='scoop'?'hand':'scoop'),{label:'Scoop',set:{'data-tool':'scoop'}});
  const strip=make('div',{class:'toys'});
- beadKinds.forEach(({name},kind)=>{
-  const b=make('button',{title:name,'aria-label':'Add '+name,'data-tool':kind},face(kind),make('span',{},name));
+ const dropped=[...beadKinds.map(({name},kind)=>[name,kind,kind]),...sweetSorts.map((name,sort)=>[name,sweetTool+sort,sweetFrom+[0,3,13][sort]])];
+ dropped.forEach(([name,kind,shown])=>{
+  const b=make('button',{title:name,'aria-label':'Add '+name,'data-tool':kind},face(shown),make('span',{},name));
   // Tap to keep dropping this kind, or pull one straight into the water.
   let drag=null,pulled=false;
   b.onpointerdown=e=>{if(!e.button&&e.isPrimary&&playing()){drag={y:e.clientY,id:e.pointerId};pulled=false;b.setPointerCapture(e.pointerId)}};
@@ -302,6 +304,10 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   const b=tile('',k.name,p=>mixOf(p)?.kind===kind,()=>edit(p=>({mix:p.kind===kind?0:mixFrom({...plainPiece,kind,look:p.look},mixOf(p)?.much??1)}),'mix'));
   b.append(face(kind));return b
  }));
+ const treats1=make('div',{class:'tiles kinds sweets'},...sweets.map(({name},n)=>{
+  const b=tile('',name,p=>mixOf(p)?.kind===sweetFrom+n,()=>edit(p=>({mix:sweetMix(n,mixOf(p)?.much??1)}),'mix'));
+  b.append(face(sweetFrom+n));return b
+ }));
  const liveries=make('div',{class:'tiles dots'},
   tile('','As it comes',p=>p.scheme===-1,()=>edit({scheme:-1,way:-1},'scheme'),'--dot:conic-gradient(#e40303,#ffed00,#008026,#004dff,#750787,#e40303)'),
   tile('','Plain',p=>p.scheme===-2,()=>edit({scheme:-2,layers:[]},'scheme'),'--dot:#8b929c'),
@@ -319,7 +325,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   make('div',{class:'body'},
    parts.scope.row,
    bar('size',{name:'Size',min:5,max:48,step:.5,show:v=>Math.round(v/.14)+'%',change:v=>scaled('r',v/100,'size')}),
-   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Mixed with'),mixes,
+   kinds,...skins.map(([,tiles])=>tiles),colours,make('h3',{},'Mixed with'),mixes,make('h3',{},'Made of sweets'),treats1,
    bar('much',{name:'How much of it',min:5,max:100,show:share,change:v=>edit(p=>{const mix=mixOf(p);return mix?{mix:{...mix,much:v/100}}:{}},'much')}),
    make('h3',{},'Layers'),...dresser.row,make('h3',{},'Flags and colours'),liveries,ways,
    hatted,hats,haired,cuts,iced,ices,make('h3',{},'Glowing mark'),marks,inks,
@@ -343,7 +349,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   parts.size.set(100*p.r);parts.glow.set(100*p.glow);parts.weight.set(+Math.log2(p.weight).toFixed(1));
   parts.bounce.set(p.bounce<0?46:100*p.bounce);parts.pitch.set(p.pitch);parts.much.row.hidden=!mixOf(p);parts.much.set(100*(mixOf(p)?.much??1));parts.charge.set(p.charge);
   pin.setAttribute('aria-pressed',String(!!p.still));heart.setAttribute('aria-pressed',String(!!p.loved));
-  for(const group of [kinds,mixes,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
+  for(const group of [kinds,mixes,treats1,...skins.map(([,tiles])=>tiles),colours,liveries,ways,hats,cuts,ices,marks,inks])for(const b of group.children)b.setAttribute('aria-pressed',String(b.pressed(p)))
  }
  function pick(id){
   if(id===picked)return;

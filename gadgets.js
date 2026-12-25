@@ -31,7 +31,7 @@ const gadgets={
    if(!again(this,p.id,650))return;
    // Who is alive stays alive.
    const kind=Math.random()<.4?alive(p)?living[Math.random()*living.length|0]:anyKind():p.kind,other=anyKind();
-   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:alive(p)?p.name:'',mix:Math.random()<.5&&other!==kind?mixFrom({...plainPiece,kind:other,look:Math.random()*997|0},.35+.65*Math.random()):0,hat:-1,hair:-1,
+   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:alive(p)?p.name:'',mix:Math.random()<.25?sweetMix(anySweet(),.35+.65*Math.random()):Math.random()<.4&&other!==kind?mixFrom({...plainPiece,kind:other,look:Math.random()*997|0},.35+.65*Math.random()):0,hat:-1,hair:-1,
     r:p.r*(.88+.26*Math.random())},key,true)
   }},
  merge:{name:'Merge ray',label:'Merge',tip:'Hold it between two things to make them one.',reach:.62,

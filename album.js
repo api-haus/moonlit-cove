@@ -12,7 +12,7 @@ function createAlbum({controls,shelf,put,tell}){
  function cell(one){
   const {piece,picture}=one,name=nameOf(whole(piece));
   const back=make('button',{title:name,'aria-label':'Put back '+name,onclick(){tell(put(piece)?'Back in the bowl.':'The bowl is full. Scoop a few out first.')}},
-   picture?make('img',{src:picture,alt:''}):make('i',{class:'face',style:'--kind:'+piece.kind}),make('span',{},name));
+   picture?make('img',{src:picture,alt:''}):make('i',{class:'face',style:'--kind:'+faceAt(coated1(piece.mix)&&piece.kind===sweetBody?piece.mix.kind:piece.kind)}),make('span',{},name));
   const bin=make('button',{class:'let'});
   const mark=()=>{
    back.disabled=!!one.gone;

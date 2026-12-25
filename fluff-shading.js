@@ -8,7 +8,14 @@
 // and tall, how far they hang over, and how far
 // one of them does on an uneven pair.
 const pelts=[[0,0,0,0,0,0],[.3,.52,.14,.3,.2,1.2],[.52,.46,.17,.36,2.3,-.05],[.55,.55,.22,.22,.45,1.15],[0,0,0,0,0,0]];
-function fluffShaders(g,{surface,seen,stands,rough1}){
+const worn3=`
+ flat IO vec3 across,down,start,ahead,lampward,core;
+ flat IO mat3 B;
+ flat IO vec4 jelly;
+ flat IO float own1;
+ flat IO float tall1;
+`;
+function fluffShaders(g,{surface,seen,stands,rough1,outline}){
  // One tile of hairs seen from above: how tall each is at its middle, falling
  // off to its sides, a number of its own, and the way to the middle of its tuft.
  const pelt=g.pass(`
@@ -27,17 +34,28 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
   color=vec4(tall,own,.5+.42*lean);
  }`);
  const list=(name,of)=>`const vec4 ${name}[${pelts.length}]=vec4[](${pelts.map(p=>'vec4('+of(p).map(v=>v.toFixed(3)).join()+')').join()});`;
- const fluffs=g.pass(surface+seen+rough1+list('earsAt',p=>p.slice(0,4))+list('leans',p=>[p[4],p[5],0,0])+`
+ // grown is a coat on some other piece: a slime, or a ball. It leaves the
+ // skin under it to the piece itself, and the face free.
+ const coated2=(grown,vs)=>g.pass(surface+(grown?worn3.replaceAll('IO','in'):seen)+rough1+list('earsAt',p=>p.slice(0,4))+list('leans',p=>[p[4],p[5],0,0])+`
+${grown?' const vec3 size=vec3(1.);':' const vec3 size=vec3(.72,.7,.64);'}
  uniform sampler2D pelt;
- const vec3 size=vec3(.72,.7,.64);
  // How deep the coat is, how strongly combed, and how much hairs lean into tufts.
- const vec3 pile=vec3(.28,.5,.66);
+ const vec3 pile=${grown?'vec3(.21,.6,.7)':'vec3(.28,.5,.66)'};
  // Which way each ear hangs, left and right.
  vec2 lobes[2];
  // Below zero inside the body. Leaves the way out of it, and the root of the
  // hair that would stand here, on a ball of radius one; an ear has its own.
  float hide(vec3 p,int sort,out vec3 n,out vec3 root,out float ear){
-  vec3 v=p/size;
+${grown?`
+  ear=0.;
+  if(tall1<.5){float l=length(p);n=root=p/l;return l-1.;}
+  // See body: its squared width is a cubic in its height.
+  float t=clamp(.5*p.y,-.3,1.35),q=t*(5.4+t*(-8.6+t*3.2)),slope=.25*(5.4+t*(-17.2+9.6*t)),d=(dot(p.xz,p.xz)-q)/(2.*sqrt(dot(p.xz,p.xz)+slope*slope+.02));
+  n=normalize(vec3(p.x,-slope,p.z));root=normalize(p-vec3(0.,.9,0.));
+  return d;
+ }
+ float unused1(vec3 p,int sort,out vec3 n,out vec3 root,out float ear){
+`:''}  vec3 v=p/size;
   float f=sqrt(sqrt(dot(v*v,v*v)));
   vec3 w=v*v*v/(f*f);
   n=w/(f*size);
@@ -58,6 +76,11 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
   }
   return d;
  }
+${grown?`
+ // How far from the middle of a slime's face: one at the rim of its hood.
+ float bare1(vec3 p){return tall1>.5&&p.z>0.?length(vec2((atan(p.x,p.z)-.2*sin(clock*.31+own1)+.5*jelly.x)/.76,(p.y-.96-.05*sin(clock*.23+own1))/.43)):9.;}
+ float taken1(vec3 r){return furry(r);}
+ vec3 furred(vec3 r){vec4 w=worn2(r);return mix(inkOf(mixed.z),w.rgb,.55*w.a);}`:''}
  // Where a root lies in the picture of the pelt: on one of six sides.
  vec2 parting(vec3 r){
   vec3 a=abs(r);
@@ -67,18 +90,18 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
  // Where the plate of the face ends is one, on the front.
  float plate(vec3 root){return root.z>0.?length(vec2(root.x*size.x/.48,(root.y*size.y+.03)/.38)):9.;}
  void main(){
-  int sort=int(shade.a+.5);
+  int sort=${grown?'0':'int(shade.a+.5)'};
   vec3 o=at.x*across+at.y*down+start;
   // Its hair stands on end when it is knocked.
   vec4 middle=texelFetch(pieces,ivec2(bead,19),0),tips=texelFetch(pieces,ivec2(bead,20),0);
   float loose=texelFetch(pieces,ivec2(bead,21),0).x;
-  vec3 trail=middle.xyz*B,whip=tips.xyz*B,drift=clock*vec3(.43,.36,.51)+wish.x;
+${grown?'  // A slime leaves its hair behind as it does its top. A ball rolls in it.\n  middle=tips=vec4(0);loose=0.;if(tall1>.5)tips.xyz=B*vec3(-.8*jelly.x,0.,0.);\n':''}  vec3 trail=middle.xyz*B,whip=tips.xyz*B,drift=clock*vec3(.43,.36,.51)+wish.x;
   for(int i=0;i<2;i++){
    float side=float(2*i-1),a=int(fract(wish.x*.29)*4.)==i?leans[sort].y:leans[sort].x;
    a+=(a>1.5?-loose*(.95+.14*sin(clock*.7+wish.x+float(i)))-.42*(side*whip.x+whip.y):.16*side*whip.x);
    lobes[i]=vec2(sin(a),cos(a));
   }
-  float px=max(.002,fwidth(at.x)*1.2),reach=earsAt[sort].z>0.?2.2:1.5,m1=dot(o,ahead),room1=m1*m1-dot(o,o)+reach;
+  float px=max(.002,fwidth(at.x)*1.2),reach=${grown?'1.72':'earsAt[sort].z>0.?2.2:1.5'},m1=dot(${grown?'o-core':'o'},ahead),room1=m1*m1-${grown?'dot(o-core,o-core)':'dot(o,o)'}+reach;
   if(room1<0.){color=vec4(0);return;}
   room1=sqrt(room1);
   float L=pile.x*(1.+.22*style.z+.12*loose),s=-m1-room1,last1=room1-m1,own=wish.x,ear;
@@ -113,9 +136,9 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
     float bent=dot(pull,pull),crop=(1.-.3*clamp(-dot(swing,n),0.,1.))*inversesqrt(1.+.3*bent);
     pull*=inversesqrt(1.+.6*bent);
     zone=ear>.5?2:1;
-    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=hued(r);
+    vec3 r=root-pull*h*h*L/(ear>.5?vec3(.3):size),hue=${grown?'furred(r)':'hued(r)'};
     // Cropped about the face.
-    if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));
+    ${grown?'crop*=smoothstep(.3,.85,smoothstep(1.,1.5,bare1(p))*taken1(root));':'if(ear<.5)crop*=smoothstep(.8,1.12,plate(root));'}
     // One step slices through hairs. It sees them drawn out along the slice, or
     // the slices would show.
     vec2 u=parting(r),slid=u-last2;last2=u;
@@ -155,7 +178,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
   if(gone<.004&&!met1){color=vec4(0);return;}
   // Light that is alike all through the coat: what shines about it on this
   // side and beyond its edge, the open air, and the lamp past what is above.
-  vec3 E=cross(U,V),mid=b.xyz+b.w*(B*p),one=hued(root),sum=vec3(0);
+  vec3 E=cross(U,V),mid=b.xyz+b.w*(B*(p${grown?'-core':''})),one=${grown?'furred(root)':'hued(root)'},sum=vec3(0);
   if(gone>0.)n=normalize(ways);
   vec3 N0=B*n,near=diffuse(b.xy+N0.xy*b.w*.6),beyond1=diffuse(b.xy+N0.xy*b.w*1.45),room=mix(vec3(.34,.4,.44),vec3(.05,.045,.16),night)*skylight;
   float shaded=1.;
@@ -189,7 +212,7 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
    c+=one*glow1*by*(.55+.45*sin(clock*.8+5.*r.y+3.*r.x+own))*look(bead).w*mix(2.2,4.2,night);
    sum=c*gone;
   }
-  if(met1){
+${grown?'':`  if(met1){
    // The hide itself, and the plate of felt: eyes, cheeks and mouth as slimes have.
    float felt1=ear<.5?smoothstep(1.1,.95,plate(root)):0.;
    vec3 light=lamp1*smoothstep(-.3,1.,dot(n,lampward))*1.05+near*1.15+room,skin=mix(vec3(.97,.84,.8),mix(one,vec3(1.),.5),.35);
@@ -214,11 +237,27 @@ function fluffShaders(g,{surface,seen,stands,rough1}){
    c=mix(c,ink,smile);faced=max(faced,left*felt1);
    sum+=left*c;left=0.;
   }
-  float cover=1.-left;
+`}  float cover=1.-left;
   vec3 c=sum/cover;
   float under=smoothstep(.02,-.05,mid.z);
   c=mix(c,c*.5+diffuse(mid.xy)*.35*one,under);
+  ${grown?'// It is lit already, and is no surface to be made over.\n  spotted=vec3(0);':''}
   color=shown(c,cover);
- }`,stands(.36,'shade.a==1.||shade.a==2.?1.5:shade.a==3.?1.4:1.26'));
- return {pelt,fluffs}
+ }`,vs);
+ const fluffs=coated2(false,stands(.36,'shade.a==1.||shade.a==2.?1.5:shade.a==3.?1.4:1.26')),pelted=coated2(true,outline(worn3.replaceAll('IO','out'),`
+  tall1=float(tall);own1=wish.x*2.399;core=vec3(0);
+  vec3 E=cross(U,V);
+  if(tall){
+   // The space of a slime. See gelled.
+   jelly=texelFetch(pieces,ivec2(bead,18),0);
+   float roll=.75*jelly.x;
+   vec3 rise=sin(roll)*U-cos(roll)*V,fit=vec3(sqrt(jelly.z),1./jelly.z,sqrt(jelly.z));
+   B=mat3(cos(roll)*U+sin(roll)*V,.94*rise+.342*E,.94*E-.342*rise);
+   across=U*B*fit;down=V*B*fit;core=vec3(0.,.86,0.)*fit;ahead=normalize(-E*B*fit);lampward=normalize(SUN*B);
+  }else{
+   B=mat3(U,V,E)*transpose(mat3(Lu,Lv,cross(Lu,Lv)));
+   across=Lu;down=Lv;ahead=-cross(Lu,Lv);lampward=sun;jelly=vec4(0);
+  }
+  start=core;`,`mixed.x==${fluffKind}.?tall?1.78:1.3:0.`));
+ return {pelt,fluffs,pelted}
 }

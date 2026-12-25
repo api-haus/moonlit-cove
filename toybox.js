@@ -11,7 +11,7 @@
 const plainPiece={kind:0,stone:-1,r:.14,weight:1,bounce:-1,charge:0,still:0,pitch:0,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:'',mix:null,glow:1,hat:-1,hair:-1,day:0,ice:-1,loved:0,born:null};
 const nameOf=p=>p.name||kindName(p);
 const kindName=p=>titleOf(p)||materialName(p);
-const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return mix?(mix.kind===9&&mix.stone?gemstones[mix.stone]:beadKinds[mix.kind]).name+' '+own.toLowerCase():own};
+const materialName=p=>{const mix=mixOf(p),own=(skinsOf[p.kind]?.[stoneOf(p)]??beadKinds[p.kind]).name;return !mix?own:p.kind===sweetBody&&mix.kind>=sweetFrom&&coated1(mix)?stuffOf(mix).name:stuffOf(mix).name+' '+own.toLowerCase()};
 // What makes a piece itself, wherever it lies and whatever its number.
 // One saved before there was all that there is now.
 const whole=piece=>({...plainPiece,...piece,...(piece.hat>5?{hat:-1,hair:piece.hat}:{})});

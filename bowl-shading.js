@@ -1995,6 +1995,7 @@ function bowlShaders(g){
   // The face, on the skin. It looks round, slowly, and where it is going.
   float wide=atan(p.x,p.z)-.2*sin(clock*.31+own)+.5*jelly.x,high=p.y-.98-.05*sin(clock*.23+own);
   float px=fwidth(p.x)+.002;
+  hood=vec2(.2*sin(clock*.31+own)-.5*jelly.x,.05*sin(clock*.23+own));
   if(abs(high+.05)<.32&&abs(wide)<.8){
   float half1=sign(wide);
   vec2 eye=vec2(wide-.47*half1,(high-.04)/max(.06,jelly.w));
