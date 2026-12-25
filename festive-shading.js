@@ -298,7 +298,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   if(cut<.05){vec2 g1=vec2(letters(p.xy+vec2(.008,0.))-cut,letters(p.xy+vec2(0.,.008))-cut)/.008;n=normalize(n-vec3(g1,0.)*.8*smoothstep(.034,.02,cut)*smoothstep(.004,.014,cut));}
   float crack=smoothstep(.02,.0,abs(p.x*.7+p.y*.5-.22+.22*(a1.r-.5)+.09*(b1.r-.5)))*step(.1,p.y);
   n=normalize(n+.55*(b1.rgb-.5)+.3*(a1.rgb-.5));N=B*n;
-  vec3 stone=shade.rgb*(1.+.6*night)*(.62+.55*a1.g)*(.8+.4*b1.r)*(1.-.6*deep)*(1.-.6*crack);
+  vec3 stone=hued(p)*(1.+.6*night)*(.62+.55*a1.g)*(.8+.4*b1.r)*(1.-.6*deep)*(1.-.6*crack);
   float moss=smoothstep(.52,.68,a1.r+.22*n.y+.12*smoothstep(-.3,-.8,p.y)+.15*(b1.g-.5));
   stone=mix(stone,mix(vec3(.05,.1,.015),vec3(.2,.27,.05),b1.r),moss*.85);
   c=stone*fall1(n,N,home,room,open*(1.-.5*deep));
@@ -585,7 +585,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
  void main(){`+traced(16,1.1)+`
   float k=kind1(),turned=max(0.,dot(E,N));
   vec4 a1=texture(grain,p.xy*.6+own*.23),b1=texture(grain,p.xy*1.9+p.zy*.6);
-  vec3 out1=reflect(-E,N),near=diffuse(home.xy+N.xy*b.w*.5),paint1=shade.rgb,film1=.5+.5*cos(6.2832*(turned*.8+.13*own+vec3(0.,.33,.67)));
+  vec3 out1=reflect(-E,N),near=diffuse(home.xy+N.xy*b.w*.5),paint1=hued(p),film1=.5+.5*cos(6.2832*(turned*.8+.13*own+vec3(0.,.33,.67)));
   float shine=.05,thin=0.;
   if(k<1.){
    float t=five(atan(p.x,p.y)),r=length(p.xy);
