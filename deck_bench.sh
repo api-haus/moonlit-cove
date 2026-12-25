@@ -6,7 +6,7 @@ host=${DECK:-steamdeck}
 # A free port for this run. A fixed one may already lead to somebody else's browser.
 port=${PORT:-$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')}
 # The signal timeout sends to flatpak never reaches the browser inside, so it is found by its port.
-shut="for p in \$(pgrep -x chrome); do tr '\\0' '\\n' </proc/\$p/cmdline 2>/dev/null | grep -qx -- --remote-debugging-port=$port && kill \$p; done; true"
+shut="for p in \$(pgrep -x chrome); do tr '\\0 ' '\\n\\n' </proc/\$p/cmdline 2>/dev/null | grep -qx -- --remote-debugging-port=$port && kill \$p; done; true"
 cleanup(){
  # Close this run's browser, and only through this run's own live tunnel.
  [[ -n "${ours:-}" ]] && kill -0 "$tunnel" 2>/dev/null && "$python" bench_bowl.py close --cdp "http://127.0.0.1:$port" 2>/dev/null || true
