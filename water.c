@@ -44,6 +44,7 @@ static float approach(float current,float target,float step){
 #include "shore.h"
 #include "bowl.h"
 #include "sandbox.h"
+#include "scape.h"
 #include "ambience.h"
 // Long arcs share a dark, quiet seam. High colour returns over a larger
 // fraction of later arcs. The night never starts over after a fixed count.
@@ -302,7 +303,7 @@ void render(int frames){
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);lapFrame(sea);
+  float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);lapFrame(sea);placeFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
    float h=k?c:b;

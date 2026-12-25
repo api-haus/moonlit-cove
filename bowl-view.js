@@ -475,7 +475,7 @@ async function createBowlView(canvas){
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
  // Gives a promise if something was not built yet, for when it is.
- function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -759,7 +759,7 @@ async function createBowlView(canvas){
   for(const id of inks.keys())if(!ids.includes(id))inks.delete(id);
   params.bath=+(params.clock-bathed<150);
   memory.fresh.fill(0,0,params.count);
-  const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike);
+  const eaten=flights.step(params.zoom,far?light.flyers??1:0,{sphere,ids,pieces,course,meals,laid:laid2},params.scope,moving,strike,orbit);
   nearestPieces(sphere,row(4,2),params.count);
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);

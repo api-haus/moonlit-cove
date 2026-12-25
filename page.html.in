@@ -242,6 +242,7 @@ class NightWater extends AudioWorkletProcessor{
    e.drone(p.drone);
    e.purrDepth(p.purr);
    e.bounds(...p.bounds);
+   e.places(...p.places);
    e.bowl(1);
    // The page names pieces by id. This list is in the kernel's order, and the
    // kernel moves its last piece into any gap.
@@ -310,7 +311,9 @@ class NightWater extends AudioWorkletProcessor{
     if('shore' in m)e.shore(m.shore);
     if('drone' in m)e.drone(m.drone);
     if('purr' in m)e.purrDepth(m.purr);
-    if('color' in m)e.tint(m.color)
+    if('color' in m)e.tint(m.color);
+    if(m.places)e.places(...m.places);
+    if(m.satellite)e.satellite(...m.satellite)
    };
    this.port.postMessage({ready:true,roster:first})
   }catch(err){this.port.postMessage({error:String(err)});this.dsp=null}

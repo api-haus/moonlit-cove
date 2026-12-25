@@ -17,7 +17,7 @@ void ambience(float room,float foley){
 }
 static void ambienceInit(U key){
  airSeed=key^0xcb70471u;if(!airSeed)airSeed=1;
- roomInit(sr);wallsInit();vastInit();
+ roomInit(sr);wallsInit();vastInit();placeInit(key);
  for(int i=0;i<2;i++){
   tune(&banks[i].wash,(410+105*i)*(1-.4*packed),475-215*packed);
   tune(&banks[i].edge,1640+320*i,1280);

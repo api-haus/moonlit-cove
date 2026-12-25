@@ -48,6 +48,7 @@ const dials=[
  {topic:'Sound',id:'slimeVoices',name:'Slime voices',min:0,max:200,value:100,show:v=>v?share(v):'Quiet'},
  {topic:'Sound',id:'water',name:'Water',min:0,max:400,value:94,show:share},
  {topic:'Sound',id:'waterTone',name:'Water tone',min:-100,max:100,value:10,show:signed('%')},
+ {topic:'Sound',id:'places',name:'Places around',min:0,max:200,value:100,show:v=>v?share(v):'Quiet'},
  {topic:'Sound',id:'room',name:'Echo',min:0,max:100,value:100,show:share},
  {topic:'Sound',id:'drone',name:'Drone',min:0,max:100,value:38,show:share},
  {topic:'Sound',id:'character',name:'Drone flutter',min:0,max:100,value:67,show:share,when:'drone'},

@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     drone.fill('100')
     p.wait_for_function('peak()>.001')
     assert slide('Drone flutter').is_visible()
-    for name in ['Surf','Balls','Water','Drone']:slide(name).fill('0')
+    for name in ['Surf','Balls','Water','Drone','Places around']:slide(name).fill('0')
     assert drone.get_attribute('aria-valuetext')=='0%'
     # The opening surf control eases toward zero independently.
     p.wait_for_function('peak()<1e-6')

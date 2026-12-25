@@ -75,7 +75,7 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - **Hats** are traced in the space of the slime below, right after each run of slimes, within a ball that just holds them. About half the top hats are taller. In the height map a hat stands clear of all clouds and foam, and so does a slime's face.
 - **Hair** in [`hair-shading.js`](../hair-shading.js) is one distance field in the slime's space, melted into its head and stepped 40 times, with a milky interior by the depth of slime behind each point. Seven cuts. One in eight bare heads has one.
 - **Frost** on a slime creeps in from its outline in space and covers it in ferns, all but the face, after two minutes there. It thaws in ten seconds.
-- **Flyers** in [`flyby.js`](../flyby.js) are a snowflake, raindrop, leaf, bird, plane and saucer: distance-field solids stepped in 34 steps, with their own shade, shadow and height for the light. One is aloft at a time, now and then two, 9–22 s apart. Each is there for a band of zoom only. They strike pieces, push them and bounce off. A slime takes one in: it is drawn into a small atlas that the slime's shader reads through its bent ray, and crumbles by a frame-varying dither averaged over four frames.
+- **Flyers** in [`flyby.js`](../flyby.js) are a snowflake, raindrop, leaf, bird, plane, saucer and satellite: distance-field solids stepped in 34 steps, with their own shade, shadow and height for the light. One is aloft at a time, now and then two, 9–22 s apart. Each is there for a band of zoom only. They strike pieces, push them and bounce off. A slime takes one in: it is drawn into a small atlas that the slime's shader reads through its bent ray, and crumbles by a frame-varying dither averaged over four frames.
 - **Sleepers** are two slimes in five. The kernel keeps their breath (`nap`), so eyes, body, nose bubble and sound keep step, and the sound goes on with the picture off. It is a sleepy bird's murmur: a few short round notes, slower and lower with size and zoom, like a dove far out. No note is held for 0.7 s. No slime's pitch climbs or sinks by more than a semitone: a gliding note is a siren. `test_spatial.mjs` checks it. `jelly.w` below zero is the bubble's radius. A hand or a hard knock wakes one for 9 s.
 - **Outlines in the clouds**: `stand` holds, at a third of the canvas, how far each spot lies inside the outline of a slime, hat, hair or flyer. Clouds run on under that outline, and `finish` cuts them there at full size.
 - **Pace** falls evenly from 1 close up to .55 in space, in the picture (`slowness`) and in the bowl (`bowlGiant`) alike. Zooming, melting, freezing and snowfall settling keep real time.
@@ -145,6 +145,7 @@ Use the [build setup](build.md) and the Python environment for the browser tests
 npm run build
 CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh
 node test_spatial.mjs
+node test_places.mjs
 node test_seasons.mjs
 python test_radiance.py
 python test_switch.py

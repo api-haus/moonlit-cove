@@ -38,6 +38,23 @@ Each sound keeps its direct stereo image. The [room send](../ambience.h) takes t
 
 Only the pieces, the drops and 5% of the rest enter this space. A bed of water in a 13-second field would turn to noise.
 
+### Places
+
+[`scape.h`](../scape.h) adds what lies around the bowl at each zoom. All of it is synthesised. It joins before the room, and 35% of it goes to the open space, less as that grows.
+
+| Place | Zoom | What sounds |
+| --- | --- | --- |
+| Leaves | 0–4.2, 8.6–12.8 | Two noise bands per side, moved by gusts. Birds by day. Three crickets and an owl by night |
+| Wind | 0–17.6 | Wide noise band at 150–370 Hz, strongest over the roof and along cliffs |
+| Skate park | 2–4.6 | Wheels over slab joints, a board set down, on the side where the park is drawn |
+| City | 4.2–10.4 | Street bed, passing cars, a far train, a clock tower |
+| Fields | 8.8–12.4 | Herd bells |
+| Heights | 10.8–14.4 | Higher wind, higher bells |
+| Open sea | 12.8–18.2 | Two swells of 11.5 s out of step, foam, a buoy |
+| Orbit | 16.8–21 | Deep bed. Satellites: three beeps and a rest as long, panned along their flight |
+
+No note glides. `test_places.mjs` keeps every place no more than 2 dB above the water, and limits its rise to 14 dB in 20 ms.
+
 ### Sound controls
 
 | Control | Effect |
@@ -47,6 +64,7 @@ Only the pieces, the drops and 5% of the rest enter this space. A bed of water i
 | Water | Bubbles, spray, the wash of the bed and the filtered friction along the rim, together. |
 | Ball pitch | Transposes the wood modes by up to an octave in either direction, relative to their seed-specific median pitch. |
 | Spread of notes | Widens or narrows the differences between the pieces in semitones. At 0%, all body modes meet at the selected median. Each piece retains its own internal mode ratios. |
+| Places around | What lies around the bowl at each zoom. At zero it is quiet. |
 | Water tone | Moves the wash and the rim from dark to bright, by up to an octave. |
 
 ## How a gesture becomes liquid sound

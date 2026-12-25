@@ -1,18 +1,19 @@
-// What flies by: a snowflake, a raindrop, a leaf, a bird, a plane, a saucer.
+// What flies by: a snowflake, a raindrop, a leaf, a bird, a plane, a saucer,
+// a satellite.
 // Each is there only while its own size suits the width of the picture, so one
 // gives way to the next as it widens. They strike the pieces and are thrown
 // off. A slime takes them in, and there they crumble away.
 // from, to: the zoom where it is seen. size: half its length on the picture.
 const flying=[
  {from:-1,to:2.4,size:.085,pace:.09},{from:.5,to:3.8,size:.07,pace:.4},{from:2.2,to:6.6,size:.125,pace:.15},
- {from:5,to:10.4,size:.155,pace:.22},{from:8.6,to:15.4,size:.165,pace:.2},{from:13.4,to:30,size:.17,pace:.15}];
+ {from:5,to:10.4,size:.155,pace:.22},{from:8.6,to:15.4,size:.165,pace:.2},{from:13.4,to:30,size:.17,pace:.15},{from:16.3,to:30,size:.16,pace:.16}];
 const flySlots=8,flyCell=128;
 function createFlights(){
  const at=new Float32Array(4*flySlots),bearing=new Float32Array(4*flySlots),quirk=new Float32Array(4*flySlots);
  const all=Array.from({length:flySlots},(_,i)=>({kind:-1,own:0}));
  let wait=5;
  const fits=(kind,zoom)=>{const {from,to}=flying[kind],ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};return ease((zoom-from)/.7)*ease((to-zoom)/.7)};
- function launch(f,zoom,[sx,sy]){
+ function launch(f,zoom,[sx,sy],orbit){
   const shares=flying.map((_,k)=>fits(k,zoom)),sum=shares.reduce((a,b)=>a+b);
   let luck=Math.random()*sum;
   const kind=shares.findIndex(v=>(luck-=v)<0),way=Math.random()<.5?1:-1;
@@ -27,25 +28,26 @@ function createFlights(){
   }else{
    const tilt=.5*(Math.random()-.5);
    f.h=.16+.3*Math.random();f.vh=0;f.x=-way*(sx+.35);f.y=sy*1.3*(Math.random()-.5);
-   f.vx=way*flying[kind].pace*Math.cos(tilt);f.vy=flying[kind].pace*Math.sin(tilt)
+   f.vx=way*flying[kind].pace*Math.cos(tilt);f.vy=flying[kind].pace*Math.sin(tilt);
+   if(kind===6){f.beat=0;orbit?.(-way,2*(sx+.35)/Math.abs(f.vx)/slowness(zoom))}
   }
   f.turn=Math.atan2(f.vy,f.vx)
  }
  const free=f=>{f.kind=-1};
  // meals: two rows for the slimes, of what each holds. strike: tells the bowl.
- function step(zoom,often,{sphere,ids,pieces,course,meals,laid},scope,dt,strike){
+ function step(zoom,often,{sphere,ids,pieces,course,meals,laid},scope,dt,strike,orbit){
   meals.fill(0);
   let held=0;
   // One at a time, now and then a second, with quiet between them.
   const aloft=all.filter(f=>f.kind>=0&&f.in===null).length;
   if(often&&dt&&(wait-=dt*often)<0){
    wait=9+13*Math.random();
-   if(aloft<Math.max(1,Math.round(1.6*often))){const f=all.find(f=>f.kind<0);if(f)launch(f,zoom,scope)}
+   if(aloft<Math.max(1,Math.round(1.6*often))){const f=all.find(f=>f.kind<0);if(f)launch(f,zoom,scope,orbit)}
   }
   all.forEach((f,n)=>{
    if(f.kind<0){at[4*n+3]=0;return}
    const {size,pace}=flying[f.kind],shown=fits(f.kind,zoom),k=f.kind,own=6.28*f.own;
-   f.age+=dt;f.beat+=dt*(1+.2*f.own);f.hit-=dt;
+   f.age+=dt;f.beat+=k===6?dt/slowness(zoom):dt*(1+.2*f.own);f.hit-=dt;
    const host=f.in===null?-1:ids.indexOf(f.in);
    if(f.in!==null&&host<0||!shown){free(f);at[4*n+3]=0;return}
    const half=size*(.85+.3*f.own)*(.55+.45*shown);
@@ -84,7 +86,7 @@ function createFlights(){
      for(let i=0;i<pieces.length&&f.hit<=0;i++){
       const [x,y,z,r]=sphere.subarray(4*i,4*i+4),dx=f.x-x,dy=f.y-y,d=Math.hypot(dx,dy)||1e-3,soft=pieces[i].kind===slimeKind;
       if(d>r+.45*half||f.h>z+r*(soft?1.5:1.05))continue;
-      const nx=dx/d,ny=dy/d,into=-(f.vx*nx+f.vy*ny),push=[.02,.07,.05,.3,.45,.45][k];
+      const nx=dx/d,ny=dy/d,into=-(f.vx*nx+f.vy*ny),push=[.02,.07,.05,.3,.45,.45,.45][k];
       f.hit=.35;
       strike?.(ids[i],push*(f.vx||0)/pace,push*(f.vy||0)/pace,soft&&!meals[4*i+3]&&!all.some(o=>o!==f&&o.kind>=0&&o.in===ids[i]));
       if(soft&&!all.some(o=>o!==f&&o.kind>=0&&o.in===ids[i])){f.in=ids[i];f.age=0;f.dx=dx/r;f.dy=Math.max(.2,Math.min(1.5,.8-dy/r));break}
@@ -92,7 +94,7 @@ function createFlights(){
       if(k===1){f.lies=true;f.burst=.01;break}
       // Off it goes again, spinning.
       f.vx+=1.7*Math.max(0,into)*nx+.1*nx+.5*course[4*i+2];f.vy+=1.7*Math.max(0,into)*ny+.1*ny+.5*course[4*i+3];
-      f.vh=k===2?.22:.3;f.spin+=(f.own<.5?-1:1)*[0,0,5,9,7,0][k];f.x=x+nx*(r+.5*half)
+      f.vh=k===2?.22:.3;f.spin+=(f.own<.5?-1:1)*[0,0,5,9,7,0,2][k];f.x=x+nx*(r+.5*half)
      }
      if(f.in===null&&k<3&&f.h<.01&&f.on===null){f.lies=true;f.h=.01;f.age=0;if(k===1)f.burst=.01}
     }
@@ -106,7 +108,7 @@ function createFlights(){
    const calm=f.lies||f.on!==null,tip=host>=0?.5*Math.sin(.8*f.age+own):k===0?(calm?.1:.5*Math.sin(.9*f.age+own)):k===1?Math.atan2(f.vh,Math.hypot(f.vx,f.vy))*.7:k===2?(calm?0:.6*Math.sin(1.4*f.age)):k===5?.14*Math.cos(1.7*f.age):Math.max(-.5,Math.min(.5,1.6*f.vh));
    f.bank=(f.bank||0)+(Math.max(-1,Math.min(1,(f.veer||0)*.9+f.spin*.22))-(f.bank||0))*(1-Math.exp(-4*dt));
    bearing.set([k+(host>=0?8:0),f.turn,f.gone,tip],4*n);
-   quirk.set([f.own,f.beat,f.burst||0,host>=0?.6*Math.sin(.6*f.age+2*own):k===0?(calm?0:.5*Math.cos(1.1*f.age+own)):k===2?(calm?0:f.roll):k===5?.16*Math.sin(2*f.age):k===1?0:f.bank],4*n)
+   quirk.set([f.own,f.beat,f.burst||0,host>=0?.6*Math.sin(.6*f.age+2*own):k===0?(calm?0:.5*Math.cos(1.1*f.age+own)):k===2?(calm?0:f.roll):k===5?.16*Math.sin(2*f.age):k===6?.25*Math.sin(.23*f.age+own)-.45*Math.cos(f.turn):k===1?0:f.bank],4*n)
   });
   return held
  }
@@ -213,6 +215,23 @@ function flightShaders(g,common,lighting){
    }
    return all1;
   }
+  if(kind>5.5){
+   // A round drum in foil, two wings of three panes each, a bowl that listens
+   // on one side, and a mast with a lamp that lights as it beeps.
+   float r=length(p.yz),drum=slab(r-.2,p.x,.25,.07)-.004*sin(p.x*70.+3.*sin(p.y*23.+p.z*17.));
+   vec2 all1=vec2(drum,0.);
+   all1=near2(all1,vec2(length(vec2(r-.2,abs(p.x)-.15))-.018,2.));
+   all1=near2(all1,vec2(line2(vec2(p.x,p.z),vec2(-.01,0.),vec2(.01,0.),.022,.022)+max(0.,y-.95),2.));
+   float cell=clamp(floor((y-.3)/.235),0.,2.),v=y-.4175-.235*cell;
+   float pane=slab(length(max(abs(vec2(p.x,v))-vec2(.2,.06),0.))-.045,p.z-.025,.014,.008);
+   all1=near2(all1,vec2(pane,max(abs(p.x)-.222,abs(v)-.083)>0.?2.:1.));
+   vec3 e=p-vec3(.36,0.,.03);
+   float bowl1=max(abs(length(e-vec3(.2,0.,0.))-.27)-.012,e.x-.1);
+   all1=near2(all1,vec2(bowl1,5.));
+   all1=near2(all1,vec2(line1(p,vec3(.3,0.,.03),vec3(.54,0.,.03),.02,.02),2.));
+   all1=near2(all1,vec2(line1(p,vec3(-.12,0.,.15),vec3(-.2,0.,.46),.02,.012),2.));
+   return near2(all1,vec2(length(p-vec3(-.2,0.,.49))-.05,7.));
+  }
   // A dish of two shells with a rolled rim, ribs and rivets, lamps in sockets,
   // a drive below, and a cabin under glass.
   float r=length(p.xy),a=atan(p.y,p.x)+.3*odd.y,rib=smoothstep(.06,.0,abs(fract(a*1.9099)-.5));
@@ -240,6 +259,9 @@ function flightShaders(g,common,lighting){
   const vec2 e=vec2(.006,-.006);
   return normalize(e.xyy*form(p+e.xyy).x+e.yyx*form(p+e.yyx).x+e.yxy*form(p+e.yxy).x+e.xxx*form(p+e.xxx).x);
  }
+ // The lamp of a satellite, in step with its beeps, and its colour.
+ float beeping(){float slot1=floor(odd.y/.72),t=odd.y-.72*slot1;return step(mod(slot1,6.),2.5)*smoothstep(0.,.06,t)*exp(-11.*max(0.,t-.1));}
+ vec3 warm(){return mix(vec3(1.,.78,.35),vec3(.4,1.,.85),step(.5,fract(odd.x*7.)));}
  vec3 livery(){return odd.x<.33?vec3(.02,.24,.55):odd.x<.66?vec3(.75,.1,.06):vec3(.03,.42,.34);}
  vec3 hue1(){return mix(vec3(.15,1.,.65),vec3(.55,.35,1.),smoothstep(.35,.65,odd.x));}
  // What it trails: a plane's breath freezes in two lines, a saucer's beam
@@ -294,7 +316,7 @@ function flightShaders(g,common,lighting){
   }
   float cover=smoothstep(px,0.,low),glass=0.,on=0.,inner=.6-.375*low/px;
   vec3 dome=vec3(0.,0.,.2),v=o-dome;
-  if(kind>4.5){
+  if(kind>4.5&&kind<5.5){
    // The glass of the cabin stands before what is in it.
    float h=dot(v,d),q=h*h-dot(v,v)+.17;
    glass=smoothstep(0.,.03,q);on=-h-sqrt(max(q,0.));
@@ -343,6 +365,15 @@ function flightShaders(g,common,lighting){
    // Thin feathers glow against the lamp.
    c=hue*fall+hue*key*.4*max(0.,-dot(N,L))*(is<.5||is==2.?1.:.2)+mirror*fresnel*.4;
    if(is>3.5)c+=vec3(2.)*smoothstep(.75,.95,dot(n,normalize(l-d)));
+  }else if(kind>5.5){
+   // Foil on the drum, a flag or cells of deep blue on the wings, and a lamp
+   // in step with the beeps.
+   float net=abs(fract(p.x*7.5)-.5);
+   vec3 cells=fract(own*5.)<.6?banner(floor(fract(own*3.)*${schemes.length}.),vec2(.5+.5*p.y/.95,.5+p.x*2.),1.5):vec3(.03,.09,.36);
+   vec3 hue=is==0.?vec3(.95,.62,.22)*(.8+.5*worn.g):is==1.?cells*(1.-.5*smoothstep(.38,.5,net)):is==5.?vec3(.9,.9,.93):vec3(.62,.66,.74);
+   c=hue*fall*(is==0.?.7:1.)+mirror*(is==0.?hue*1.1:is==1.?vec3(.16+fresnel):vec3(.25+fresnel*.5))+key*shine*(is==1.?1.6:.8);
+   if(is==7.){c=warm()*(.35+.3*facing);glow1+=warm()*2.6*beeping();}
+   glow1+=warm()*beeping()*.5*exp(-14.*length(p-vec3(-.2,0.,.49)));
   }else if(kind<4.5){
    vec3 paint1=livery(),hue=vec3(.86,.88,.92);
    float seam=smoothstep(.012,.0,abs(fract(p.x*4.)-.5)/4.);
@@ -390,6 +421,10 @@ function flightShaders(g,common,lighting){
    vec3 port=vec3(-.34,-.99,.12),star=vec3(-.34,.99,.12),stern=vec3(-1.,0.,.1);
    c+=(vec3(1.,.05,.03)*LAMP(port)+vec3(.04,1.,.2)*LAMP(star))*(.8+1.4*night)+vec3(1.6)*LAMP(stern)*pow(max(0.,sin(odd.y*5.)),24.)*(1.+2.*night);
   }
+  if(kind>5.5){
+   vec3 tip1=vec3(-.2,0.,.49)-o;
+   c+=warm()*beeping()*.5*lantern(dot(tip1-d*dot(tip1,d),tip1-d*dot(tip1,d)));
+  }
   color=vec4(c,a)*left;
  }`,common+`
  uniform vec4 flight[8],bearing[8],quirk[8];
@@ -406,7 +441,7 @@ function flightShaders(g,common,lighting){
   vec4 b=flight[i];what=bearing[i];odd=quirk[i];over=b.xyz;
   bool held=what.x>7.5;what.x=mod(what.x,8.);
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);
-  if(b.w<=0.||held!=(mode==1)||part==1&&what.x<3.5){gl_Position=vec4(2.);return;}
+  if(b.w<=0.||held!=(mode==1)||part==1&&(what.x<3.5||what.x>5.5)){gl_Position=vec4(2.);return;}
   float c=cos(what.y),s=sin(what.y),cp=cos(what.w),sp=sin(what.w),cr=cos(odd.w),sr=sin(odd.w);
   vec3 X=vec3(c,s,0.),Y=vec3(-s,c,0.),Z=vec3(0.,0.,1.),X1=X*cp+Z*sp,Z1=Z*cp-X*sp;
   B=mat3(lean(X1),lean(Y*cr+Z1*sr),lean(Z1*cr-Y*sr));

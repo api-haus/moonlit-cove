@@ -13,6 +13,12 @@ const droneGain=()=>world.drone/100;
 // Map linear travel to an exponential depth with an exact zero endpoint.
 const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*world.purr/100))/1000;
 const tint=()=>world.character/100;
+// How loud the places are, whether it is night, and on which side the skate
+// park lies in the picture.
+const places=()=>{
+ const [w,h]=waterSize(),luck=Math.fround((session?.seed??0)%997*Math.fround(5.7))%1;
+ return [world.places/100,+(world.sky==='night'),w>h?(luck<.5?-.6:.6):0]
+};
 const send=message=>session?.node?.port.postMessage(message);
 // What the kernel needs to know about the bowl as a whole.
 const bowlTuning=()=>({viscosity:world.viscosity*(session?.palette.flow??1),
@@ -182,7 +188,7 @@ async function begin(){
   await Promise.all([resume,ctx.audioWorklet.addModule(url)])
   if(s!==session)return;
   s.node=new AudioWorkletNode(ctx,'night-water',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
-   processorOptions:{visuals:visualsOn,bounds:waterSize(),projection:projection(),bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),
+   processorOptions:{visuals:visualsOn,bounds:waterSize(),projection:projection(),bytes,seed:s.seed,color:tint(),shore:surf(),drone:droneGain(),purr:purrDepth(),timer:seconds(),places:places(),
     count:world.count,magnets:world.magnets/100,saved:saved??null,bowl:bowlTuning()}});
   s.output=ctx.createGain();s.output.gain.value=gain();
   s.node.onprocessorerror=()=>finish(s,'Playback was interrupted. Tap play to restart.');
@@ -341,7 +347,7 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),toggled:reveal,
  else{
   if(key==='scale')send({shore:surf()});
   if(key==='season'&&session)toys.dress(season());
-  send({bowl:bowlTuning()});scene?.wake();wakeBowl()
+  send({bowl:bowlTuning(),places:places()});scene?.wake();wakeBowl()
  }
  keepWorld()
 }});
@@ -406,7 +412,7 @@ for(const event of ['cove-layer','cove-picture'])window.addEventListener(event,(
 window.addEventListener('resize',()=>{
  if(!visualsOn)return;
  sandbox.release();
- send({bounds:waterSize(),projection:projection()})
+ send({bounds:waterSize(),projection:projection(),places:places()})
 });
 function wakeBowl(){if(!frame)frame=requestAnimationFrame(drawBowl)}
 function drawBowl(now){
@@ -416,7 +422,7 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit})});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way})});
   const show=()=>{scene?.wake();wakeBowl()};
   // The first picture waits until it is whole.
   if(lacks&&document.body.classList.contains('opening')){lacks.then(show,lost);return}
