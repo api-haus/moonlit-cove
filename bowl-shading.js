@@ -1160,7 +1160,7 @@ function bowlShaders(g){
   float wide=max(fwidth(at.x),1e-4)*1.2;
   for(int j=0;j<int(livery.w);j++){
    vec4 inks=texelFetch(layers,ivec2(bead,2*j),0),set1=texelFetch(layers,ivec2(bead,2*j+1),0);
-   int code=int(inks.w),part=(code>>6)&3,which=code&63;
+   int code=int(inks.w),part=code/${partBit}&3,which=code%${partBit};
    if(part!=0&&part!=zone)continue;
    float c1=cos(set1.y),s1=sin(set1.y),by=1.;
    vec3 mask;float back=0.,round1=0.;
@@ -1174,7 +1174,7 @@ function bowlShaders(g){
     // One in front, or seven spread over the ball.
     float yaw=set1.z*3.1416,lift=set1.w*1.5708,best=-1.,tip=0.;
     vec3 seat=vec3(sin(yaw)*cos(lift),sin(lift),cos(yaw)*cos(lift)),l1=normalize(L);
-    if((code>>9)>0)for(int n=0;n<7;n++){
+    if(code>=${spreadBit})for(int n=0;n<7;n++){
      float t=float(n),z=1.-(2.*t+1.)/7.,a=t*2.39996+yaw+float(j)*1.3;
      vec3 c=vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);
      if(livery.z>0.)c=c.xzy;
@@ -1194,12 +1194,12 @@ function bowlShaders(g){
     vec2 at1=(vec2(n%8,n/8)+.5+.5*v)*${stencilSide}./vec2(textureSize(stencils,0));
     float texels=wide/size*${stencilSide/2}.,lod=log2(max(1.,texels)),soft1=clamp(.5*texels,.1,.5);
     vec4 s=smoothstep(vec4(.5-soft1),vec4(.5+soft1),textureLod(stencils,at1,lod));
-    mask=s.rgb;back=(code&256)>0?s.a:max(mask.x,max(mask.y,mask.z));
+    mask=s.rgb;back=(code&${stuckBit})>0?s.a:max(mask.x,max(mask.y,mask.z));
     round1=textureLod(stencils,at1+vec2(0.,-.004),lod+3.).a;
    }
-   vec3 c=(code&256)>0?vec3(.9):inkOf(inks.x);
+   vec3 c=(code&${stuckBit})>0?vec3(.9):inkOf(inks.x);
    c=mix(mix(mix(c,inkOf(inks.x),mask.x),inkOf(inks.y),mask.y),inkOf(inks.z),mask.z);
-   if((code&256)>0){glued=over(glued,c,back);ridge=max(ridge*(1.-back),round1);}
+   if((code&${stuckBit})>0){glued=over(glued,c,back);ridge=max(ridge*(1.-back),round1);}
    else{w=over(w,c*mix(vec3(1.),vec3(.93,.82,1.08),night),back);glued.a*=1.-back;}
   }
   return w;

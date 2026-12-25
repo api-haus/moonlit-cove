@@ -27,16 +27,21 @@ function upcoming(now,holidays={}){
  }
  return [...list.values()].sort((a,b)=>a.at-b.at)
 }
+// The days of occasions.js in the coming year that lie ahead, soonest first.
+const marksAhead=now=>occasions.map(o=>({o,day:nextDay(o,numberOf(now))})).filter(m=>m.day!==null&&m.day<numberOf(now)+365).sort((a,b)=>a.day-b.day);
+const midnight=day=>{const d=new Date(day*864e5);return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())};
 function until(ms){
  const s=Math.max(0,Math.ceil(ms/1000)),d=s/86400|0,h=s/3600%24|0,m=s/60%60|0;
  return d>6?d+' days':d?d+' d '+h+' h':h?h+' h '+m+' min':m?m+' min '+String(s%60).padStart(2,'0')+' s':s+' s'
 }
-function createCalendar({host,controls,shelf,tell}){
+function createCalendar({host,controls,shelf,tell,deal}){
  const day=864e5,dated=at=>at.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
- const next=make('div',{class:'next'}),strip=make('div',{class:'year'}),list=make('ul',{class:'coming'}),where=make('select',{id:'country','aria-label':'Holidays of'});
+ const next=make('div',{class:'next'}),strip=make('div',{class:'year'}),list=make('ul',{class:'coming'}),mixed=make('div',{class:'mixed'}),where=make('select',{id:'country','aria-label':'Holidays of'});
  const last=make('div',{id:'last','aria-hidden':'true'});
- controls.section('Year').prepend(next,strip,list,make('label',{class:'where'},'Holidays of',where));
+ controls.section('Year').prepend(next,mixed,strip,list,make('label',{class:'where'},'Holidays of',where));
  host.append(last);
+ // A bowl as it will be dealt on that day.
+ const visit=o=>{controls.set('season',o.id);deal();tell(o.cheer+'. "By the calendar" brings today back.')};
  let ahead=[],known={},drawnFor='';
  const text=(node,v)=>{if(node.textContent!==v)node.textContent=v};
  function draw(){
@@ -61,10 +66,19 @@ function createCalendar({host,controls,shelf,tell}){
     onclick:()=>{controls.set('season',f.id);tell(f.name+'. "By the calendar" brings today back.')}},f.name))
   }
   for(const h of ahead)if(h.off)parts.push(make('i',{class:h.some?'off some':'off',title:`${h.off}, ${dated(h.at)}`,style:`left:${at(h.at)}%`}));
+  // Every day worth marking is a tick in its own colours.
+  const marks=marksAhead(now);
+  for(const {o,day:d} of marks)parts.push(make('i',{class:'mark',title:`${o.name}, ${dated(midnight(d))}`,style:`left:${at(midnight(d))}%;width:max(3px,${o.days/3.65}%);background:${ribbonOf(o)}`}));
+  const on=occasionsOn(numberOf(now)).slice(0,6);
+  mixed.hidden=!on.length;mixed.replaceChildren('In the mix today',...on.map(([o])=>make('button',{title:o.cheer,onclick:()=>visit(o)},make('i',{style:'background:'+ribbonOf(o)}),o.name)));
   parts.push(make('i',{class:'now',title:'Today',style:`left:${at(now)}%`}));
-  strip.style.height=36+18*lanes.length+'px';strip.replaceChildren(...parts);
-  list.replaceChildren(...ahead.slice(1,8).map(h=>make('li',{},
-   make('b',{},h.name),make('time',{},until(h.at-now)),make('span',{},(h.own?h.own+' · ':'')+h.at.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(h.off?h.some?' · holiday in some regions':' · holiday':'')))));
+  strip.style.height=46+18*lanes.length+'px';strip.replaceChildren(...parts);
+  const soon=[...ahead.slice(1),...marks.filter(({o,day:d})=>o.strength>=.4&&d>numberOf(now)).map(({o,day:d})=>({o,name:o.name,at:midnight(d)}))].sort((a,b)=>a.at-b.at);
+  list.replaceChildren(...soon.slice(0,14).map(h=>{
+   const said=[make('b',{},...h.o?[make('i',{style:'background:'+ribbonOf(h.o)})]:[],h.name),make('time',{},until(h.at-now)),
+    make('span',{},(h.own?h.own+' · ':'')+h.at.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(h.off?h.some?' · holiday in some regions':' · holiday':''))];
+   return make('li',{},...h.o?[make('button',{title:'Press to see it now',onclick:()=>visit(h.o)},...said)]:said)
+  }));
   tick()
  }
  // On the day itself, the one after it takes over in the afternoon.
@@ -73,6 +87,9 @@ function createCalendar({host,controls,shelf,tell}){
  function announce(){
   if(!ahead[0]||world.countdown==='never')return;
   const now=new Date(),{name,at}=nearest(now),left=at-now;
+  // What is on this very day has the first word.
+  const own=occasionsOn(numberOf(now)).find(([o,s])=>s>=.99*o.strength||o.mood==='q'&&s>.2);
+  if(left>day&&own)return tell(own[0].cheer);
   if(left<=7*day)tell(name+(left>0?' in '+until(left):' is today'))
  }
  // Once a second, and nothing is written unless it changed.

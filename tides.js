@@ -12,17 +12,24 @@ function tide(name,day){
  return at(n)*(1-s)+at(n+1)*s
 }
 const rising=(name,day,least,most)=>least+(most-least)*Math.min(1,Math.max(0,tide(name,day)-.45)/.45);
-// One name out of a list. Those at the flood come up to ten times as often.
+// One name out of a list. Those at the flood come up to ten times as often, and
+// the days in occasions.js lean it, though at least half is left to the tides.
 const scales=new Map();
-function drawnOf(names,roll,day,realm=''){
+function scaleOf(names,day,realm){
  const key=realm+'/'+day;
- let table=scales.get(key);
- if(!table){
+ let scale=scales.get(key);
+ if(!scale){
+  const calls=callsOf(realm.trim(),day),own=names.map(name=>unheard(name,day)?0:rising(realm+name,day,.35,3.5));
+  const called=names.map(name=>calls.get(name)??0),pull=called.reduce((a,b)=>a+b,0),share=Math.min(.5,.55*pull),all=own.reduce((a,b)=>a+b,0);
   let sum=0;
-  table=names.map(name=>sum+=rising(realm+name,day,.35,3.5));
+  scale={pull,table:own.map((v,i)=>sum+=v+(pull&&all*share/(1-share)*called[i]/pull))};
   if(scales.size>400)scales.clear();
-  scales.set(key,table)
+  scales.set(key,scale)
  }
+ return scale
+}
+function drawnOf(names,roll,day,realm=''){
+ const {table}=scaleOf(names,day,realm);
  return Math.max(0,table.findIndex(v=>v>roll*table.at(-1)))
 }
 // A run of numbers that is always the same for the same piece.

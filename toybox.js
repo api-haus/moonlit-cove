@@ -22,7 +22,7 @@ const magnetKind=10,mostPieces=96;
 // How many pieces a new bowl gets. Most cover half to two thirds of the water,
 // and one in eight is as full as it goes without them pushing each other about.
 const bowlful=()=>Math.round(Math.random()<.125?40+8*Math.random():28+10*Math.random());
-function createToybox({send,changed}){
+function createToybox({send,changed,day=()=>today}){
  // Pieces sent and not yet heard back about, and pieces the kernel may still
  // report once after they were taken out.
  const known=new Map(),waiting=new Set(),leaving=new Map(),past=[];
@@ -98,13 +98,13 @@ function createToybox({send,changed}){
   adopt({from,beads}){
    beads.forEach(([kind,r,,,charge],i)=>{
     const id=from+i;
-    known.set(id,{...plainPiece,id,look:Math.random()*997|0,day:today,kind,r,charge,born:{kind,r}})
+    known.set(id,{...plainPiece,id,look:Math.random()*997|0,day:day(),kind,r,charge,born:{kind,r}})
    });
    next=Math.max(next,from+beads.length);
    changed()
   },
   add(wishes,key){
-   const list=put(wishes.map(wish=>{const id=next++;return {...plainPiece,look:Math.random()*997|0,day:today,...wish,id}}));
+   const list=put(wishes.map(wish=>{const id=next++;return {...plainPiece,look:Math.random()*997|0,day:day(),...wish,id}}));
    if(list.length)record(key,()=>take(list.map(p=>p.id).filter(id=>known.has(id))));
    changed();
    return list.map(p=>p.id)
@@ -139,7 +139,7 @@ function createToybox({send,changed}){
    for(const p of known.values()){
     if(!p.born||p.born.kind>=magnetKind)continue;
     const name=guise(p.look,felt),kind=name?beadKinds.findIndex(k=>k.name===name):p.born.kind;
-    if(kind!==p.kind)list.push({...p,kind,r:clip(p.born.r*(name?festiveSize[name](p.look):1),.05,.48)})
+    if(kind!==p.kind)list.push({...p,kind,r:clip(p.born.r*(festiveSize[name]?.(p.look)??1),.05,.48)})
    }
    if(list.length){reshape(list);changed()}
   },

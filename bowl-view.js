@@ -494,7 +494,10 @@ async function createBowlView(canvas){
   // Small lights drift over the pool. They come out as it gets dark.
   // What the season brings comes and goes over a second or two. What is laid
   // out with the ground changes at once.
-  for(const {id} of feasts)mood[id]=still||!dt1||mood[id]===undefined?light.season[id]:mood[id]+(light.season[id]-mood[id])*(1-Math.exp(-dt1/.8));
+  for(const id in {...mood,...light.season})if(id!=='burst'){
+   const to=light.season[id]??0;
+   mood[id]=still||!dt1||mood[id]===undefined?to:mood[id]+(to-mood[id])*(1-Math.exp(-dt1/.8))
+  }
   if(Object.values(mood).some(v=>v>0&&v<.004))for(const id in mood)if(mood[id]<.004&&!light.season[id])mood[id]=0;
   decked=scenery(mood);params.lampHues=decked.lamps;
   if(felt!==light.season){

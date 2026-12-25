@@ -51,7 +51,7 @@ function spanOf(f,year){
  return f.span.map(d=>{const t=+dayIn(year,d);return last=t<last?+dayIn(year+1,d):t})
 }
 // How strongly each is felt at a moment, on the clock of whoever looks. chosen
-// is one to hold at its height with its season, 'none', or 'auto'.
+// is one to hold at its height with its season, one of occasions, 'none', or 'auto'.
 function almanac(now,chosen='auto'){
  const felt={},day=864e5,at=+now;
  const soft=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
@@ -67,6 +67,8 @@ function almanac(now,chosen='auto'){
    felt[f.id]=Math.max(felt[f.id],Math.min(soft((at-from)/(full-from)),soft((gone-at)/(gone-fade-day))))
   }
  }
+ if(chosen==='auto')for(const [o,s] of occasionsOn(numberOf(now)))felt[o.id]=s;
+ if(occasionBy.has(chosen))felt[chosen]=occasionBy.get(chosen).strength;
  return felt
 }
 // What that puts into the picture. lamps holds five colours, three numbers each.
@@ -76,6 +78,14 @@ function scenery(felt){
  for(const f of feasts)if(f.lamps&&w(f.id)){
   sum+=w(f.id);most=Math.max(most,w(f.id));
   f.lamps.forEach((hex,i)=>{for(let c=0;c<3;c++)lamps[3*i+c]+=w(f.id)*(parseInt(hex.slice(1+2*c,3+2*c),16)/255)**2.2})
+ }
+ // The greater days hang up lights of their own, in the colours of their flag.
+ for(const id in felt){
+  const o=occasionBy.get(id),s=1.5*(felt[id]-.42);
+  if(!o||s<=0||o.mood==='q')continue;
+  sum+=s;most=Math.max(most,s);
+  const hues=lightsOf(o);
+  for(let i=0;i<15;i++)lamps[i]+=s*(parseInt(hues[Math.floor(i/3)*hues.length/5|0].slice(1+2*(i%3),3+2*(i%3)),16)/255)**2.2
  }
  return {cold:Math.max(w('christmas'),w('newyear'),w('winter')),heat:w('tiki'),snow:Math.max(w('christmas'),.8*w('newyear'),.4*w('winter')),
   leaves:Math.max(w('autumn'),.6*w('halloween')),petals:Math.max(w('easter'),.8*w('spring'))*(1-.8*w('patrick')),clovers:w('patrick'),hearts:w('valentine'),
@@ -94,6 +104,10 @@ function guise(look,felt){
    from+=share
   }
  }
+ // Smaller days bring a few things as well, at most one in five between them.
+ const brought=Object.keys(felt).flatMap(id=>felt[id]?(occasionBy.get(id)?.kinds??[]).map(([name,share])=>[name,share*felt[id]]):[]),all=brought.reduce((sum,[,s])=>sum+s,0);
+ let at=(look*.2451223+.37)%1*Math.max(1,all/.2);
+ for(const [name,share] of brought)if((at-=share)<0)return name;
  return chance>.93?'Specimen':chance>.83?'Fluff':chance>.818?'Bath bomb':null
 }
 // The hat a slime puts on by itself: about four in seven do, at the height.

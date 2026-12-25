@@ -322,7 +322,7 @@ const water={
   return [x*innerWidth,y*innerHeight,r*Math.min(innerWidth,innerHeight)]
  }
 };
-const toys=createToybox({send,changed(){
+const toys=createToybox({send,day(){const o=occasionBy.get(world.season);return o?nextDay(o,today)??today:today},changed(){
  if(!window.sandbox)return;
  if(toys.size!==world.count)controls.set('count',toys.size,true);
  sandbox.refresh();wakeBowl();keepBowl()
@@ -377,7 +377,7 @@ function welcome(){
 }
 for(const [key,value] of Object.entries(shelf.get('world')??{}))controls.set(key,value);
 const album=createAlbum({controls,shelf,tell:sandbox.tell,put:piece=>toys.add([{...whole(piece),x:.6*Math.random()-.3,y:.6*Math.random()-.3}]).length>0});
-const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell});
+const calendar=createCalendar({host:document.querySelector('main'),controls,shelf,tell:sandbox.tell,deal:()=>toys.deal()});
 
 // ---- Drawing
 function lost(error){

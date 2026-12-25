@@ -85,7 +85,8 @@ const iceOf=({kind,ice,look},felt,cold)=>neverIced.includes(kind)||ice===-2?0:ic
 // 4 a witch's, 5 a straw hat with a hibiscus. When nobody has chosen, the
 // season does, and now and then one simply likes hats.
 const plainHats=[1,5,4,3];
-const hatOf=({kind,hat,look,day},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||((look*.3819660+.47)%1<rising('hats',day,.08,.3)?plainHats[drawnOf(['top','straw','witch','green'],(look*.2360680+.3)%1,day,'hat ')]:0);
+const hatNames=['top','straw','witch','green'];
+const hatOf=({kind,hat,look,day},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||((look*.3819660+.47)%1<rising('hats',day,.08,.3)+.3*scaleOf(hatNames,day,'hat ').pull?plainHats[drawnOf(hatNames,(look*.2360680+.3)%1,day,'hat ')]:0);
 // Its hair, under any hat: 6 a swoop, 7 a quiff, 8 a bob, 9 dripping locks,
 // 10 spikes, 11 two buns, 12 orange peel.
 const hairOf=({kind,hair,look,day})=>kind!==slimeKind||hair===-2?0:hair>=6?hair:(look*.7548777+.11)%1<rising('hair',day,.15,.45)?6+drawnOf(['swoop','quiff','bob','locks','spikes','buns','peel'],(look*.5698403+.37)%1,day,'hair '):0;
@@ -117,18 +118,39 @@ const schemes=[
  {name:'Aurora',stripes:['#1b2a6b','#1fa39a','#7df0a8','#6a7bff','#b04ae0']},
  {name:'Lagoon',stripes:['#eafff4','#7de8d8','#22b2c8','#1467a8','#123a78']},
  {name:'Forest',stripes:['#dff0a0','#8ccf5a','#3f9a55','#1f6650','#5a3d2b']},
- {name:'Embers',stripes:['#fff0a8','#ffb02e','#f4511e','#a31621','#2b0f1e']}
+ {name:'Embers',stripes:['#fff0a8','#ffb02e','#f4511e','#a31621','#2b0f1e']},
+ {name:'Ukrainian flag',stripes:['#0057b7','#ffd700']},
+ {name:'1978 Pride flag',stripes:['#ff69b4','#ff0000','#ff8e00','#ffff00','#008e00','#00c0c0','#400098','#8e008e']},
+ {name:'Intersex Progress flag',stripes:['#e22016','#f28917','#efe524','#78b82a','#2c58a4','#6d2380'],chevrons:['#fdd817','#ffffff','#f4aec8','#7bcce5','#945516','#0a0a0a'],eye:'#66338b'},
+ {name:'Two-Spirit flag',stripes:['#e50000','#ff8d00','#ffee00','#028121','#004cff','#770088'],badge:['feathers','#ffffff']},
+ {name:'Disability Pride flag',stripes:['#595959'],slant:['#cf7280','#eede77','#e8e8e8','#7bc2e0','#3bb07d']},
+ {name:'Polyamory flag',stripes:['#009fe3','#e50051','#340c46'],wedge:'#ffffff',badge:['heart','#fcbf00']},
+ {name:'Sapphic flag',stripes:['#fe8ca9','#ffffff','#fe8ca9'],badge:['violets','#7b3fa8']},
+ {name:'Abrosexual flag',stripes:['#65c286','#b4e4cc','#ffffff','#e796b7','#d9446e']},
+ {name:'Demigirl flag',stripes:['#7f7f7f','#c4c4c4','#ffaec9','#ffffff','#ffaec9','#c4c4c4','#7f7f7f']},
+ {name:'Demiboy flag',stripes:['#7f7f7f','#c4c4c4','#9ad9eb','#ffffff','#9ad9eb','#c4c4c4','#7f7f7f']},
+ {name:'Neutrois flag',stripes:['#ffffff','#1f9f00','#0a0a0a']},
+ {name:'Bear flag',stripes:['#623804','#d56300','#fedd63','#fee6b8','#ffffff','#555555','#0a0a0a']}
 ];
-const flagCount=schemes.findIndex(s=>s.name==='Sunset'),schemeWays=['Blended','Striped','Swirled','Stickers'];
+// Kept by number in what people have saved, so new ones go to the end.
+const schemeNames=schemes.map(s=>s.name),flagNames=schemeNames.filter(n=>n.endsWith('flag')),plainNames=schemeNames.filter(n=>!n.endsWith('flag')),schemeWays=['Blended','Striped','Swirled','Stickers'];
 // All of them in one picture, five to a row, each with a margin of its own edge.
+const badges={
+ heart(x,y){x=Math.abs(x-.2)/.13;y=-y/.13+.15;return x*x+(y-.75*Math.sqrt(x))**2<.75},
+ violets:(x,y)=>[[-.17,.03],[0,-.05],[.17,.03]].some(([a,b])=>{const u=x-.875-a,v=y-b,r=Math.hypot(u,v);return r<.055+.04*Math.abs(Math.cos(2.5*Math.atan2(v,u)))}),
+ feathers:(x,y)=>[-1,1].some(s=>{const u=x-.875-.16*s,v=y,a=.35*s,p=u*Math.cos(a)+v*Math.sin(a),q=v*Math.cos(a)-u*Math.sin(a);return (p/.075)**2+((q+.03)/.27)**2<1&&Math.abs(p)>.008||Math.abs(p)<.014&&q>0&&q<.36})
+};
 const flagWide=128,flagTall=80,flagEdge=8;
 function flagSheet(){
- const across=5,w=across*flagWide,h=Math.ceil(schemes.length/across)*flagTall,data=new Uint8Array(4*w*h),fine=3;
+ const across=5,w=across*flagWide,h=Math.ceil(schemes.length/across)*flagTall,data=new Uint8Array(4*w*h),fine=2;
  const rgb=hex=>[1,3,5].map(i=>(parseInt(hex.slice(i,i+2),16)/255)**2.2);
- schemes.forEach(({stripes,chevrons,ring,wedge},n)=>{
-  const bands=stripes.map(rgb),arrows=chevrons?.map(rgb),loop=ring&&rgb(ring),corner=wedge&&rgb(wedge);
+ schemes.forEach(({stripes,chevrons,ring,wedge,eye,slant,badge},n)=>{
+  const bands=stripes.map(rgb),arrows=chevrons?.map(rgb),loop=ring&&rgb(ring),corner=wedge&&rgb(wedge),pupil=eye&&rgb(eye),across1=slant?.map(rgb),sign=badge&&rgb(badge[1]);
   const at=(u,v)=>{
    const x=1.75*u,y=Math.abs(v-.5),far=x+y;
+   if(sign&&badges[badge[0]](x,v-.5))return sign;
+   if(pupil&&Math.abs(Math.hypot(x-.17,y)-.085)<.025)return pupil;
+   if(across1){const t=(x/1.75-v)*3.4/.62+2.5;if(t>=0&&t<5)return across1[Math.floor(t)]}
    if(corner&&x/.62+y/.5<1)return corner;
    if(arrows&&far<.86)return arrows[Math.max(0,Math.floor((far-.38)/.12)+1)]??arrows.at(-1);
    if(loop&&Math.abs(Math.hypot(1.75*(u-.5),v-.5)-.24)<.045)return loop;
@@ -146,12 +168,12 @@ function flagSheet(){
 // Which one a piece wears, or -1, and how. One in eight has a flag of its own
 // accord, and up to two in five when that tide is in. A piece somebody has painted keeps its paint. A flag
 // dealt onto a grave could be read as a threat, so only a person paints those.
-const schemeNames=schemes.map(s=>s.name);
 function schemeOf({kind,scheme,tint,look,day}){
  if(scheme>=0)return scheme;
  if(scheme<-1||tint!=null||kind===tombKind)return -1;
- const chance=(look*.4142136+.53)%1,pick=(look*.7320508+.29)%1,flags=rising('flags',day,.12,.42);
- return chance<flags?drawnOf(schemeNames.slice(0,flagCount),pick,day,'flag '):chance>.94?flagCount+drawnOf(schemeNames.slice(flagCount),pick,day,'scheme '):-1
+ const chance=(look*.4142136+.53)%1,pick=(look*.7320508+.29)%1,flags=Math.min(.5,rising('flags',day,.12,.42)+.2*scaleOf(flagNames,day,'flag ').pull);
+ if(chance<flags)return schemeNames.indexOf(flagNames[drawnOf(flagNames,pick,day,'flag ')]);
+ return chance>.94-.1*Math.min(1,scaleOf(plainNames,day,'scheme ').pull)?schemeNames.indexOf(plainNames[drawnOf(plainNames,pick,day,'scheme ')]):-1
 }
 const wayOf=({kind,way,look})=>{const n=way>=0?way:Math.floor((look*.2360680+.71)%1*4);return kind===22?Math.min(1,n):n};
 const schemeLight=schemes.map(({stripes})=>[1,3,5].map(i=>stripes.reduce((sum,hex)=>sum+(parseInt(hex.slice(i,i+2),16)/255)**2.2,0)/stripes.length));
