@@ -1,3 +1,30 @@
+// How many pixels the scene may have: as many as fit in so many milliseconds
+// of the GPU, going by what it took with as many as it has. Browsers that keep
+// that to themselves stay with the first.
+function createMeter(gl,first){
+ const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2'),spans=[];
+ let query,open=false,dots=first,top=Infinity,rest=0;
+ return {
+  begin(){if(timer&&!query){query=gl.createQuery();gl.beginQuery(timer.TIME_ELAPSED_EXT,query);open=true}},
+  end(){
+   if(open){gl.endQuery(timer.TIME_ELAPSED_EXT);open=false;return}
+   if(!query||!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))return;
+   if(!gl.getParameter(timer.GPU_DISJOINT_EXT)&&rest--<=0)spans.push(gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6);
+   gl.deleteQuery(query);query=null
+  },
+  // Full size of the screen, the time to spend, and whether to go by it.
+  dots(full,goal,free){
+   if(!free){spans.length=0;return first}
+   if(spans.length>=20){
+    const took=spans.sort((a,b)=>a-b)[spans.length>>1],fit=Math.max(first,Math.min(full,top,dots*goal/took));
+    spans.length=0;
+    if(took>1.5*goal&&dots>first){dots=top=Math.max(first,.8*fit);rest=20}
+    else if(fit>1.2*dots||fit===full&&dots<full){dots=fit;rest=20}
+   }
+   return Math.min(dots,Math.max(first,full))
+  },
+ }
+}
 // Small WebGL2 forward renderer. Light and colour stay in half floats until
 // the last pass encodes them for the display.
 function bowlGL(gl){

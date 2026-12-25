@@ -302,10 +302,10 @@ function createFloes(count){
 async function createBowlView(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
- const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after);
+ const g=bowlGL(gl),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after),meter=createMeter(gl,1100000);
  const [{n,grain}]=await Promise.all([prepareBowlMaps(),
   // What is drawn once and kept, and the last step of every frame.
-  g.ready([...['cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish])]);
+  g.ready([...['cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish,after.smooth,after.enlarge])]);
  if(gl.isContextLost())throw Error('WebGL context lost');
  // Texture rows: sphere, finish, pigment, spin, then two each of neighbours,
  // waterline, wet film and foam, then look, paint, the colour they make, who
@@ -389,11 +389,12 @@ async function createBowlView(canvas){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,foam.w,foam.h,gl.RGBA,gl.FLOAT,foam.pixels)
  }
  function allocate(bounds,ratio,[budget,n,,cells]){
-  const scale=Math.min(ratio,2,Math.sqrt(budget/(innerWidth*innerHeight)),2048/Math.max(innerWidth,innerHeight));
-  const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
-  if(!scene||scene.w!==w||scene.h!==h){
-   canvas.width=w;canvas.height=h;
-   scene=frame.resize(w,h);params.resolution=[w,h];
+  // The canvas has the pixels of the screen, up to four for each of the scene.
+  const most=Math.min(ratio,4096/Math.max(innerWidth,innerHeight)),within=dots=>Math.min(most,Math.sqrt(dots/(innerWidth*innerHeight)));
+  const [w,h,W,H]=[within(budget),within(4*budget)].flatMap(k=>[Math.round(innerWidth*k),Math.round(innerHeight*k)]);
+  if(!scene||scene.w!==w||scene.h!==h||canvas.width!==W||canvas.height!==H){
+   canvas.width=W;canvas.height=H;
+   scene=frame.resize(w,h,w===W&&h===H);params.resolution=[w,h];
    room('contacts',Math.ceil(w/3),Math.ceil(h/3));
    room('mirror',Math.ceil(w/6),Math.ceil(h/6));
    room('volume',Math.ceil(w/4),Math.ceil(h/4));
@@ -490,9 +491,12 @@ async function createBowlView(canvas){
    if(stable>300&&tier<maxTier){tier++;late=stable=0}
   }
   if(quality!==previous){tier=maxTier;previous=quality;stable=late=0}
-  const profile=profiles[tier],bounds=waterSize();
-  const key=[innerWidth,innerHeight,devicePixelRatio,tier].join('/'),resized=key!==config;
+  const bounds=waterSize(),full=innerWidth*innerHeight*devicePixelRatio**2;
+  const profile=profiles[tier].slice(),dots=meter.dots(full,quality==='high'?5:2.2,tier>1);
+  if(tier>1)profile[0]=Math.max(profile[0],dots);
+  const key=[innerWidth,innerHeight,devicePixelRatio,tier,Math.round(profile[0])].join('/'),resized=key!==config;
   if(resized){allocate(bounds,devicePixelRatio,profile);config=key;late=stable=0}
+  meter.begin();
   if(session.seed!==seeded){worn.length=0;laid='';coast=false;seeded=session.seed}
   const goal=taken.slice(),dt1=!resized&&elapsed>0&&elapsed<250?elapsed*.001:0;
   // The further off, the greater things are, and the slower they move.
@@ -763,7 +767,7 @@ async function createBowlView(canvas){
   nearestPieces(sphere,row(4,2),params.count);
   sortPieces(sphere,row(4,2),row(15),row(16),params.count,params.camera,params.SUN);
   const runs=layPieces(sphere,finish,row(16),params.count,params.camera);
-  const across=canvas.width*params.camera[0]/bounds[0],sizes=[];
+  const across=scene.w*params.camera[0]/bounds[0],sizes=[];
   for(let i=0;i<params.count;i++)sizes.push(Math.min(240,8*Math.ceil((.275*across*sphere[4*i+3]+4)/8)));
   // A third of the cards and of the lagoon each frame, or all of them when
   // the cards have moved.
@@ -990,6 +994,7 @@ async function createBowlView(canvas){
   gl.disable(gl.BLEND);
   // The eye opens a little in the dark.
   frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
+  meter.end();
   return g.lacked()
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius

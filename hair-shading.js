@@ -134,6 +134,11 @@ function hairShaders(g,surface,placed,gelled,heaped1){
    if(d<.25*px||s>inside-along||head(o+ahead*s)<-.12)break;
    s+=max(d*.9,.4*px);
   }
+  // Beside it, where exactly it comes closest, or its outline is speckled.
+  if(low>.25*px&&low<1.2*px)for(float h=.06;h>.002;h*=.5){
+   float before1=hair(o+ahead*(near1-h)),after1=hair(o+ahead*(near1+h));
+   if(before1<low){low=before1;near1-=h;}else if(after1<low){low=after1;near1+=h;}
+  }
   vec3 p=o+ahead*near1;
   float cover=smoothstep(px,0.,low-.2*px)*smoothstep(-.1,-.02,head(p));
   if(cover<=0.){color=vec4(0);return;}
@@ -191,14 +196,14 @@ function hairShaders(g,surface,placed,gelled,heaped1){
   c+=hot*key.rgb*.4*smoothstep(.25,.75,away)*smoothstep(1.02,.8,away)*exp(-lit1);
   // Specks, as in the body.
   vec4 fleck=texture(grain,p.xy*3.1+own+p.z);
-  c+=mix(hot,vec3(1.),.5)*smoothstep(.72,.86,fleck.g)*(.25+1.6*pow(max(0.,sin(clock*(.5+fleck.r)+40.*fleck.b)),12.))*milk;
+  c+=mix(hot,vec3(1.),.5)*smoothstep(.72,.86,fleck.g)*(.2+.5*pow(max(0.,sin(clock*(.5+fleck.r)+40.*fleck.b)),12.))*milk;
   // Dimmer where locks lie against each other.
   c*=.35+.65*clamp(hair(p+n*.16)/.14,0.,1.);
   // It freezes over with its slime, from the tips.
   float rime=smoothstep(0.,.34,1.5*jelly.y-.8+.4*max(0.,p.y-1.5)+.9*(texture(grain,p.xy*.55+own).r-.5)+.7*(fleck.b-.5))*step(.001,jelly.y);
   c=mix(c,(key.rgb*(.25+.5*wrap)+near*.6+room*.5)*vec3(.8,.93,1.)*(.6+.7*fleck.r),rime*(.5+.35*fleck.b));
   vec3 mirror1=reflect(-E,N);
-  float fresnel=.04+.96*pow(1.-facing,5.);
+  float fresnel=.04+.96*pow(1.-max(facing,.16),5.);
   c=c*(1.-.7*fresnel)+room*fresnel*.8+window(mirror1,.05)*(fresnel+.05);
   c+=key.rgb*.7*pow(max(0.,dot(n,normalize(lampward-ahead))),70.);
   // It runs into the head without a seam.

@@ -49,6 +49,22 @@ with sync_playwright() as pw:
     spot = page.evaluate("""()=>{const [w,h]=water.size(),[x,y]=water.point({clientX:innerWidth*.8,clientY:innerHeight*.3}),[k,s,c,inv]=scene.camera;
      return [.5+.5*x*k/(w*(1-s*y*inv)),.5-.5*(-y*c*k/(h*(1-s*y*inv))+s*inv*h*.9)]}""")
     assert abs(spot[0]-.8) < .001 and abs(spot[1]-.3) < .001, spot
+    # A fast GPU draws every pixel of the screen, a slow one what fits its time,
+    # and one that keeps its time to itself stays where it began.
+    sizes = page.evaluate("""()=>{
+     const settle=(each,fixed=0)=>{
+      let dots=1e6,took=0;const timer=each&&{TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2};
+      const m=createMeter({getExtension:()=>timer,createQuery:()=>({}),beginQuery(){},endQuery(){took=fixed+each*dots},deleteQuery(){},getParameter:()=>false,QUERY_RESULT_AVAILABLE:3,QUERY_RESULT:4,getQueryParameter:(q,k)=>k===3||took*1e6},1e6);
+      const seen=new Set();
+      for(let i=0;i<4000;i++){dots=m.dots(8e6,2,true);seen.add(dots);m.begin();m.end()}
+      return [dots,seen.size]
+     };
+     return [settle(1e-7),settle(1e-6),settle(4e-6),settle(0)]
+    }""")
+    fast, middling, slow, silent = sizes
+    assert fast[0] == 8e6 and fast[1] == 2, sizes
+    assert 1.6e6 < middling[0] <= 2e6 and middling[1] <= 3, sizes
+    assert slow == [1e6, 1] and silent == [1e6, 1], sizes
     assert not errors, errors
     print('Wheel, keys, pinch and dial passed')
     browser.close()
