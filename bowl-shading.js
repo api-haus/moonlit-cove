@@ -413,7 +413,9 @@ function bowlShaders(g){
  // What the light crosses, in linear light. Colours are picked in display
  // values and turned linear before the solver adds them up: added up first,
  // they would fall off far too fast.
- const medium=g.pass(common+roundRim+`
+ const medium=g.pass(common+roundRim+embers+`
+ uniform sampler2D hearth;
+ uniform int blazing;
  uniform vec4 wisps[6];
  uniform vec3 wispHues[6];
  uniform int count,lightSize;
@@ -530,6 +532,7 @@ function bowlShaders(g){
   }
   // What burns about a bird lights the pool. See kindle.
   if(nested>0)emission+=texture(blaze,.5+.5*p/spread).rgb*3.*(1.-transmit*.4)*cell*6.;
+  if(blazing>0)emission+=embered(min(1.25,texture(hearth,.5+.5*p/spread).x))*(1.-transmit*.4)*cell*3.2;
   color=vec4(emission+strung,transmit);
  }`);
  // Cache the angular integral once per light tick. The next medium
@@ -1082,6 +1085,7 @@ function bowlShaders(g){
  vec4 dressed=vec4(0);
  float rosy=0.;
  vec3 remade(vec3 c);
+ ${charring}
  vec3 stored(vec3 c){
   vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at))));
   if(mixed.x>=0.&&(spottedOn==1||style.x==${drinkKind}.)&&dot(spotted,spotted)>0.)c=remade(c);
@@ -1090,6 +1094,7 @@ function bowlShaders(g){
    vec3 m=n.x*U+n.y*V+n.z*cross(U,V),lit=key.rgb*.7*max(0.,dot(m,SUN))+diffuse(b.xy+b.w*.6*m.xy)*.9+mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight;
    c=mix(c*(1.-.4*ridge),glued.rgb*lit+key.rgb*.12*pow(max(0.,dot(m,shiny)),40.),glued.a);
   }
+  if(burning>0)c=charred(c,n);
   if(laden<=0.)return plainly(c);
   vec3 own1=n.x*Lu+n.y*Lv+n.z*cross(Lu,Lv);
   // What dips into the water is gone.
@@ -1101,7 +1106,7 @@ function bowlShaders(g){
  vec4 shown(vec3 c,float cover){
   // Asked for its outline, only how high it stands. See stand.
   if(asked>1.5)return vec4(vec2(b.z+b.w*(sqrt(max(.2,1.-.8*dot(at,at)))+max(0.,-at.y))),0.,1.)*cover;
-  if(asked<=0.)return vec4(stored(c),cover);
+  if(asked<=0.){vec3 c1=stored(c);return vec4(c1,cover*whole);}
   vec3 l=normalize(spotted+vec3(0.,0.,1e-6));
   return vec4(atan(l.x,l.z)/3.1416,asin(clamp(l.y,-1.,1.))/1.5708,dot(spotted,spotted)>0.?float(bead)+1.+.25*float(spottedOn):0.,step(.5,cover));
  }
@@ -3068,5 +3073,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...rayShaders(g,{common,lighting}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
+ return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...rayShaders(g,{common,lighting}),...fireShaders(g,{common,lighting}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
 }

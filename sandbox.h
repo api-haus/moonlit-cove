@@ -81,7 +81,7 @@ void beadDrop(int i){
 void restock(U key){
  for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
-  b->polarity=b->charge=b->still=b->out=b->called=0;b->dx=b->dy=b->spin=0;
+  b->polarity=b->charge=b->still=b->out=b->called=b->keen=0;b->dx=b->dy=b->spin=b->run=0;
   lift[i]=wake[i]=shear[i]=aimed[i]=0;
  }
  grabbed=-1;
@@ -100,6 +100,13 @@ void beadNudge(int i,float x,float y,int gulp){
  if(!b->still&&i!=grabbed){b->dx+=x/b->mass;b->dy+=y/b->mass;}
  if(gulp>0)say(i,NUM,.24f);
  else if(!gulp)knock(i,.12f+.9f*__builtin_sqrtf(x*x+y*y),0,0,0);
+}
+// Something alive runs, at x and y a second, and is told so again and again. way
+// is 1 when it will out over the rim, and -1 when it wants back in.
+void beadDash(int i,float x,float y,int way){
+ if(i<0||i>=beadCount)return;
+ Timber *b=wood+i;
+ b->runX=x;b->runY=y;b->run=.15f;b->keen=way;
 }
 void shakeBowl(float force){
  for(int i=0;i<beadCount;i++){

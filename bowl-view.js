@@ -314,7 +314,7 @@ async function createBowlView(canvas){
  // stones, how far it moves before its light is seen, and two for what a slime
  // has swallowed, the colours it wears, and how
  // fast it stains the water. Last the birds: which they are, and how large.
- const rows=32,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
+ const rows=33,table=new Float32Array(crowd*4*rows),row=(i,rows=1)=>table.subarray(crowd*4*i,crowd*4*(i+rows));
  let far;
  const [flagsW,flagsH,flagData]=flagSheet(),badge=row(29);
  const coats=new Float32Array(4*crowd*layerRows),coated=[],mixed=[],noded=[];
@@ -370,6 +370,7 @@ async function createBowlView(canvas){
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  params.nests=new Float32Array(16);params.nested=0;params.spread=[1,1];params.blaze=g.target(4,4);const birdRow=row(31);
+ params.hearth=g.target(4,4,'RGBA16F');params.blazing=params.burning=0;const burns=row(burnRow);let ashes=-1e9;
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
  // Targets are kept while their size stays the same.
  function room(name,...size){
@@ -479,7 +480,7 @@ async function createBowlView(canvas){
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
  // Gives a promise if something was not built yet, for when it is.
- function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,gone=0}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,gone=0}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -595,7 +596,7 @@ async function createBowlView(canvas){
   const rolled=tumble(poses,moving,fluid,pieces);
   // The age of the light on screen, on average: its solve, its stay and its blend.
   const late1=(profile[2]<60?1:6.3)*interval*.001;
-  let nested=0;
+  let nested=0,hot=0;params.burning=0;
   mingler.begin();
   for(let i=0;i<params.count;i++){
    const k=i*4,j=i*5,m=i*4,x=poses[j],y=poses[j+1],r=poses[j+2];
@@ -619,6 +620,9 @@ async function createBowlView(canvas){
    sphere[k]=x;sphere[k+1]=y;sphere[k+2]=r*(kind<5?.15:.025)+heave+rise[i];
    // Pieces ride up in the suds, light ones on top and heavy ones deep.
    sphere[k+2]+=foam.depth(x,y)*(kind===soapKind||kind===bombKind?1.02:Math.max(.45,Math.min(.92,1.08-.24*(piece.weight??1))));sphere[k+3]=r*(1-.24*ice1);
+   const flame=fire?.of(piece);
+   burns.set(flame??[0,0,0,0],k);
+   if(flame){params.burning++;sphere[k+3]*=1-.45*Math.max(0,flame[2]-.25)/.75;hot+=flame[3]>.02&&flame[2]>=0}
    const rises=!!ascent&&ascent.id===piece.id;
    if(rises){const up=1-Math.exp(-.35*Math.max(0,ascent.since-ascendsAt));sphere[k+1]-=.3*up;sphere[k+2]+=.5*up}
    finish[k]=kind;finish[k+1]=poses[j+3]+rolled[i];finish[k+2]=Math.min(1,poses[j+4]+surface[m+1]*.45);
@@ -860,6 +864,22 @@ async function createBowlView(canvas){
    lastLight=now
   }
   const high=params.zoom>5;
+  // Flames burn on for a few seconds after what fed them.
+  if(hot||ray[3]===burnRay&&ray[2]>.02)ashes=now;
+  params.blazing=+(!!far&&now-ashes<6000);
+  if(params.blazing){
+   const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),wide=Math.round(1.42*bx*cells1),tall=Math.round(1.46*by*cells1);
+   params.spread=[1.42*bx,1.46*by];
+   for(const name of ['hearth','hearth1'])if(params[name]?.w!==wide||params[name].h!==tall){g.release(params[name]);params[name]=g.target(wide,tall)}
+   if(moving){
+    params.beat=Math.min(.05,moving);
+    gl.disable(gl.BLEND);g.draw(far.stoke,params.hearth1,params);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    if(hot)g.draw(far.fuel,params.hearth1,params,params.count);
+    gl.disable(gl.BLEND);
+    [params.hearth,params.hearth1]=[params.hearth1,params.hearth]
+   }
+  }
   if(params.nested){
    // A colour on the grid of the clouds. See kindle.
    const [bx,by]=bounds,cells1=300/Math.max(1.42*bx,1.46*by),[scale,s,c,inv]=params.camera;
@@ -1027,8 +1047,9 @@ async function createBowlView(canvas){
   }
   gl.blendFunc(gl.ONE,gl.ONE);
   if(far&&params.nested)g.draw(far.flames,scene,params,params.nested);
+  if(params.blazing){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.fires,scene,params);gl.blendFunc(gl.ONE,gl.ONE)}
   if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
-  if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);gl.blendFunc(gl.ONE,gl.ONE)}
+  if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);if(far&&(ray[3]===hoseRay||ray[3]===burnRay)){g.draw(far.spatter,scene,params,ray[3]===hoseRay?130:46);g.draw(far.jets,scene,params,1,216)}gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // Over everything, clouds too: the cut-in, and the dust.
@@ -1112,7 +1133,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function reach(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0
  }
  async function dress(){

@@ -101,7 +101,7 @@ static void nap(void){
   naps[2*i]=naps[2*i+1]=0;
   b->lungs=(.2f+.03f*b->draw[1])/__builtin_sqrtf(given[i]/.3f);
   if(!living(i)||b->draw[2]>=.4f)continue;
-  b->roused=i==grabbed||b->out||poses[i].wake>.6f?9:b->roused-1/120.f;
+  b->roused=i==grabbed||b->out||b->run>0||poses[i].wake>.6f?9:b->roused-1/120.f;
   int asleep=b->roused<=0;
   b->doze+=(asleep-b->doze)*(asleep?.0052f:.07f);
   b->breath+=b->lungs/120;

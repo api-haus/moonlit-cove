@@ -321,6 +321,8 @@ const water={
  stir(x,y,down){if(down)scene?.touch(...water.within([x,y]));else scene?.touch();send({stir:[x,y,down]})},
  grab(id,x,y){send({grab:[id,x,y]})},
  nudge(id,x,y,gulp=-1){send({nudge:[id,x,y,gulp]})},
+ // Who is on the run, as [id, x, y, way]. See beadDash.
+ dash(dash){if(dash.length)send({dash})},
  beam(spot){scene?.beam(spot)},
  shake(){scene?.wake();send({shake:1.3})},
  // What the canvas shows around a spot, right after it was drawn.
@@ -447,7 +449,7 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
-  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,gone:ascended1().length});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,gone:ascended1().length});
   if(!calm.matches)ascent.follow();
   const show=()=>{scene?.wake();wakeBowl()};
   // The first picture waits until it is whole.

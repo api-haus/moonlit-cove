@@ -125,11 +125,13 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
    up(){clearInterval(press.swell);water.stir(0,0,0)}
   }
  };
- Object.assign(tools,createGadgets({toys,water,tell,anyKind,widen:controls.way.roll}));
+ const fire=createFire({toys,water,held:()=>inHand()});
+ Object.assign(tools,createGadgets({toys,water,tell,anyKind,widen:controls.way.roll,fire}));
  const stickers=createStickers({host,shelf,toys,water,tell,
   start(event){pick(null);start(event,{with:'stick'})},
   hold(s){choose(s?'stick':'hand');stickers.held(s)}});
  tools.stick=stickers.tool;
+ const inHand=()=>press?.id??(press&&current()===tools.hand?press.held:null);
  const current=()=>tools[press?.with??(typeof tool==='number'?'add':tool)];
  function choose(next){
   tool=next;
@@ -423,7 +425,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
  });
  open(null);choose('hand');refresh();
  return {anywhere,refresh,follow,release,tell,
-  get grabbed(){return press?.id??(press&&current()===tools.hand?press.held:null)},
+  get grabbed(){return inHand()},fire,
   get held(){return press!==null},
   get busy(){return picked!==null},
   // Step back once: close the card, then put the tool away.

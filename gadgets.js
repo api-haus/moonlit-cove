@@ -65,7 +65,7 @@ const gadgets={
    if(!again(this,p.id,650))return;
    // Who is alive stays alive.
    const kind=Math.random()<.4?alive(p)?living[Math.random()*living.length|0]:anyKind():p.kind,other=anyKind();
-   toys.change([p.id],{kind,look:Math.random()*997|0,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:alive(p)?p.name:'',mix:Math.random()<.25?sweetMix(anySweet(),.35+.65*Math.random()):Math.random()<.4&&other!==kind?mixFrom({...plainPiece,kind:other,look:Math.random()*997|0},.35+.65*Math.random()):0,hat:-1,hair:-1,
+   toys.change([p.id],{kind,look:Math.random()*997|0,char:null,stone:-1,tint:null,mark:-1,dye:-1,scheme:-1,way:-1,layers:null,name:alive(p)?p.name:'',mix:Math.random()<.25?sweetMix(anySweet(),.35+.65*Math.random()):Math.random()<.4&&other!==kind?mixFrom({...plainPiece,kind:other,look:Math.random()*997|0},.35+.65*Math.random()):0,hat:-1,hair:-1,
     r:p.r*(.88+.26*Math.random())},key,true)
   }},
  merge:{name:'Merge ray',label:'Merge',tip:'Hold it between two things to make them one.',reach:.62,
@@ -108,9 +108,9 @@ const gadgets={
    const [u,v]=toys.where(p.id);
    if(Math.hypot(u-at[0],v-at[1])<.1)toys.drop([p.id],key)
   }},
- hose:{name:'Water hose',label:'Hose',tip:'Pushes things along and washes foam away.',reach:.5,stirs:true,
+ hose:{name:'Water hose',label:'Hose',tip:'Pushes things along, washes foam away and puts out fires.',reach:.5,stirs:true,
   icon:'<path d="M3 18c0-7 4-9 9-9h2V6h4v9h-4v-3h-2c-4 0-6 1-6 6Z"/><path d="M21 7h.01M21 10.500h.01M21 14h.01"/>',
-  touch(p,dt,[x,y],far,{nudge}){nudge(p.id,2.4*dt*x*(1-far),2.4*dt*y*(1-far))}},
+  touch(p,dt,[x,y],far,{nudge,fire}){nudge(p.id,2.4*dt*x*(1-far),2.4*dt*y*(1-far));if(far<.6)fire.douse(p.id,dt)}},
  feed:{name:'Sprinkles',label:'Sprinkles',tip:'Slimes and fluffs love them.',reach:.4,
   icon:'<path d="M8 3h8v4H8ZM7 7h10l1 14H6Z"/><path d="M10 11l1.500 1M14 10.500l-1 1.500M10 16l1.500-1M14 15l1 1.500"/>',
   touch(p,dt,[x,y],far,{toys,key,nudge}){
@@ -120,11 +120,20 @@ const gadgets={
    nudge(p.id,.1*x,.1*y,1);
    const own=layersOf(p),stencil=patterns.findIndex(s=>s.name==='Confetti');
    toys.change([p.id],{r:Math.min(.48,p.r*1.03),layers:own.length<6&&!own.some(l=>l.stencil===stencil)?[...own,{...plainLayer,stencil,colours:sprinkled,size:.35}]:own},key,true)
-  }}
+  }},
+ burn:{name:'Burn ray',label:'Burn',tip:'Sets things on fire. The living run from it, water puts it out.',reach:.09,
+  icon:'<path d="M12 21c-4 0-6.500-2.600-6.500-6 0-4 3.500-5.500 3.500-9.500 2.500 1 4 3 4 5 1-.500 1.500-1.500 1.500-2.500 2.500 1.500 4 4.200 4 7 0 3.400-2.500 6-6.500 6Z"/><path d="M12 21c-1.800 0-2.800-1.200-2.800-2.700 0-1.800 1.800-2.300 2.300-4.300 1.900 1.200 3.300 2.600 3.300 4.300 0 1.500-1 2.700-2.800 2.700Z"/>',
+  touch(p,dt,way,far,{toys,key,fire}){
+   if(p.ice>0){if(!alive(p))toys.change([p.id],{ice:-2},key,true);return}
+   const [x,y]=toys.where(p.id);
+   fire.heat(p,dt,way,Math.hypot(x-this.at[0],y-this.at[1]))
+  },
+  aims(at,{fire}){this.at=at;fire.aim(at)}
+ }
 };
 const gadgetNames=Object.keys(gadgets);
 // The tools for the hand, by the contract of the others: see sandbox.js.
-function createGadgets({toys,water,tell,anyKind,widen}){
+function createGadgets({toys,water,tell,anyKind,widen,fire}){
  let hold;
  const stretch=()=>{
   // How much larger the bowl shows a piece than its natural size.
@@ -147,13 +156,14 @@ function createGadgets({toys,water,tell,anyKind,widen}){
  const tool=name=>({
   down(at){
    const gadget={...gadgets[name],due:new Map(),stretch};
-   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,nudge:water.nudge,turned:water.turned};
+   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,fire,nudge:water.nudge,turned:water.turned};
+   gadget.aims?.(hold.at,hold);
    water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
    hold.timer=setInterval(work,33)
   },
-  move(at){hold.at=[at.x,at.y];water.beam([at.x,at.y,gadgetNames.indexOf(name)])},
+  move(at){hold.at=[at.x,at.y];hold.gadget.aims?.(hold.at,hold);water.beam([at.x,at.y,gadgetNames.indexOf(name)])},
   up(){this.stop()},
-  stop(){clearInterval(hold?.timer);hold=null;water.beam();water.stir(0,0,0)}
+  stop(){clearInterval(hold?.timer);hold?.gadget.aims?.(null,hold);hold=null;water.beam();water.stir(0,0,0)}
  });
  return Object.fromEntries(gadgetNames.map(name=>[name,tool(name)]))
 }

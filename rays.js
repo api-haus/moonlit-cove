@@ -2,8 +2,8 @@
 // of gadgets. ray: where it points, how strongly, and which. rayHue: the light
 // it throws, which the light cascades get as well.
 // Two lists by the order of gadgets: how far each look reaches, and its light.
-const rayReach=[.42,.36,.36,.34,.62,.3,.66,.85,.6,.45];
-const gadgetHues=[[.25,.8,1.3],[1.3,.75,.25],[.3,1.2,.75],[.45,1.3,.12],[.85,.35,1.3],[1.3,.4,.3],[1.2,.5,.12],[.3,.36,.6],[.2,.62,1.1],[1,.45,.7]];
+const rayReach=[.42,.36,.36,.34,.62,.3,.66,.85,.34,.45,.34];
+const gadgetHues=[[.25,.8,1.3],[1.3,.75,.25],[.3,1.2,.75],[.45,1.3,.12],[.85,.35,1.3],[1.3,.4,.3],[1.2,.5,.12],[.3,.36,.6],[.2,.62,1.1],[1,.45,.7],[2.3,.8,.16]];
 function rayShaders(g,{common,lighting}){
  return {rays:g.pass(common+lighting+`
  uniform vec4 ray;
@@ -64,13 +64,12 @@ function rayShaders(g,{common,lighting}){
    solid=max(mouth*.92,lip);c=mix(c,vec3(.012,.014,.03),mouth)+vec3(.5,.56,.75)*lip*(.25+.75*skylight);
    solid=max(solid,smoothstep(.5,.72,strand)*edge*.3);
   }else if(ray.w<8.5){
-   // Drops fly out from where the jet lands, over a ruffle of white.
-   vec3 s=strewn(vec2(a*3.82,7.*d-2.6*t)),s1=strewn(vec2(a*6.366+.5,11.*d-3.6*t));
-   float drop=smoothstep(.2,.1,length(s.xy*vec2(1.,.6)))*step(.3,s.z)+smoothstep(.2,.1,length(s1.xy*vec2(1.,.6)))*step(.5,s1.z);
-   float ruffle=smoothstep(.45,.75,n.g+.6*exp(-14.*d*d))*exp(-5.*d*d);
+   // A ruffle of white, and rings that run from it. The jet is in burning.js.
+   float ruffle=smoothstep(.42,.75,n.g+.75*exp(-7.*d*d))*exp(-3.6*d*d),ring=ringed(2.2*d-.9*t+.12*n.r,7.)*edge*(1.-d);
    vec3 lit=vec3(.8,.95,1.)*(.12+.8*skylight)+diffuse(ray.xy)*.8;
-   solid=min(.9,drop*edge*.8+ruffle*.85);c=c*.4+lit*solid;
-  }else{
+   solid=min(.9,ruffle*.85+.4*ring*smoothstep(.4,.6,n.b));c=c*.4+lit*solid;
+  }else if(ray.w>9.5)c=rayHue*.22*exp(-5.*d*d)*edge;
+  else{
    // Sprinkles tumble down out of the hand and grow small.
    for(int i=0;i<3;i++){
     float k=float(i),fall=fract(.55*t+k*.333),big=mix(1.7,.75,fall);

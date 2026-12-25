@@ -48,6 +48,7 @@ with sync_playwright() as p:
  page.add_script_tag(path="festive-shading.js")
  page.add_script_tag(path="air.js")
  page.add_script_tag(path="bath.js")
+ page.add_script_tag(path="burning.js")
  page.add_script_tag(path="rays.js")
  page.add_script_tag(path="vapor.js")
  page.add_script_tag(path="flyby.js")
@@ -64,7 +65,7 @@ with sync_playwright() as p:
   const h=createRadiance(g,n,programs);
   const params={bounds:[1,1],extent:2.12,scope:[1.05,1.05],wisps:new Float32Array(24),wispHues:new Float32Array(18),clock:0,zoom:0,fairy:0,lampHues:new Float32Array(15),relief:0,accent:[0,0,0],ultra:1,dial:[1,0],SUN:[0,0,1],SLANT:[0,0],lampHue:[1,1,1],skylight:1,beam:1,
    swirl:still,grain:neutral,night:1,lightSize:n,count:1,irradiance:g.target(n,n),
-   flags:still,layers:still,stain:still,bath:0,blaze:still,spread:[1,1],nested:0,pieces:g.texture(1,30,new Float32Array([0,0,0,.26, 0,0,0,0, 0,0,1,0, ...Array(104).fill(0), -1,0,0,0]),false,'RGBA32F')};
+   flags:still,layers:still,stain:still,bath:0,blaze:still,hearth:still,spread:[1,1],nested:0,blazing:0,pieces:g.texture(1,30,new Float32Array([0,0,0,.26, 0,0,0,0, 0,0,1,0, ...Array(104).fill(0), -1,0,0,0]),false,'RGBA32F')};
   function solve(age){
    params.feedbackAge=age;
    params.radiance=h.update(shaders.medium,params);

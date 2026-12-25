@@ -72,7 +72,9 @@ One seed (82487), twenty seconds at 48 kHz after a four-second start, page defau
 | [`merging.js`](../merging.js) | What a merge does to two surfaces: a small fluid stirs one into the other |
 | [`mixing.js`](../mixing.js) | Any kind's surface on any other, and who leads when two become one |
 | [`stickers.js`](../stickers.js) | The drawer of stickers: search, names, labels, own ones, and sticking them on |
-| [`gadgets.js`](../gadgets.js) | The ten tools of the drawer: what each does to the pieces in its reach, thirty times a second |
+| [`gadgets.js`](../gadgets.js) | The eleven tools of the drawer: what each does to the pieces in its reach, thirty times a second |
+| [`fire.js`](../fire.js) | What burns, how fast, what it jumps to, and where the living run |
+| [`burning.js`](../burning.js) | How that looks: coal and ash on a piece, flames, and the jets of the burn ray and the hose |
 | [`controls.js`](../controls.js) | One table of settings. The panels are drawn from it |
 | [`sandbox.h`](../sandbox.h) | The same operations inside the audio thread |
 

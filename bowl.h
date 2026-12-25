@@ -15,6 +15,7 @@ typedef struct {
  double flipAt;
  U fieldSeed;
  float fieldStrength,reach,pole; // pole follows the polarity.
+ float runX,runY,run;int keen; // Running: where to, seconds left, and 1 out over the rim, -1 back in.
  float doze,roused,breath,lungs; // Asleep, seconds until then, share of a breath, breaths a second.
  float bodyHz,edgeHz,grainHz,bodyWidth,edgeWidth,pitch,pitchTarget,bodyGain;
  Mode body,edge,grain;
@@ -529,7 +530,10 @@ static void uncrowd(void){
  for(int i=0;i<beadCount;i++){
   // Some float a little higher, and those give way first.
   float rest=packed*poses[i].r*(i*7%5==0?.3f:.05f*(i%3));
-  lift[i]+=wood[i].out?.14f*(climb[i]-lift[i]):bounded(rest-lift[i],-.19f*poses[i].r*poses[i].r-.001f,.002f);
+  // Who runs climbs over the others.
+  int runs=wood[i].run>0;
+  if(runs)rest=.8f*poses[i].r;
+  lift[i]+=wood[i].out?.14f*(climb[i]-lift[i]):bounded(rest-lift[i],-.19f*poses[i].r*poses[i].r-.001f,runs?.007f:.002f);
  }
  for(int pass=0;pass<6;pass++){
   for(int i=0;i<beadCount;i++){
@@ -557,17 +561,18 @@ static void roam(int i,float ux,float uy){
  float *vx=&b->dx,*vy=&b->dy,go=*vx*nx+*vy*ny;
  climb[i]=top<1?.092f+p->r*(__builtin_sqrtf(1-top*top)-.15f):.9f*open1*p->r;
  if(b->out==1){
-  int outward=d>.047f||go>0;
+  int outward=b->keen?b->keen>0:d>.047f||go>0;
   if(i!=grabbed){
    float least=outward?.34f:-.34f,more=outward?(go<least?least-go:0):(go>least?least-go:0);
    *vx+=.12f*more*nx;*vy+=.12f*more*ny;
   }
   if(living(i)&&!b->called&&i!=grabbed&&d>.047f&&outward){b->called=1;cry(i,__builtin_sqrtf(*vx**vx+*vy**vy));}
-  if(d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
-  else if(d>.094f+.8f*p->r){b->out=2;if(open1<.5f)plop(i,1);}
+  if(b->keen<=0&&d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
+  else if(b->keen>=0&&d>.094f+.8f*p->r){b->out=2;if(open1<.5f)plop(i,1);}
   return;
  }
  if(i==grabbed){if(off<p->r)b->out=1;return;}
+ if(b->run>0){if(b->keen<0&&off<p->r)b->out=1;if(off>=p->r||b->keen<0)return;}
  float drag=.055f*b->drag*(1-open1),away=.045f+.02f*sine(.06*t+i*.31),along=.05f*sine(.041*t+i*.17);
  *vx+=drag*(away*nx-along*ny-*vx)+.05f*(1-open1)*b->drift*ux/(1+10*((p->x-px)*(p->x-px)+(p->y-py)*(p->y-py)));
  *vy+=drag*(away*ny+along*nx-*vy)+.05f*(1-open1)*b->drift*uy/(1+10*((p->x-px)*(p->x-px)+(p->y-py)*(p->y-py)));
@@ -650,6 +655,15 @@ static void poolStep(void){
    b->dx+=b->drag*(.018f*(b->drift*vx-b->dx*floorDrag+push*x)+.185f*b->drift*catchment*ux);
    b->dy+=b->drag*(.018f*(b->drift*vy-b->dy*floorDrag+push*y)+.185f*b->drift*catchment*uy);
   }
+  if(b->run>0){
+   float nx,ny;
+   b->run-=1/120.f;
+   if(i!=grabbed){
+    b->dx+=.07f*(b->runX-b->dx);b->dy+=.07f*(b->runY-b->dy);
+    if(b->still&&!b->out){b->homeX=p->x;b->homeY=p->y;}
+    if(b->keen>0&&!b->out&&past(p->x,p->y,&nx,&ny)>-p->r-.001f){b->out=1;b->dx+=.3f*nx;b->dy+=.3f*ny;}
+   }
+  }else b->keen=0;
   aimed[i]*=.992f;
   b->spin+=b->drag*(.018f*(b->drift*current-b->spin)+b->drift*catchment*(y*ux-x*uy));
   p->angle+=b->spin/120;p->wake*=.974f;

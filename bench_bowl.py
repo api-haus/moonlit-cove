@@ -62,7 +62,7 @@ function frame(quality){
  const t=index/60,[bx,by]=waterSize();place(t);
  if(index%6===0)view.touch(.7*bx*Math.sin(t*2.1),.62*by*Math.cos(t*1.7));
  if(TOOL>=0)view.beam?.([0,0,TOOL]);
- view.render(5000+index*1000/60,bowl,session,{...light,quality},{held:true});index++
+ view.render(5000+index*1000/60,bowl,session,{...light,quality},{held:true,fire:{of:p=>p.look%100<FIRED?[524800,.8,.3,1]:null}});index++
 }
 function capture(until,quality){
  while(index<until)frame(quality);
@@ -125,12 +125,12 @@ function paced(ms,quality){
 """
 
 def page_html(src, look, count=22):
-    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','merging','stencils','characters','sweets','mixing','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','ascend','bird','festive-shading','air','bath','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
+    parts = [(src/f'{n}.js').read_text() for n in ('seasons','tides','bead-art','merging','stencils','characters','sweets','mixing','occasions','flip','suds','bowl-gl','radiance','shore-shading','fluff-shading','ascend','bird','festive-shading','air','bath','burning','rays','vapor','flyby','hair-shading','bowl-shading','bowl-frame','bowl-view')
              if (src/f'{n}.js').exists()]
     for image in (src/'textures').glob('*.avif'):
         data = 'data:image/avif;base64,'+base64.b64encode(image.read_bytes()).decode()
         parts = [part.replace(f'./textures/{image.name}', data) for part in parts]
-    script = '\n'.join([*parts, PAGE.replace('MIXED', os.environ.get('MIXED','null')).replace('HAIR', os.environ.get('HAIR','-1')).replace('DOTS', os.environ.get('DOTS','1100000')).replace('ZOOM', os.environ.get('ZOOM','0')).replace('TOOL', os.environ.get('TOOL','-1')).replace('SEASON', os.environ.get('SEASON','christmas')).replace('HOUR', os.environ.get('HOUR','undefined')).replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('ICED', os.environ.get('ICED','-2')).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
+    script = '\n'.join([*parts, PAGE.replace('MIXED', os.environ.get('MIXED','null')).replace('FIRED', os.environ.get('FIRE','0')).replace('HAIR', os.environ.get('HAIR','-1')).replace('DOTS', os.environ.get('DOTS','1100000')).replace('ZOOM', os.environ.get('ZOOM','0')).replace('TOOL', os.environ.get('TOOL','-1')).replace('SEASON', os.environ.get('SEASON','christmas')).replace('HOUR', os.environ.get('HOUR','undefined')).replace('NIGHT', json.dumps(look == 'night')).replace('COUNT', str(count)).replace('FILL', str(FILL)).replace('KIND===9?i%8:-1', 'i%8' if KIND == '9' else '-1').replace('KIND', KIND).replace('ICED', os.environ.get('ICED','-2')).replace('mark:MARK', 'mark:'+MARK)]).replace('</', '<\\/')
     return f'<!doctype html><style>html,body{{margin:0;background:#000;overflow:hidden}}canvas{{width:100vw;height:100vh;display:block}}</style><canvas></canvas><script>{script}</script>'
 
 def show(passes):

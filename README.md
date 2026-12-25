@@ -85,8 +85,11 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | **Split** | Makes two of one |
 | **Dryer** | Blows things about, dries fresh paint, melts ice and snow |
 | **Vacuum** | Takes in balls, foam and coloured water |
-| **Hose** | Pushes things along, washes foam away, wets paint so that it runs |
+| **Hose** | Pushes things along, washes foam away, puts out fires, wets paint so that it runs |
 | **Sprinkles** | Feeds slimes and fluffs, which grow a little and wear the sprinkles |
+| **Burn** | Sets things on fire. The flames creep round a piece, jump to what touches it, char it, turn it to ash and eat it down to a glowing core, which falls to dust. Ice melts first; stone, steel and glass only glow. Put it out with the hose and the coal stays as it is. Undo brings everything back |
+
+Whatever lives runs from fire before it gets there, up over its neighbours and at last over the rim. It waits outside and climbs back in a few seconds after the fire is out, later if you push it about. Living things in ice, stone or steel stay where they are.
 
 **Bath bombs** fizz, foam and dissolve in a minute or two, large ones later, and stain the water in every colour they wear. The foam piles up as high as the bowl is deep, in the same colours, with the bomb on top. Now and then one is dealt. Fresh paint runs too: whatever you repaint tints the water round it for a quarter of a minute and keeps its own colour. The colour swirls with the water, spills out past the rim on every side and drifts off with the tide.
 

@@ -69,7 +69,18 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
   - **Sources**: a bath bomb always, a repainted piece for 14 seconds, and one painted newcomer in six for 6 to 16. Each lays a ragged ring of streaks, one per ink of its layers and flag.
   - **Seen in**: the bed of the pool, the lagoon, the suds and the light cascades, through `stained`. Without colour in the water `bath` is 0 and none of it runs. On the Deck it costs about .04 ms.
 - **Bath bombs** are powder pressed in two halves: a band where they meet, crumbs of salt, a soaked foot and fizz along the waterline. They feed the suds 1.3 times as fast as a bar of soap, and foam near one stands almost three times as steep (`holds`), so it towers up to 1.2 radii with the bomb on top. The dye goes on up there.
-- **Tools** in [`rays.js`](../rays.js) share one program and one square at the pointer, drawn after the drifting lights. `ray` holds the place, the strength and which of the ten looks to draw. The colour of a tool feeds the light cascades as a sixth drifting light. The dryer and the vacuum thin the suds, and the vacuum takes up stain. With no tool held none of it runs.
+- **Tools** in [`rays.js`](../rays.js) share one program and one square at the pointer, drawn after the drifting lights. `ray` holds the place, the strength and which of the eleven looks to draw. The colour of a tool feeds the light cascades as a sixth drifting light. The dryer and the vacuum thin the suds, and the vacuum takes up stain. With no tool held none of it runs.
+- **Fire** in [`burning.js`](../burning.js), with its rules in [`fire.js`](../fire.js):
+
+  | Step | What it holds | When it runs |
+  | --- | --- | --- |
+  | Row 32 of the pieces | Where the fire began, how far round it is, how much is eaten, how hot. Below zero eaten: only glows | Each frame |
+  | `charred`, in `stored` | Scorch, coal with glowing cracks, ash, holes, the core. Three-sided grain, so nothing is drawn out | Burnt pieces only |
+  | `stoke`, `fuel` | A grid of heat, smoke and speed that carries itself, on the room of the birds' fire. Heat rises and pushes outwards; water turns it to steam | While something burns, and 6 s after |
+  | `fires` | The grid, torn finer by climbing grain, smoke, sparks | The same |
+  | `jets`, `spatter` | A ribbon of 36 parts from below the picture to the pointer, and drops or embers where it lands | Burn ray or hose held |
+
+  The light cascades and the clouds read the same grid. The living get a speed thirty times a second through `beadDash` in [`sandbox.h`](../sandbox.h): away from every flame, along the rim when pinned, over it after 0.45 s, back once nothing burns.
 - **Large bubbles**, up to 14, swell in the foam and press it down to a thin raft. Some burst and some let go and drift off. Each mirrors the sky on both its faces, tinted by the interference of light in its draining film.
 - **Glow and Nightlight** share one program. Glow plastic is star stickers, a cratered moon or an urchin shell, and takes up light by day and gives it back in the dark. Both feed the light cascades. Five lights drift over the pool once it is dark, and are sources in the solver like any lamp.
 - **Hats** are traced in the space of the slime below, right after each run of slimes, within a ball that just holds them. About half the top hats are taller. In the height map a hat stands clear of all clouds and foam, and so does a slime's face.

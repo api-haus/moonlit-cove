@@ -70,9 +70,10 @@ function vaporShaders(g,common,lighting){
  // Seen as clouds, through seven levels, near ones first. Each puff floats clear
  // of the water on a dark, rounded base, heaps up into lumps, is bright on its
  // crown and dim on its far side, and throws a shadow on what lies below.
- const vapors=()=>g.pass(common+lighting+ground+clearing+`
+ const vapors=()=>g.pass(common+lighting+ground+clearing+embers+`
  uniform sampler2D stand,gloom,blaze;
- uniform int nested;
+ uniform sampler2D hearth;
+ uniform int nested,blazing;
  // Broad billows, crusted with round lumps that meet in creases.
  float heap1(vec2 p,float z){
   vec2 fold=texture(grain,p*.7+z*vec2(.12,-.08)).rg-.5;
@@ -116,6 +117,7 @@ function vaporShaders(g,common,lighting){
    vec3 c=key*lit*lit*1.25*open+sky1*(.45+.55*lit)+diffuse(p)*.4*(.3+.7*lit);
    // A bird's fire burns on in it.
    if(nested>0)c+=texture(blaze,at).rgb*(.35+.9*lit);
+   if(blazing>0)c+=embered(texture(hearth,at).x)*(.3+.8*lit);
    a*=mix(.5,.55,off);
    sum+=clear*a*c;clear*=1.-a;
   }

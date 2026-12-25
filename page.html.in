@@ -335,6 +335,7 @@ class NightWater extends AudioWorkletProcessor{
     // Its number, 0 flap, 1 crackle, 2 beam, 3 wave, 4 tongue, how strong up to 1, seconds.
     if(m.bird)e.birdDo(this.ids.indexOf(m.bird[0]),m.bird[1],m.bird[2]??1,m.bird[3]??0);
     if(m.nudge)e.beadNudge(this.ids.indexOf(m.nudge[0]),m.nudge[1],m.nudge[2],+m.nudge[3]);
+    m.dash?.forEach(([id,...run])=>e.beadDash(this.ids.indexOf(id),...run));
     if(m.bounds)e.bounds(...this.bounds=m.bounds);
     if(m.projection)e.bowlView(...m.projection);
     if(m.stir)e.stir(...m.stir);
