@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 target = Path(sys.argv[1] if len(sys.argv)>1 else 'Moonlit Cove.html')
 with sync_playwright() as pw:
     exe = next((Path.home()/'Library/Caches/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell'), None)
-    browser = pw.chromium.launch(executable_path=str(exe) if exe else None, args=['--mute-audio'])
+    browser = pw.chromium.launch(executable_path=str(exe) if exe else None, args=['--mute-audio']+(['--enable-gpu','--use-angle=metal'] if sys.platform=='darwin' else []))
     page = browser.new_page(viewport=dict(width=390,height=844),has_touch=True)
     errors = []
     page.on('pageerror',lambda e: errors.append(str(e)))
