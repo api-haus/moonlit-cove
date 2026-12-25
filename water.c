@@ -46,6 +46,7 @@ static float approach(float current,float target,float step){
 #include "sandbox.h"
 #include "scape.h"
 #include "ambience.h"
+#include "cassette.h"
 // Long arcs share a dark, quiet seam. High colour returns over a larger
 // fraction of later arcs. The night never starts over after a fixed count.
 static void cycle(void){span=60*(80+20*rnd());}
@@ -317,6 +318,7 @@ void render(int frames){
    sea[k]+=held;vastSpare+=held;
   }
   enclose(sea);
+  cassette(sea);
   for(int k=0;k<2;k++)output[i*2+k]=master(volume*env*sea[k]);
   t+=1/sr;
  }
