@@ -19,9 +19,22 @@ const gadgets={
    if(p.kind!==slimeKind&&neverIced.includes(p.kind))tell(p.kind===fluffKind?'Too fluffy to freeze.':p.kind===birdKind?'It shakes the ice off.':'Too slippery to freeze.');
    else toys.change([p.id],{ice:1},key,true)
   }},
- grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow.',reach:.26,
+ grow:{name:'Grow ray',label:'Grow',tip:'Hold it over anything to make it grow. It never ends.',reach:.26,
   icon:'<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
-  touch(p,dt,way,far,{toys,key}){if(p.r<.48)toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true)}},
+  sweep(near,{toys,key,dt,widen}){
+   // It keeps to one thing for as long as it is held.
+   const p=near.find(q=>q.id===this.one)??near[0];
+   if(!p)return;
+   this.one=p.id;
+   if((p.full||p.r)<.479)return toys.change([p.id],{r:p.r*Math.exp(.6*dt)},key,true);
+   // As large as a thing can be, it outgrows the world: the view widens and
+   // all the rest dwindles.
+   widen(14*dt);this.owed=(this.owed??0)+dt;
+   if(!again(this,'rest',110))return;
+   const k=Math.exp(-.17*this.owed),rest=toys.all().filter(id=>id!==p.id&&toys.get(id).r>.0201);
+   this.owed=0;
+   if(rest.length)toys.change(rest,q=>({r:q.r*k,born:q.born&&{...q.born,r:q.born.r*k}}),key,true)
+  }},
  shrink:{name:'Shrink ray',label:'Shrink',tip:'Hold it over anything to make it shrink.',reach:.26,
   icon:'<path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/>',
   touch(p,dt,way,far,{toys,key}){if(p.r>.05)toys.change([p.id],{r:p.r*Math.exp(-.6*dt)},key,true)}},
@@ -84,7 +97,7 @@ const gadgets={
 };
 const gadgetNames=Object.keys(gadgets);
 // The tools for the hand, by the contract of the others: see sandbox.js.
-function createGadgets({toys,water,tell,anyKind}){
+function createGadgets({toys,water,tell,anyKind,widen}){
  let hold;
  const stretch=()=>{
   // How much larger the bowl shows a piece than its natural size.
@@ -93,7 +106,7 @@ function createGadgets({toys,water,tell,anyKind}){
  };
  function work(){
   const now=performance.now(),dt=Math.min(.1,(now-hold.last)/1000),{gadget,at}=hold,near=[];
-  hold.last=now;
+  hold.last=now;hold.dt=dt;
   const wide=gadget.reach;
   for(const id of toys.all()){
    const [x,y]=toys.where(id),dx=x-at[0],dy=y-at[1],p=toys.get(id),d=Math.hypot(dx,dy),gap=Math.max(0,d-.6*p.r);
@@ -107,7 +120,7 @@ function createGadgets({toys,water,tell,anyKind}){
  const tool=name=>({
   down(at){
    const gadget={...gadgets[name],due:new Map(),stretch};
-   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,nudge:water.nudge};
+   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,nudge:water.nudge};
    water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
    hold.timer=setInterval(work,33)
   },

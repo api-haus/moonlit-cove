@@ -56,7 +56,7 @@ const fluffs=[
 ];
 // The 67 bird, by strain. See bird.js.
 const birdKind=26,birds=[
- {name:'Ember bird',colours:['#d9431c','#e8662a','#b92d2a']},
+ {name:'Ember bird',colours:['#bd560e','#e28f28','#84360f']},
  {name:'Lagoon bird',colours:['#12a7a0','#2b8fe0','#1cc48a']},
  {name:'Blossom bird',colours:['#ff7fb4','#ff9ec4','#e86bd0']},
  {name:'Sunny bird',colours:['#ffc62e','#ffb13d','#ffe066']},

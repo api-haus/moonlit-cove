@@ -731,7 +731,7 @@ async function createBowlView(canvas){
    if(kind===birdKind){
     const own=[...stones.subarray(k,k+2)],pose=birdPose(piece,params.clock,moving,birdGrown(params.zoom));
     for(let n=0;n<8;n++)stones.set(pose.subarray(4*n,4*n+4),crowd*4*n+k);
-    stones.set(own.map(v=>.6*v),k);
+    stones.set([.6*own[0],0],k);
     if(nested<4)birdRow.set([i,r],4*nested++)
    }
    if(kind===giftKind){
@@ -890,6 +890,7 @@ async function createBowlView(canvas){
    params.first=0;params.asked=asked;
    runs.forEach((n,i)=>{
     if(n&&by[i%kindsApart]&&(asked<2||outlined.has(i%kindsApart)))g.draw(by[i%kindsApart],to,params,n,30);
+    if(n&&far&&i%kindsApart===17)g.draw(far.titans,to,params,n,30);
     // Whatever has fur on it that is no fluff.
     if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&mixed[v]?.kind===fluffKind))g.draw(shader.pelted,to,params,n,30);
     if(n&&asked<2&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(worn1,to,params,n,6);
@@ -1065,7 +1066,7 @@ async function createBowlView(canvas){
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
  async function reach(){
-  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','kindle','flames'].map(name=>[name,(shader[name]||after[name])()]));
+  const made=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames'].map(name=>[name,(shader[name]||after[name])()]));
   await g.ready();far=made;nextDraw=0
  }
  async function dress(){

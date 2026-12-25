@@ -136,9 +136,9 @@ function createToybox({send,changed,day=()=>today}){
    reshape(old.map(p=>{
     const own=typeof patch==='function'?patch(p):patch,n={...p,...own};
     // Remade by hand, it is no longer the season's to change.
-    if('kind' in own||'r' in own)n.born=null;
-    n.r=clip(n.r,.05,.48);
-    if(n.kind===birdKind)n.full=clip(n.r/birdSize(grown),.12,.48);
+    if('kind' in own||'r' in own&&!('born' in own))n.born=null;
+    n.r=clip(n.r,.02,.48);
+    if(n.kind===birdKind)n.full=clip(n.r/birdSize(grown),.04,.48);
     return n
    }));
    const same=which.join();
@@ -152,7 +152,7 @@ function createToybox({send,changed,day=()=>today}){
    for(const p of known.values()){
     if(!p.born||p.born.kind>=magnetKind)continue;
     const name=guise(p.look,felt),kind=name?beadKinds.findIndex(k=>k.name===name):p.born.kind;
-    if(kind!==p.kind)list.push({...p,kind,r:clip(p.born.r*(festiveSize[name]?.(p.look)??1),.05,.48)})
+    if(kind!==p.kind)list.push({...p,kind,r:clip(p.born.r*(festiveSize[name]?.(p.look)??1),.02,.48)})
    }
    if(list.length){reshape(list);changed()}
   },

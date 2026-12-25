@@ -78,7 +78,8 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | Tool | While held |
 | --- | --- |
 | **Freeze** | Sets things in ice. Soap and fluff will not freeze |
-| **Grow**, **Shrink** | Change their size |
+| **Grow** | Makes one thing larger, without end: once it is as large as a thing can be, the view zooms out and everything else shrinks |
+| **Shrink** | Makes things smaller |
 | **Mutate** | Turns them into who knows what |
 | **Merge** | Draws things together and makes one of two, wearing what both wore |
 | **Split** | Makes two of one |

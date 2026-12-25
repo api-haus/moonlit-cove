@@ -133,6 +133,12 @@ def desktop(b,url):
         did=p.evaluate(look);p.keyboard.press('Control+z');p.wait_for_timeout(250);return did,p.evaluate(look)==plain
     for name,ms,worked in [('freeze',300,lambda v:v[1][1]==1),('grow',500,lambda v:v[1][0]>.135),('shrink',500,lambda v:v[1][0]<.125),('mutate',300,lambda v:v[1][2]!=plain[1][2]),('split',250,lambda v:v[0]>plain[0]),('dry',250,lambda v:v[1][1]==-2),('suck',900,lambda v:v[0]<plain[0])]:
         did,undone=hold(name,ms);check(name+' ray works and is one step back',worked(did) and undone,(did,undone))
+    # Grown as large as can be, it goes on by zooming out and shrinking the rest.
+    p.evaluate("()=>{controls.set('scale',0);window.vast=toys.add([{kind:7,x:-.3,y:0,r:.47,ice:-1},{kind:11,x:.6,y:.2,r:.13,ice:-1}])}");p.wait_for_timeout(500)
+    sizes="[world.scale,...vast.map(id=>toys.get(id).r)]";before=p.evaluate(sizes);p.click('.kit [data-tool=grow]');x,y=p.evaluate("water.locate(vast[0]).slice(0,2)")
+    p.mouse.move(x,y);p.mouse.down();p.wait_for_timeout(1800);p.mouse.up();p.wait_for_timeout(120);after=p.evaluate(sizes);p.keyboard.press('Control+z');p.wait_for_timeout(250);undone=p.evaluate(sizes)
+    check('the grow ray goes on past the largest size',after[0]>8 and after[1]>.479 and after[2]<.115 and abs(undone[2]-.13)<.001 and abs(undone[1]-.47)<.001,(before,after,undone))
+    p.evaluate("()=>{controls.set('scale',0);toys.drop(vast)}");p.wait_for_timeout(200)
     p.click('.kit [data-tool=dry]');out=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').getBoundingClientRect().bottom-document.querySelector('#tray').getBoundingClientRect().top]")
     p.click('#tray .pull');p.wait_for_timeout(600);back=p.evaluate("[document.body.dataset.tool,document.querySelector('.kit').inert,getComputedStyle(document.querySelector('.kit')).visibility]")
     check('the drawer joins the tray, and pushing it in puts the tool back',out[0]=='gadget' and abs(out[1])<2 and back==['hand',True,'hidden'],(out,back))

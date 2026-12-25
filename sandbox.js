@@ -125,7 +125,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
    up(){clearInterval(press.swell);water.stir(0,0,0)}
   }
  };
- Object.assign(tools,createGadgets({toys,water,tell,anyKind}));
+ Object.assign(tools,createGadgets({toys,water,tell,anyKind,widen:controls.way.roll}));
  const stickers=createStickers({host,shelf,toys,water,tell,
   start(event){pick(null);start(event,{with:'stick'})},
   hold(s){choose(s?'stick':'hand');stickers.held(s)}});
@@ -196,7 +196,7 @@ function createSandbox({host,water,toys,controls,shelf,playing,keep}){
   event.preventDefault();
   const [x,y]=water.point(event),id=picked;
   if(id===null||water.pick(x,y)!==id){widen(event.deltaY*(event.deltaMode?.8:.04));return}
-  toys.change([id],p=>({r:p.r*Math.exp(-event.deltaY*.0012)}),'wheel');
+  toys.change([id],p=>({r:Math.max(.05,p.r*Math.exp(-event.deltaY*.0012))}),'wheel');
   refresh()
  },{passive:false});
 

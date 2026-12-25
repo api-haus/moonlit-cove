@@ -23,7 +23,7 @@ void beadShape(int i,int material,float r,float weight,float bounce,int charge,i
  if(i<0||i>=beadCount)return;
  Timber *b=wood+i;
  b->material=material<0||material>=MATERIAL_COUNT?MAPLE:material;
- given[i]=bounded(r,.05f,.48f);
+ given[i]=bounded(r,.02f,.48f);
  b->weight=bounded(weight,.1f,10);
  b->bounce=bounce<0?materials[b->material].bounce:bounded(bounce,0,1);
  if(charge!=b->charge){
