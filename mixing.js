@@ -57,6 +57,9 @@ const mixing=`
  const vec3 chipInks[${sweets.length}]=vec3[${sweets.length}](${sweets.map(s=>inkOf1(s.chip)).join()});
  const vec3 rippleInks[${sweets.length}]=vec3[${sweets.length}](${sweets.map(s=>inkOf1(s.rippled)).join()});
 ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
+ // How far apart two pixels are on the piece, for patterns met after a branch.
+ float apart1=.01;
+ vec4 grained(vec2 q,float by){return textureLod(grain,q,max(0.,log2(apart1*by*float(textureSize(grain,0).x))));}
  // Poured over from the top, it runs down in fingers with round ends. Above
  // nothing is where it has got to.
  float poured(vec3 p,int sort){
@@ -71,12 +74,12 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   float up=.0;
   if(sort==1){
    // Swept once round with the back of a spoon.
-   vec3 q=p+.3*(texture(grain,p.xy*.07+p.z*vec2(.05,-.04)+wish.x*.3).rgb-.5);
+   vec3 q=p+.3*(grained(p.xy*.07+p.z*vec2(.05,-.04)+wish.x*.3,.08).rgb-.5);
    up=.035*pow(.5+.5*sin(5.5*q.y+2.2*q.x+atan(q.x,q.z)+wish.x),1.6);
   }
   if(sort==2){
-   vec3 q=p+.25*(texture(grain,p.xy*.11+p.z*vec2(-.07,.1)+wish.x*.3).rgb-.5);
-   float drag=texture(grain,vec2(q.x*.13+q.z*.1,q.y*.42+.14*q.x)+wish.x*.41).r,fold=.5+.5*sin(7.*q.y+2.3*q.x+wish.x),crumb=texture(grain,q.xy*.6+q.z*vec2(.4,-.5)).g;
+   vec3 q=p+.25*(grained(p.xy*.11+p.z*vec2(-.07,.1)+wish.x*.3,.13).rgb-.5);
+   float drag=grained(vec2(q.x*.13+q.z*.1,q.y*.42+.14*q.x)+wish.x*.41,.4).r,fold=.5+.5*sin(7.*q.y+2.3*q.x+wish.x),crumb=grained(q.xy*.6+q.z*vec2(.4,-.5),.7).g;
    up=.07*smoothstep(.2,.8,drag)+.045*fold+.035*crumb;
   }
   float edge=.05+.03*float(sort==1);
@@ -92,7 +95,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   // One end is cut narrower than the other.
   half1.y*=1.-1.7*q.x;
   vec2 w=abs(q)-half1+.07;
-  float d=length(max(w,0.))+min(0.,max(w.x,w.y))-.07,px=max(.012,fwidth(p.x)*rows*.7);
+  float d=length(max(w,0.))+min(0.,max(w.x,w.y))-.07,px=max(.012,apart1*rows*.7);
   if(iceChance(id,13.)>share)return vec4(0.,1.,0.,0.);
   vec2 lean=(w.x>w.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y)))*smoothstep(-.09,-.02,d);
   return vec4(smoothstep(px,-px,d),max(0.,d),lean.x*x+lean.y*vec2(-x.y,x.x));
@@ -109,17 +112,25 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   int k=int(mixed.x);
   if(mixed.w>0.){
    mingled(L,max(1e-4,fwidth(at.x)));
-   if(made<0)return c;
-   k=made;L=spot1;
+   c*=1.-.45*smoothstep(-.13,.01,lee1)*(1.-smoothstep(.55,.95,faced));
+   if(made>=0){k=made;L=spot1;}
   }
+  float wide=max(1e-5,fwidth(at.x)*.75);
+  vec3 dx=dFdx(L),dy=dFdy(L),Lx=dx/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),Ly=dy/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y));
+  vec2 lean2=vec2(dFdx(brink1)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),dFdy(brink1)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)));
+  apart1=max(length(dx),length(dy));
+  // Two pixels on two sides of an edge are no measure of anything.
+  if(apart1>7.*wide){apart1=wide;Lx=normalize(U-L*dot(U,L)+1e-4);Ly=normalize(V-L*dot(V,L)+1e-4);}
+  if(dot(lean2,lean2)>25.)lean2=vec2(0);
+  if(mixed.w>0.&&made<0)return c;
   int treat=k-${sweetFrom};
   bool sweet=treat>=0;
   if(sweet)k=treat+${beadKinds.length};
-  vec3 Lx=dFdx(L)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),Ly=dFdy(L)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),E=cross(U,V),n=dot(outward1,outward1)>0.?normalize(outward1):at.x*U+at.y*V+sqrt(max(0.,1.-dot(at,at)))*E;
-  vec4 cloud=texture(grain,L.xy*.21+L.z*vec2(.13,-.17)+wish.x*.41),fine=texture(grain,L.xy*.83+L.z*vec2(.41,.57)+wish.x*.17);
+  vec3 E=cross(U,V),n=dot(outward1,outward1)>0.?normalize(outward1):at.x*U+at.y*V+sqrt(max(0.,1.-dot(at,at)))*E;
+  vec4 cloud=grained(L.xy*.21+L.z*vec2(.13,-.17)+wish.x*.41,.23),fine=grained(L.xy*.83+L.z*vec2(.41,.57)+wish.x*.17,.9);
   float part=mixed.w>0.?part1:1.;
-  if(mixed.w>0.)lean1=Lx*clamp(dFdx(brink1)/max(1e-5,abs(dFdx(at.x)))*sign(dFdx(at.x)),-4.,4.)/max(.1,dot(Lx,Lx))+Ly*clamp(dFdy(brink1)/max(1e-5,abs(dFdy(at.y)))*sign(dFdy(at.y)),-4.,4.)/max(.1,dot(Ly,Ly));
-  else if(sweet){float run=poured(L,int(treats[treat].x)),thin=max(.006,min(.1,1.2*fwidth(run)));part=smoothstep(-thin,thin,run);}
+  if(mixed.w>0.)lean1=Lx*clamp(lean2.x,-4.,4.)/max(.1,dot(Lx,Lx))+Ly*clamp(lean2.y,-4.,4.)/max(.1,dot(Ly,Ly));
+  else if(sweet){float run=poured(L,int(treats[treat].x)),thin=max(.006,min(.1,1.8*apart1));part=smoothstep(-thin,thin,run);}
   // Under a coat of hair lies its hide. See pelted.
   if(k==24&&mixed.w<=0.){if(style.x==11.)part*=smoothstep(.95,1.2,length(vec2((atan(spotted.x,spotted.z)-hood.x)/.76,(spotted.y-.01-hood.y)/.43))+step(spotted.z,0.)*9.);}
   part*=1.-smoothstep(.55,.95,faced);
@@ -132,11 +143,11 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   if(k<5){
    // Rings about an axis off its middle, and fibres along it.
    vec3 q=L+vec3(.35,0.,.2);
-   float r=length(q.xz)+.16*(cloud.r-.5)+.05*L.y,ring=fract(r*(k==3?4.5:6.5)+wish.x),line=smoothstep(0.,.75,ring)*smoothstep(1.,.86,ring);
-   float fibre=texture(grain,vec2(atan(q.x,q.z)*1.1,q.y*.09)).r;
+   float r=length(q.xz)+.16*(cloud.r-.5)+.05*L.y,ring=fract(r*(k==3?4.5:6.5)+wish.x),line=smoothstep(0.,.75,ring)*smoothstep(1.,.86,ring)*smoothstep(.09,.03,apart1);
+   float fibre=grained(vec2(atan(q.x,q.z)*1.1,q.y*.09),1.2).r;
    pig*=mix(.45,1.3,1.-.8*line)*(.7+.6*fibre);bump=.25*rub;
   }else if(k==5)pig*=.65+.7*cloud.r;
-  else if(k==6)pig*=.86+.22*smoothstep(.3,.7,texture(grain,vec2(L.y*1.3+.2*cloud.r,L.x*.1)).r);
+  else if(k==6)pig*=.86+.22*smoothstep(.3,.7,grained(vec2(L.y*1.3+.2*cloud.r,L.x*.1),1.2).r);
   else if(k==7){float vein=abs(sin(7.*(cloud.r+cloud.g)+3.*L.y));pig=mix(vec3(.85,.87,.9),pig,smoothstep(.0,.5,vein)*.75);pig*=.35+.65*smoothstep(0.,.09,vein);}
   else if(k==8){pig*=.6+.6*cloud.r;more=.06*spectrum(fract(2.*cloud.r+L.y))*(.4+.6*skylight);}
   else if(k==9){
@@ -161,7 +172,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   else if(k==25){pig=mix(pig,vec3(.92),.18*step(.6,fine.r))*(.75+.5*fine.g);bump=.8*rub;more=key.rgb*.5*step(.992,sparkle);}
   else if(sweet){
    vec3 has=treats[treat],l=normalize(L);int sort=int(has.x);
-   float tall=piled(L,sort),e=max(.012,1.5*fwidth(at.x));
+   float tall=piled(L,sort),e=max(.012,2.*wide);
    bump=-(vec3(piled(L+Lx*e,sort)-tall)*U+vec3(piled(L+Ly*e,sort)-tall)*V)/e*(sort==2?1.5:1.1);
    if(has.z>0.){
     float swirl=cloud.r+.6*cloud.g+.5*l.y+.12*sin(3.*l.x+wish.x),band=abs(fract(2.2*swirl+wish.x*.3)-.5)*2.;
@@ -185,6 +196,11 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
     bump=mix(bump,.9*(dot(lean,Lx)*U+dot(lean,Ly)*V)+.15*rub,bit.x);way.x=mix(way.x,.95,bit.x);more*=1.-bit.x;
    }
   }
+  // It lies there as a thick strand, round to its edge.
+  if(mixed.w>0.){
+   float in1=clamp(brink1/.17,0.,1.);
+   bump-=.95*(1.-in1)*(1.-in1)*(lean2.x*U+lean2.y*V)/max(.6,length(lean2));
+  }
   vec3 m=normalize(n+bump),room=room1(),near=diffuse(b.xy+b.w*.6*m.xy);
   float edge=pow(1.-max(0.,dot(m,E)),3.),sun1=max(0.,(dot(m,SUN)+way.w*.35)/(1.+way.w*.35)),high=max(0.,dot(m,shiny));
   vec3 lit=key.rgb*.72*sun1+near*.9+room;
@@ -202,7 +218,7 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   // Fur keeps its tufts.
   if(style.x==${fluffKind}.){vec3 old1=mix(shade.rgb,dressed.rgb,dressed.a)*lit;fresh*=clamp(dot(c,vec3(.4))/(dot(old1,vec3(.4))+.02),.3,1.7);}
   // A shade lies under the edge of what was poured.
-  if(sweet)c*=1.-.38*smoothstep(-.07,0.,poured(L,int(treats[treat].x)))*(1.-smoothstep(.55,.95,faced));
+  if(sweet&&mixed.w<=0.)c*=1.-.38*smoothstep(-.07,0.,poured(L,int(treats[treat].x)))*(1.-smoothstep(.55,.95,faced));
   float seam=sweet?0.:part*(1.-part)*(mixed.w>0.?2.:4.);
   return mix(c,fresh,part)*(1.-.35*seam);
  }

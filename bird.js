@@ -40,7 +40,7 @@ function birdPose(piece,clock,dt,grown,rising){
  let it=flock.get(piece.id);
  if(!it||it.look!==piece.look){
   if(flock.size>200)flock.clear();
-  flock.set(piece.id,it={look:piece.look,at:birdKeys.map(k=>birdRest[k]),speed:birdKeys.map(()=>0),hang:[0,0,0,0,0,0,0,0],act:null,since:0,rest:.6+(piece.look*.37)%2,out:new Float32Array(32)})
+  flock.set(piece.id,it={look:piece.look,at:birdKeys.map(k=>birdRest[k]),speed:birdKeys.map(()=>0),hang:[0,0,0,0,0,0,0,0],act:null,heard:[],since:0,rest:.6+(piece.look*.37)%2,out:new Float32Array(32)})
  }
  const roll=n=>{const v=Math.sin(piece.look*12.9898+clock*7.1+n*78.233)*43758.5453;return v-Math.floor(v)};
  it.since+=dt;
@@ -58,6 +58,11 @@ function birdPose(piece,clock,dt,grown,rising){
  if(it.flip&&it.act?.name==='listen'){
   want.yaw*=-1;[want.lx,want.rx,want.ly,want.ry,want.la,want.ra,want.earL,want.earR]=[-want.rx,-want.lx,want.ry,want.ly,Math.PI-want.ra,-Math.PI-want.la,want.earR,want.earL];want.hx*=-1;want.tilt*=-1
  }
+ // What it begins to do is heard once: flap, crackle, beam, wave, tongue.
+ [want.fan,want.bolt*grown,want.beam,want.arc,want.tongue].forEach((v,what)=>{
+  if(v>.5&&!it.heard[what])send({bird:[piece.id,what,.35+.65*grown,0]});
+  if(v>.5||v<.1)it.heard[what]=v>.5
+ });
  for(let step=0,h=dt/4;step<4&&dt;step++){
   birdKeys.forEach((k,i)=>{
    const stiff=birdStiff[k]??40;

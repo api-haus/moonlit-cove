@@ -9,6 +9,9 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal'])
     p=b.new_page(viewport=dict(width=1000,height=640));p.set_default_timeout(40000)
     errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+    def until(what):
+        try:p.wait_for_function(what)
+        except Exception:raise AssertionError((what,p.evaluate("[one,two,slime].map(i=>[toys.get(i)?.char,toys.where(i)]).concat([sandbox.fire.out,sandbox.fire.burning,toys.frame().bounds])")))
     p.goto(target);p.click('#action');p.wait_for_function("document.body.classList.contains('playing')")
     # Two of wood that touch, one of steel, one in ice, and a slime between the wood and the rim.
     p.evaluate("""()=>{controls.set('season','none',true);controls.set('screen','1');toys.drop(toys.all());
@@ -27,18 +30,18 @@ with sync_playwright() as pw:
     use('burn','one',1500)
     assert lit('one')[1]>0 and lit('two')is None
     # It creeps on to what it touches, and the slime goes over the rim.
-    p.wait_for_function("sandbox.fire.of(toys.get(two))?.[3]>.2")
-    p.wait_for_function("sandbox.fire.out.includes(slime)")
-    p.wait_for_function("toys.where(slime)[0]>toys.frame().bounds[0]+.15")
+    until("sandbox.fire.of(toys.get(two))?.[3]>.2")
+    until("sandbox.fire.out.includes(slime)")
+    until("toys.where(slime)[0]>toys.frame().bounds[0]+.15")
     use('hose','one',1300);use('hose','two',1300)
-    p.wait_for_function("!sandbox.fire.burning")
+    until("!sandbox.fire.burning")
     char=p.evaluate("toys.get(one)?.char");assert char and 0<char[3]<=1.2 and 0<=char[4]<1,char
     assert p.evaluate('least')>-.12,('the slime was too slow',p.evaluate('least'))
-    p.wait_for_function("!sandbox.fire.out.length&&toys.where(slime)[0]<toys.frame().bounds[0]-.1")
+    until("!sandbox.fire.out.length&&toys.where(slime)[0]<toys.frame().bounds[0]-.1")
     # Left alone it burns through, and all of it is one step to take back.
     many=p.evaluate("(window.gone=toys.add([{...plainPiece,kind:15,scheme:-2,mix:0,layers:[],still:1,x:-.1,y:.6,r:.05}])[0],toys.size)")
     p.wait_for_timeout(400);use('burn','gone',900)
-    p.wait_for_function("!toys.get(gone)");assert p.evaluate('toys.size')==many-1
+    until("!toys.get(gone)");assert p.evaluate('toys.size')==many-1
     p.evaluate('toys.undo()');assert p.evaluate('toys.get(gone)&&!toys.get(gone).char&&toys.size')==many
     assert p.evaluate("lagoon.getContext('webgl2').getError()")==0
     assert not errors,errors

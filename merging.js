@@ -7,7 +7,8 @@
 // stones and stickers all flow, and stay as sharp as they were.
 //
 // A picture is a disc with the whole ball on it, all areas true: the middle is
-// what faced the viewer, and +x is where the other one was. way holds those two
+// what faced the viewer, and +x is where the other one was. Its rim is one spot
+// at the back, so nothing moves there. way holds those two
 // ways in the axes of who stayed, came in the axes of who was taken in. under is
 // the mix there was before, and within the one the other brought along. The
 // same share and seed give the same fluid, so nothing of it needs to be saved.
@@ -46,21 +47,24 @@ const kneading=`
  uniform sampler2D grain,mingle,jets;
  // Which tile, how long this step is, and the seed.
  uniform vec4 knead;
+ const float thick=1.;
  ${carrying}
  void main(){
   vec2 q=(uv-.5)/.49;
   if(knead.z<=0.){color=vec4(q,0.,0.);return;}
-  float out1=length(q),fade=smoothstep(1.,.78,out1);
+  float out1=length(q),fade=smoothstep(.94,.6,out1);
   vec2 v=texture(jets,((q+1.1)*40./2.2+1.)/42.).rg*fade;
-  v+=1.5*length(v)*(eddies(q*.24+knead.w*vec2(.37,.61))+.6*eddies(q*.55-knead.w*vec2(.23,.47)));
-  color=carried(mingle,(vec2(mod(knead.x,12.),floor(knead.x/12.))+.5+.49*(q-knead.z*v))/vec2(12.,8.),vec2(.3)/vec2(12.,8.)/${mingleSide}.);
+  v+=.6*length(v)*eddies(q*.24+knead.w*vec2(.37,.61));
+  // Thick as chocolate: what would be drawn out thin runs together instead.
+  color=mix(vec4(q,0.,0.),carried(mingle,(vec2(mod(knead.x,12.),floor(knead.x/12.))+.5+.49*(q-knead.z*v))/vec2(12.,8.),vec2(mix(.3,thick,fade))/vec2(12.,8.)/${mingleSide}.),smoothstep(1.,.94,out1));
  }`;
 const mingling=`
  uniform sampler2D mingle;
  // What lies at a spot after every merge: which kind, its colour, how much of
- // it, how far inside its edge, and where on its own body it was.
+ // it, how far inside its edge, how near what lies on top of it, and where on
+ // its own body it was.
  int made=-1;
- float part1=0.,brink1=0.;
+ float part1=0.,brink1=0.,lee1=-1.;
  vec3 pig2=vec3(0),spot1=vec3(0);
  vec3 lean1=vec3(0);
  vec4 smoothly(sampler2D it,vec2 p){
@@ -81,20 +85,22 @@ const mingling=`
   float z=dot(L,out1.xyz);
   vec2 q=vec2(dot(L,side.xyz),dot(L,cross(out1.xyz,side.xyz)))/sqrt(max(.02,2.+2.*z));
   q=smoothly(mingle,(vec2(mod(side.w,12.),floor(side.w/12.))+.5+.49*q)*${mingleSide}.).xy;
-  float wide=abs(out1.w),off=.85*(1.-wide);
-  vec2 its=q-vec2(off,0.);
-  float d=wide>=1.?1.:wide-length(its)+.1*wide*(texture(grain,q*.31+side.w*.17).r+texture(grain,q*.9).g-1.);
-  // What was there gives way to it, all areas kept: nothing is covered up.
-  float far1=max(1e-4,length(its)),up1=its.y/far1,edge1=sqrt(max(0.,1.-sq(off*up1)))-off*its.x/far1;
-  q=vec2(off,0.)+its/far1*edge1*sqrt(clamp((far1*far1-wide*wide)/max(1e-4,edge1*edge1-wide*wide),0.,1.));
-  L=d>0.?balled(its/max(.02,wide)*.8,texelFetch(layers,ivec2(node,MINGLED+3),0),texelFetch(layers,ivec2(node,MINGLED+4),0)):balled(q,out1,side);
+  float wide=abs(out1.w),off=.7*(1.-wide),c1=1.-2.*off*off,s1=2.*off*sqrt(1.-off*off);
+  // The one taken in is a cap on the ball, about the way it came.
+  vec3 p=balled(q,out1,side),up1=cross(out1.xyz,side.xyz),mid=c1*out1.xyz+s1*side.xyz,on=c1*side.xyz-s1*out1.xyz;
+  float z1=dot(p,mid),far1=sqrt(max(0.,.5-.5*z1)),d=wide>=1.?1.:wide-far1+.12*wide*(texture(grain,q*.2+side.w*.17).r-.5);
+  vec2 its=vec2(dot(p,on),dot(p,up1));
+  // What was there gives way to it. Pushed all the way it would be drawn out
+  // thin along the edge, so a little of it is covered.
+  L=d>0.?balled(its/sqrt(max(.02,2.+2.*z1))/max(.02,wide)*.8,texelFetch(layers,ivec2(node,MINGLED+3),0),texelFetch(layers,ivec2(node,MINGLED+4),0))
+   :balled(its/max(1e-4,length(its))*sqrt(clamp(mix(.75*wide*wide,1.,(far1*far1-wide*wide)/(1.-wide*wide)),0.,1.)),vec4(mid,0.),vec4(on,0.));
   return d;
  }
  // A slime in fur looks out of it with its own skin.
  vec2 hood=vec2(0);
  float hooded(vec3 L){return style.x==11.&&mixed.x==24.&&L.z>0.?.3*(length(vec2((atan(L.x,L.z)-hood.x)/.76,(L.y-.01-hood.y)/.43))-1.07):9.;}
  void mingled(vec3 L,float px){
-  made=-1;part1=0.;brink1=-1.;L=normalize(L);
+  made=-1;part1=0.;brink1=lee1=-1.;L=normalize(L);
   int node=int(mixed.w)-1,maybe=-1;
   float w=.012+min(.03,2.*px),s1=0.,free=hooded(L);vec3 pig1=vec3(0),was=L;
   for(int i=0;i<${mostMerges}&&node>=0;i++){
@@ -107,8 +113,9 @@ const mingling=`
     made=int(what.x);spot1=L;
    }else if(s>0.){
     if(made>=0)pig2=mix(pig2,ink,s);
-    else if(maybe<0){maybe=int(what.x);pig1=ink;s1=s;was=L;brink1=d;}
+    else if(maybe<0){maybe=int(what.x);pig1=ink;s1=s;was=L;}
    }
+   if(s<=.5){lee1=max(lee1,d);if(made<0)brink1=lee1;}
    node=int(s>.5?what.z:what.w)-1;
   }
   if(made<0){if(maybe>=0){made=maybe;pig2=pig1;part1=s1;spot1=was;}}
@@ -176,7 +183,7 @@ function createMingler(gl,g,shader,table,across,first){
  // What strikes the fluid: the one taken in goes across, and the other gives
  // way round both its sides.
  function strike(run,t){
-  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),off=.85*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,run.wide));
+  const roll=rolls(run.seed*7+3,Math.round(12*run.wide)),off=.7*(1-run.wide),bend=.5*(roll()-.5),wide=Math.max(.24,Math.min(.55,run.wide));
   const go=(x,y,vx,vy,r)=>[x+vx*t,y+vy*t,r/1.55,0,1],up=.42+.3*roll(),low=-.42-.3*roll();
   return [...go(off+.25,.1*(roll()-.5),-2.1,bend,wide),...go(-.5,up,1.2+.8*roll(),-.5*roll(),.3),...go(-.45,low,1.2+.8*roll(),.5*roll(),.3)]
  }

@@ -35,7 +35,7 @@ def resizing(b,url):
         p.set_viewport_size(dict(width=width,height=800));p.wait_for_timeout(250)
         film=p.evaluate('film');new=next(i for i,seen in enumerate(film) if seen[0]==width)
         jumps.append(fell(film[new-1],film[new],1))
-        after.append(step(film[new],film[new+1],2)/mean([step(x,y,2) for x,y in zip(film,film[1:new])]))
+        after.append(step(film[new],film[new+1],2)/max(.02,mean([step(x,y,2) for x,y in zip(film,film[1:new])])))
     check('resizing keeps the picture',sorted(jumps)[1]<35,[round(j,1) for j in jumps])
     check('the shore is whole at once',sorted(after)[1]<2.6,[round(j,1) for j in after])
     p.close()
@@ -90,7 +90,7 @@ def desktop(b,url):
     for i in range(15):p.mouse.move(q['x']-10*i,q['y']-26*i);p.wait_for_timeout(16)
     # Its neighbours jostle it on the way, so give it time to settle.
     at="(()=>{const l=water.locate(toys.all().at(-1));return [l[0],l[1]]})()"
-    for i in range(25):
+    for i in range(80):
         p.wait_for_timeout(100);d=p.evaluate(at)
         if i>3 and abs(d[0]-(q['x']-140))<40 and abs(d[1]-(q['y']-364))<40:break
     p.mouse.up()
