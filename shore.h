@@ -14,6 +14,9 @@ typedef struct {
 static Sand sand[3];
 static Break breakers[4];
 static U tideSeed,splashSeed;
+// 1 where the wind has died down and all but silence is left. See lull() in
+// scape.h.
+static float calm,drowse;
 static float nextBreak,shoreLevel,shoreTarget,waterGain,waterStep,rateScale;
 static int nextSlot;
 static float swellHeight,backwash,bedGain,bedStep,furNear=1; // The purr is for those close by.

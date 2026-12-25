@@ -5,7 +5,7 @@
 //   The tape remembers how loud it has been lately. What stands out from that is
 //   pressed into it, the more so the drowsier, and swells arrive smaller.
 //   Only loud treble is rounded off. The quiet fine detail stays.
-static float drowse,tapeQuick,tapeMemory=.012f,tapeGain=.7f,tapeLoss,tapeLow[2],tapeEdge[2];
+static float tapeQuick,tapeMemory=.012f,tapeGain=.7f,tapeLoss,tapeLow[2],tapeEdge[2];
 static double touched;
 static void cassetteTurn(void){
  if(held||grabbed>=0)touched=t;

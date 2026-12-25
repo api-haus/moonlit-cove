@@ -79,7 +79,23 @@ static float breathe(Air *a,float x){
  a->a+=a->cut*(x-a->a);a->b+=a->cut*(a->a-a->b);a->low+=a->floor*(a->b-a->low);
  return a->b-a->low;
 }
+// Now and then the wind slows down and stops, over some seconds, and for a while
+// there is next to nothing: a trace of air, what falls into the pool, and the
+// echo of it. The drowsier it is, the longer that lasts.
+static float blowing(void){return 1-.95f*calm;}
+static int lullLeft,lulled;
+static float lullGoal;
+static void lull(void){
+ if((lullLeft-=64)<=0){
+  lulled=!lulled;lullGoal=lulled?.9f+.1f*draw1():0;
+  lullLeft=lulled?later(9,13)*(1+.8f*drowse):later(8,15);
+ }
+ // It dies down slower than one notices and comes back slower still.
+ static float half;
+ half+=64/((lulled?1.3f:2.1f)*sr)*(lullGoal-half);calm+=64/((lulled?1.3f:2.1f)*sr)*(half-calm);
+}
 static void placeTurn(void){
+ lull();
  float z=21*vastSize,ease=64/(.9f*sr);
  scapeLevel=approach(scapeLevel,scapeGoal,64*mixStep*.1f);
  nightly+=64/(2.5f*sr)*(nightGoal-nightly);
@@ -87,14 +103,14 @@ static void placeTurn(void){
  for(int i=0;i<PLACES;i++)place[i]+=ease*(shareOf(placeAt[i],z)-place[i]);
  inland=.65f*place[CITY]+.7f*place[FIELDS]+.35f*place[HEIGHTS]+.9f*place[ORBIT];inland=(inland>.9f?.9f:inland)*(scapeLevel<1?scapeLevel:1);
  if(!scapeOn)return;
- float day=1-nightly,green=place[LEAVES]>place[FIELDS]?place[LEAVES]:place[FIELDS];
+ float day=1-nightly,awake=blowing(),green=place[LEAVES]>place[FIELDS]?place[LEAVES]:place[FIELDS];
  leafGoal=place[LEAVES]+.7f*place[FIELDS]+.35f*place[HEIGHTS]+.25f*place[CITY];
  for(int c=0;c<2;c++){
   // A gust takes some seconds to arrive and longer to leave.
-  float gust=wander(gusts+c,3,8,1.5f),blow=wander(blows+c,4,11,2.3f),deep=wander(deeps+c,6,14,3.5f);
+  float gust=(1-calm)*wander(gusts+c,3,8,1.5f),blow=wander(blows+c,4,11,2.3f),deep=wander(deeps+c,6,14,3.5f);
   leafGain[c]=(.1f+1.2f*gust*gust)*(place[LEAVES]+.5f*place[FIELDS]);
   // One tree to each side, and one overhead that both gusts reach.
-  if(leafGoal>.001f){sway(trees+c,place[FIELDS]>place[LEAVES],gust);if(c)sway(trees+2,place[FIELDS]>place[LEAVES],.5f*(gusts[0].mid+gusts[1].mid));}
+  if(leafGoal>.001f){sway(trees+c,place[FIELDS]>place[LEAVES],gust);if(c)sway(trees+2,place[FIELDS]>place[LEAVES],.5f*(1-calm)*(gusts[0].mid+gusts[1].mid));}
   windGain[c]=(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.45f*place[CITY])*(1-.55f*place[FIELDS]);
   cityGain[c]=(.8f+.3f*deep)*place[CITY];
   darkGain[c]=(.75f+.4f*deep)*place[ORBIT];
@@ -105,8 +121,9 @@ static void placeTurn(void){
   w->u+=64*w->step;
   if(w->u>=1){w->u-=1;w->step=1/((10.5f+4*draw1())*sr);w->size=.72f+.28f*draw1();}
   float u=w->u,heave=s(u/.42f)*(1-s((u-.42f)/.58f)),sigh=s((u-.2f)/.32f)*(1-s((u-.52f)/.48f));
-  rollGain[c]=place[OCEAN]*(.3f+.7f*w->size*heave);
-  foamGain[c]=place[OCEAN]*(.12f+.88f*w->size*w->size*sigh);
+  rollGain[c]=.8f*place[OCEAN]*(.3f+.7f*w->size*heave);
+  foamGain[c]=.62f*place[OCEAN]*(.12f+.88f*w->size*w->size*sigh);
+  leafGain[c]*=awake;windGain[c]*=awake;cityGain[c]*=awake;darkGain[c]*=awake;rollGain[c]*=awake;foamGain[c]*=awake;
  }
  float pan=1.4f*(draw1()-.5f);
  if((nextBird-=64)<=0){
@@ -190,7 +207,7 @@ static void placeFrame(float *pair){
    float a=p->joint<.26f?sine(.5*p->joint/.26f):p->joint>.3f&&p->joint<.54f?.7f*sine(.5*(p->joint-.3f)/.24f):0;
    swell*=1+p->joints*(a*a-.35f);
   }
-  float y=p->gain*swell*ring(&p->tone,.7f*(i&1?pink[0]:pink[1]));
+  float y=p->gain*swell*(1-.8f*calm)*ring(&p->tone,.7f*(i&1?pink[0]:pink[1]));
   far[0]+=y*(1-.8f*pan);far[1]+=y*(1+.8f*pan);
   p->u+=p->step;
  }
@@ -218,5 +235,5 @@ static void placeInit(U key){
   gusts[c].now=gusts[c].mid=draw1();blows[c].now=blows[c].mid=draw1();deeps[c].now=deeps[c].mid=draw1();
   swells[c]=(Swell){.1f+.5f*c,1/((11+3*draw1())*sr),.9f};
  }
- nextBird=later(2,6);nextTap=later(1,3);nextCar=0;nextHerd=later(3,9);nextOrbit=later(3,8);
+ lullLeft=later(7,10);nextBird=later(2,6);nextTap=later(1,3);nextCar=0;nextHerd=later(3,9);nextOrbit=later(3,8);
 }

@@ -304,7 +304,7 @@ void render(int frames){
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize));vastSpare=0;beachFrame(sea);bowlFrame(sea);lapFrame(sea);placeFrame(sea);
+  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize))*(1-.97f*calm);vastSpare=0;beachFrame(sea);for(int k=0;k<2;k++)sea[k]*=1-.88f*calm;bowlFrame(sea);lapFrame(sea);placeFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
    float h=k?c:b;

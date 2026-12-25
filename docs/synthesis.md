@@ -76,6 +76,8 @@ All of it is slower and lower with size and zoom. `test_bird.mjs` checks that ea
 | Open sea | 12.8–18.6 | A swell of 10–15 s to each side: it heaves up, then draws back with a long sigh |
 | Orbit | 16.6–21 | Dark bed. Satellites: three dark swells and a rest as long, in step with their lamp, panned along their flight |
 
+Now and then the wind dies down (`lull` in `scape.h`). For 9–13 s, up to twice that when drowsy, wind, surf, wash and drone all but stop, and one hears single things in the pool, a trace of air and the echo. Then it comes back over some five seconds.
+
 [`leaves.h`](../leaves.h) is the willow canopy of Stampede's short "The Latch", reduced for the callback. Every touch is one of eight leaves or four grasses with a length, a fold and a roughness: it presses, slides and lets go at the tip in a tenth to half a second, 80 a second at most over a tree in a gust. What is stirred goes on brushing for a second or so. It lies under the wind and is heard some way off, so little is left above 2 kHz. A little of it stays with the city and the heights.
 
 `test_places.mjs` keeps every width within 3 dB of the bowl, its rise within 8 dB in 20 ms, and beyond zoom 3 limits what lies above 2 kHz and how long one pitch may stand out. It cannot say that a sound is calm. Listen as well:

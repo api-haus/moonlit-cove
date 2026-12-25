@@ -240,7 +240,7 @@ static void wetWood(int i,float slip,float acceleration){
  flux=mix(flux,.3f*bounded(flux-.22f,0,1),packed);
  shed(a,flux,radius*(1+.8f*packed),power*(1-.66f*packed),rough*(1-.7f*packed),pan);
 }
-static float woodGain=.66f,woodGainTarget=.66f,waterGainBowl=1,waterGainTarget=1;
+static float woodGain=.54f,woodGainTarget=.54f,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
 static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
 static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0,currentGain=1,currentGainTarget=1;
@@ -287,7 +287,7 @@ void woodScale(int i,float ratio){
  if(!wet)tuneWood(b,b->pitchTarget);
 }
 void bowlMix(float timber,float water){
- woodGainTarget=.66f*bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,4);
+ woodGainTarget=.54f*bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,4);
  if(!wet){woodGain=woodGainTarget;waterGainBowl=waterGainTarget;}
 }
 void waterBed(float level,float pitch,float width,float texture){
@@ -828,7 +828,7 @@ static void bowlFrame(float *sea){
  float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*air*ring(wash+1,grit));
  float rush=activity*(__builtin_sqrt(sr/48000)*surface);
  float texture=rush*(.0037f*ring(eddy,grit)+.00115f*air*ring(eddy+1,grit));
- float bedGainBowl=waterGainBowl*bedLevel*(1-.6f*packed);
+ float bedGainBowl=waterGainBowl*bedLevel*(1-.85f*calm)*(1-.6f*packed);
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
