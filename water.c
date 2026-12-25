@@ -235,7 +235,7 @@ void init(double rate,U key,float tint,double timer){
  // Independent phase initialisation preserves the old sequence of waves.
  U other=seed^0x19c027;
  for(int i=32;i<PIPES;i++)pipes[i].phase=rand1(&other);
- beachInit(key);rimInit(key);slimeInit(key);ambienceInit(key);
+ beachInit(key);rimInit(key);slimeInit(key);birdInit(key);ambienceInit(key);
  cycle();turn();
 }
 void tint(float value){request=value<0?0:value>1?1:value;}
@@ -303,7 +303,7 @@ void render(int frames){
   env*=timerGain();
   volume+= (ceiling-volume)*(4/sr);
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0};beachFrame(sea);bowlFrame(sea);lapFrame(sea);placeFrame(sea);
+  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize));vastSpare=0;beachFrame(sea);bowlFrame(sea);lapFrame(sea);placeFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
    float h=k?c:b;
@@ -313,7 +313,8 @@ void render(int frames){
    static float lows[2],band[2];
    lows[k]+=lo*(breath-lows[k]);band[k]+=mid*(breath-lows[k]-band[k]);
    float taped=(.19f+.105f*s(t/200))*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h);
-   sea[k]+=droneGain*(taped+.32f*clean[k]);
+   float held=hum*(taped+.32f*clean[k]);
+   sea[k]+=held;vastSpare+=held;
   }
   enclose(sea);
   for(int k=0;k<2;k++)output[i*2+k]=master(volume*env*sea[k]);

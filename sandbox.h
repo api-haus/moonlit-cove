@@ -70,6 +70,7 @@ void beadDrop(int i){
  if(!wood[i].out)plop(i,.55f);
  int last=--beadCount;
  for(int k=0;k<MOUTHS;k++)mouths[k].who=mouths[k].who==i?-1:mouths[k].who==last?i:mouths[k].who;
+ for(int k=0;k<FEATS;k++)feats[k].who=feats[k].who==i?-1:feats[k].who==last?i:feats[k].who;
  poses[i]=poses[last];wood[i]=wood[last];patches[i]=patches[last];
  given[i]=given[last];climb[i]=climb[last];aimed[i]=aimed[last];rang[i]=rang[last];lift[i]=lift[last];wake[i]=wake[last];shear[i]=shear[last];
  for(int k=0;k<PIECES;k++)magneticLatch[k][0]=magneticLatch[k][1]=0;

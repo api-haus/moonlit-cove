@@ -4,6 +4,7 @@
 #include "purr.h"
 static PurrState sandPurr;
 static float purrLevel,purrTarget;
+static float remote(void);
 typedef struct {float crest,scale,energy,slant,fold;} Break;
 typedef struct {
  Mode curl;
@@ -15,7 +16,8 @@ static Break breakers[4];
 static U tideSeed,splashSeed;
 static float nextBreak,shoreLevel,shoreTarget,waterGain,waterStep,rateScale;
 static int nextSlot;
-static float swellHeight,backwash,bedGain,bedStep;
+static float swellHeight,backwash,bedGain,bedStep,furNear=1; // The purr is for those close by.
+static float inland; // How far from any beach: in town, over fields, above the air.
 static float tide(void){return rand1(&tideSeed);}
 void shore(float amount){
  shoreTarget=amount<0?0:amount>1?1:amount;
@@ -65,7 +67,7 @@ static void beachScore(void){
   swellHeight+=body/3;backwash+=drain/3;
   p->db=(body-p->body)/64;p->df=(foam-p->foam)/64;p->dd=(drain-p->drain)/64;
  }
- shoreLevel+=(shoreTarget-shoreLevel)*(64*2.5/sr);
+ shoreLevel+=(shoreTarget*(1-inland)-shoreLevel)*(64*2.5/sr);furNear=1-.85f*remote();
  float retreat=1-s((t-79)/131);
  bedStep=(shoreLevel*retreat*(1.24f-.84f*s(t/135))-bedGain)/64;
  waterStep=(shoreLevel*(.28f+.48f*s(t/76))*retreat-waterGain)/64;
@@ -104,7 +106,7 @@ static void beachFrame(float *sea){
              (p->rush-p->back)*.22f*p->drain;
   // Only the low turbulence moves with the breath. No separate animal voice.
   float ebb=s(p->drain)*(1-s(p->body));
-  surf=surf*waterGain+purr_apply(bed,fur,purrLevel*(.08f+.12f*ebb),0)*bedGain;
+  surf=surf*waterGain+purr_apply(bed,fur,furNear*purrLevel*(.08f+.12f*ebb),0)*bedGain;
   float pan=(j-1)*.64f;
   sea[0]+=surf*(1-pan);sea[1]+=surf*(1+pan);
  }

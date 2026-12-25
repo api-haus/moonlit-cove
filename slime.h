@@ -4,7 +4,9 @@
 // sinks by more than a semitone: a held note that glides is a siren. Nothing
 // hisses, clicks, cuts in or grows with how hard a slime is thrown. A parallel
 // formant voice after Klatt 1980.
-enum { PURR,COO,SIGH,NUM,DOZE,WORDS=DOZE+3,MOUTHS=3,POSES=16 };
+// The 67 bird has the same throat and two words of its own, QUACK close by and
+// FEATHER from afar.
+enum { PURR,COO,SIGH,NUM,DOZE,QUACK=DOZE+3,FEATHER,WORDS,MOUTHS=3,POSES=16 };
 // Seconds, pitch as a share of the speaker's own, three resonances in Hz, how
 // far the mouth is open, then voice, breath and purr.
 typedef struct {float at,pitch,f1,f2,f3,open,voice,breath,purr;} Pose;
@@ -30,7 +32,13 @@ static const Pose words[WORDS][POSES]={
   {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}},
  {{0.000f,2.45f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.034f,2.45f,420,1150,2700,0.012f,0.35f,0.03f,0.12f},{0.056f,2.43f,420,1150,2700,0.012f,0.30f,0.03f,0.12f},{0.090f,2.36f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
   {0.130f,2.40f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},{0.176f,2.40f,420,1150,2700,0.012f,0.60f,0.03f,0.12f},{0.204f,2.38f,420,1150,2700,0.012f,0.51f,0.03f,0.12f},{0.250f,2.32f,420,1150,2700,0.012f,0.00f,0.00f,0.12f},
-  {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}}
+  {.7f,1,340,1100,2700,.010f,0,0,.2f},{.84f,1,350,1200,2700,.010f,0,.25f,.2f},{1,1,320,1050,2700,.010f,0,0,.2f}},
+ // A quack with the edge taken off, that rounds into a coo.
+ {{0,1,430,1050,2500,.03f,0,0,.15f},{.34f,1,520,1150,2500,.12f,.55f,.08f,.12f},{.5f,.985f,480,1050,2500,.08f,.3f,.08f,.12f},{.66f,.97f,390,900,2500,.04f,.1f,.06f,.15f},
+  {1.02f,.965f,370,820,2500,.03f,.5f,.07f,.15f},{1.4f,.955f,350,800,2500,.02f,.3f,.06f,.2f},{1.95f,.95f,340,800,2500,.02f,0,0,.2f}},
+ // Two breaths through a deep feathered chest.
+ {{0,1,330,760,2300,.03f,0,0,.1f},{.55f,1,360,800,2300,.05f,.3f,.5f,.1f},{1,.99f,330,740,2300,.03f,.06f,.15f,.1f},{1.6f,.97f,350,760,2300,.05f,.34f,.6f,.1f},
+  {2.2f,.96f,330,720,2300,.03f,.16f,.35f,.1f},{3.1f,.955f,310,700,2300,.02f,0,0,.1f}}
 };
 // Whether each one sleeps and how full its breath is, for the picture.
 static float naps[2*PIECES];
@@ -51,6 +59,7 @@ static void slimeInit(U key){tongue=(key^0x51ed270bu)|1;chatAt=9+8*slimeRand();}
 void slimeVoices(float level){slimeGoal=level<0?0:level>2?2:level;}
 // Few at a time, and none is cut short.
 static void say(int i,int word,float loud){
+ if(wood[i].material==BIRD&&word<NUM)word=remote()<.5f?QUACK:FEATHER;
  Mouth *m=0;
  for(int k=0;k<MOUTHS;k++){
   if(mouths[k].loud<=0)m=mouths+k;
@@ -61,9 +70,9 @@ static void say(int i,int word,float loud){
  *m=shut;
  // Big ones speak lower, and all of them do from far away. Each has its own pitch.
  float big=__builtin_sqrtf(given[i]/.3f);
- m->word=word;m->who=i;m->loud=loud*(1-.45f*vastSize);m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
+ m->word=word;m->who=i;m->loud=loud*(wood[i].material==BIRD?1.8f-.4f*remote():1)*(1-.45f*vastSize)*(1-(word==FEATHER?0:.6f)*remote());m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
  m->hz=(205+45*wood[i].draw[0])/big*(1-.35f*vastSize);
- if(word>=DOZE){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz/=big;}
+ if(word>=DOZE&&word<QUACK){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz/=big;}
  m->size=(1-.24f*vastSize)*(.94f+.12f*wood[i].draw[1])/__builtin_sqrtf(big);
 }
 // Over the rim it goes, with a coo, or a sigh if it was flung.
@@ -74,7 +83,7 @@ static void chat(void){
  if(t<chatAt)return;
  float sleepy=(t-stirred)/600;
  int slimes=0,pick=-1;
- for(int i=0;i<beadCount;i++)if(wood[i].material==SLIME&&!wood[i].out&&wood[i].doze<.5f&&slimeRand()*++slimes<1)pick=i;
+ for(int i=0;i<beadCount;i++)if(living(i)&&!wood[i].out&&wood[i].doze<.5f&&slimeRand()*++slimes<1)pick=i;
  float luck=slimeRand();
  chatAt=t+(slimes>1&&luck<.25f?3+3*slimeRand():(22+30*slimeRand())*(1+(sleepy<3?sleepy:3)));
  if(pick<0||rough>.3f||hush>.4f)return;
@@ -91,7 +100,7 @@ static void nap(void){
   Timber *b=wood+i;
   naps[2*i]=naps[2*i+1]=0;
   b->lungs=(.2f+.03f*b->draw[1])/__builtin_sqrtf(given[i]/.3f);
-  if(b->material!=SLIME||b->draw[2]>=.4f)continue;
+  if(!living(i)||b->draw[2]>=.4f)continue;
   b->roused=i==grabbed||b->out||poses[i].wake>.6f?9:b->roused-1/120.f;
   int asleep=b->roused<=0;
   b->doze+=(asleep-b->doze)*(asleep?.0052f:.07f);
@@ -121,7 +130,11 @@ static float utter(Mouth *m,float grit){
   m->wander+=.05f*(.05f*(slimeRand()-.5f)-m->wander);
   float hz=m->hz*mix(a->pitch,b->pitch,u)*(1+m->wander);
   m->open=mix(a->open,b->open,u);
-  m->goal[0]=mix(a->voice,b->voice,u);m->goal[1]=mix(a->breath,b->breath,u);m->goal[2]=mix(a->purr,b->purr,u);
+  // Over miles the echo draws a murmur out into a horn. From afar only the
+  // breath of it is left, without a pitch.
+  float near=1-remote();
+  if(m->word==FEATHER&&near<.15f)near=.15f;
+  m->goal[0]=near*mix(a->voice,b->voice,u);m->goal[1]=mix(a->breath,b->breath,u);m->goal[2]=near*mix(a->purr,b->purr,u);
   // The first resonance never falls below the pitch, as when one sings high.
   float f1=m->size*mix(a->f1,b->f1,u);
   tune(m->throat,f1>hz?f1:hz,190);

@@ -14,6 +14,7 @@ static float vastSize,vastGoal,vastWet,vastDeep,vastRumble,vastSplit,vastCut,vas
 static U heardAt;
 static int vastIdle=1;
 static float vastSend; // What the pieces send out, without the bed of the water.
+static float vastSpare; // What stays out of the echo. In there held notes would run into a horn.
 static float expo(float x){
  x=1+x/1024;
  for(int i=0;i<10;i++)x*=x;
@@ -47,12 +48,14 @@ static void vastTurn(void){
  vastWet=s(z/5)*(.9f+.16f*far)*(1+.12f*space1);
  vastAir=pole(9000/(1+reach/22)*(1-.55f*space1));
 }
+// How much of the bowl's own small life is lost on the way up here.
+static float remote(void){return s((21*vastSize-1)/2.4f);}
 static float headAt(float delay){return heard[(heardAt-(U)delay)&(HEARD-1)];}
 static void vastFrame(float *pair,float level){
  static int turn;
  if(vastIdle)return;
  if(turn--<=0){turn=63;vastTurn();if(vastSize==0){vastIdle=1;return;}}
- float in=vastSend+.05f*(pair[0]+pair[1]);
+ float in=vastSend+.05f*(pair[0]+pair[1]-vastSpare);
  vastRumble+=vastSplit*(in-vastRumble);in-=vastRumble;
  heard[heardAt&(HEARD-1)]=in;
  float out[2]={0,0},back=0;

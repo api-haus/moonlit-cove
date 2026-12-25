@@ -1,29 +1,42 @@
 // What the places along the zoom sound like, for someone falling asleep: leaves,
 // a skate park, wind over a roof, a city below it, fields, heights, the open sea,
-// satellites. All of it is far off, so most of what is heard is the space it
-// crosses. Nothing starts at once, holds a gliding note or is louder than the
-// water.
-enum { LEAVES,BREEZE,PARK,CITY,FIELDS,HEIGHTS,OCEAN,ORBIT,PLACES,PASSERS=5,CHIMES=28 };
-// Zoom at which each comes in, is all there, begins to go, is gone, twice over.
-static const float placeAt[PLACES][8]={
- {-2,-1,2.8,4.2,8.6,9.6,11.6,12.8},{-2,-1,16.2,17.6,99,99,99,99},{2,3,3.8,4.6,99,99,99,99},{4.2,5.6,8.8,10.4,99,99,99,99},
- {8.8,9.8,11.4,12.4,99,99,99,99},{10.8,12,13.4,14.4,99,99,99,99},{12.8,14.2,16.8,18.2,99,99,99,99},{16.8,18.4,99,100,99,99,99,99}};
-// How strong the wind blows along the way: over a roof, along cliffs, on heights.
-static const float windAt[12]={.3f,.26f,.55f,.85f,.6f,.7f,.95f,.75f,.9f,.6f,.4f,.4f};
+// and the quiet above the air. All of it is far off.
+//   Air is broad and dark: pink noise under two soft low-passes. A narrow band
+//   of noise growls, and white noise is sand in the ear.
+//   Only its loudness moves, over seconds. A band that slides up and down is an
+//   engine or a siren. Anything from 3 to 150 times a second is scratching.
+//   Notes are few, short and steady, and hardly reach the long echo, which would
+//   run them together into a horn.
+#include "leaves.h"
+enum { LEAVES,BREEZE,PARK,CITY,FIELDS,HEIGHTS,OCEAN,ORBIT,PLACES,PASSERS=5,CHIMES=16 };
+// Zoom at which each comes in, is all there, begins to go, is gone.
+static const float placeAt[PLACES][4]={
+ {-2,-1,2.8,4.4},{2.6,4.6,13.4,15.4},{2,3,3.8,4.8},{4.4,6,8.8,10.4},{8.6,10,11.4,12.8},{10.8,12.4,13.4,15},{12.8,14.6,16.8,18.6},{16.6,18.8,99,100}};
 static float place[PLACES],scapeLevel=1,scapeGoal=1,nightly,nightGoal,parkPan;
-static float sway[2],swayGoal[2],flutter1[2],flutterGoal[2],bigSea[2];
-static int swayWait[2],flutterWait[2],scapeOn;
-static double seaPhase=.2;
-static Mode leaf[2],twig[2],wind[2],street[2],roll1[2],foam1[2],dark1[2];
+static int scapeOn;
+// Pink noise for each ear, in three slopes.
+static float pinkA[2],pinkB[2],pinkC[2],pinkPole[3];
+typedef struct { float a,b,low,cut,floor; } Air; // Two low-passes, less the depths.
+static Air leafAir[2],windAir[2],cityAir[2],rollAir[2],foamAir[2],darkAir[2];
+// Wanders between 0 and 1 over some seconds, with no corners.
+typedef struct { float now,mid,goal; int wait; } Gust;
+static Gust gusts[2],blows[2],deeps[2];
+static float leafShare,leafGoal;
+static float leafGain[2],windGain[2],cityGain[2],rollGain[2],foamGain[2],darkGain[2]; // Glide to these.
+static float leafNow[2],windNow[2],cityNow[2],rollNow[2],foamNow[2],darkNow[2],glide;
+// A long swell of the open sea, one to each side, each of its own length.
+typedef struct { float u,step,size; } Swell;
+static Swell swells[2];
 // Something that goes by: a car, a train far off, wheels on concrete.
-typedef struct { Mode tone; float u,step,from,to,gain,joint; int wheels; } Passer;
-// A soft note: a bird, a cricket, an owl, a bell, a board set down, a beep.
+typedef struct { Mode tone; float u,step,from,to,gain,joint,joints; } Passer;
+// A soft note: a bird, a cricket, a bell. Without a pitch it is a puff of air.
 typedef struct { float phase,step,rise,fall,level,pan,gain; int wait,left; } Chime;
 static Passer passers[PASSERS];
 static Chime chimes[CHIMES];
+static Mode puff;
 static U placeSeed;
-static int nextBird,nextCricket[3],nextOwl,nextTap,nextCar,nextBell,nextHerd,nextBuoy,nextOrbit,beepsLeft,nextBeep,beepAt;
-static float orbitFrom,orbitHz,orbitBeeps;
+static int nextBird,nextCricket[2],nextTap,nextCar,nextHerd,nextOrbit,beepsLeft,nextBeep,beepAt;
+static float orbitFrom,orbitBeeps;
 static float draw1(void){return rand1(&placeSeed);}
 static int later(float from,float to){return sr*(from+(to-from)*draw1());}
 void places(float level,float night,float side){
@@ -31,8 +44,8 @@ void places(float level,float night,float side){
  if(!t){scapeLevel=scapeGoal;nightly=night;}
 }
 static float shareOf(const float *a,float z){return s((z-a[0])/(a[1]-a[0]))*(1-s((z-a[2])/(a[3]-a[2])));}
-// swell: seconds to come up. fades: seconds to fall to a tenth. holds: seconds
-// between the two.
+// swell: seconds to come up. holds: seconds at the top. fades: seconds to fall
+// to a tenth.
 static void chime(float hz,float gain,float pan,float swell,float holds,float fades,float after){
  for(int i=0;i<CHIMES;i++){
   Chime *p=chimes+i;
@@ -42,136 +55,146 @@ static void chime(float hz,float gain,float pan,float swell,float holds,float fa
   return;
  }
 }
-static void bell1(float hz,float gain,float pan,float rings,float after){
- chime(hz,gain,pan,.012f,.01f,rings,after);chime(2.01f*hz,.34f*gain,pan,.01f,.01f,.55f*rings,after);chime(2.76f*hz,.14f*gain,pan,.008f,.01f,.3f*rings,after);
-}
-static void passBy(float hz,float width,float seconds,float gain,float from,float to,int wheels){
+// joints: how strongly the seams of the ground are felt.
+static void passBy(float hz,float width,float seconds,float gain,float from,float to,float joints){
  for(int i=0;i<PASSERS;i++){
   Passer *p=passers+i;
   if(p->u<1&&p->step>0)continue;
-  tune(&p->tone,hz,width);p->u=0;p->step=1/(seconds*sr);p->gain=gain;p->from=from;p->to=to;p->wheels=wheels;p->joint=0;
+  tune(&p->tone,hz,width);p->u=0;p->step=1/(seconds*sr);p->gain=gain;p->from=from;p->to=to;p->joints=joints;p->joint=0;
   return;
  }
 }
 // A satellite crosses in so many seconds: -1 from the left, 1 from the right.
 void satellite(float from,float seconds){
  orbitFrom=from<0?-1:1;beepAt=0;beepsLeft=orbitBeeps=(int)((seconds<90?seconds:90)/.72f);nextBeep=1;nextOrbit=later(38,80)+(int)(orbitBeeps*.72f*sr);
- static const float hz[5]={442.5f,497.8f,590,663.8f,737.5f};
- orbitHz=hz[(int)(4.99f*draw1())];
+}
+static float wander(Gust *g,float from,float to,float slow){
+ if((g->wait-=64)<=0){g->goal=draw1();g->wait=later(from,to);}
+ float ease=64/(slow*sr);
+ g->mid+=ease*(g->goal-g->mid);g->now+=ease*(g->mid-g->now);
+ return g->now;
+}
+static void clear(Air *a,float hz,float floor){a->cut=pole(hz);a->floor=pole(floor);}
+static float breathe(Air *a,float x){
+ a->a+=a->cut*(x-a->a);a->b+=a->cut*(a->a-a->b);a->low+=a->floor*(a->b-a->low);
+ return a->b-a->low;
 }
 static void placeTurn(void){
- float z=21*vastSize,ease=64/(.7f*sr);
+ float z=21*vastSize,ease=64/(.9f*sr);
  scapeLevel=approach(scapeLevel,scapeGoal,64*mixStep*.1f);
  nightly+=64/(2.5f*sr)*(nightGoal-nightly);
  scapeOn=scapeLevel>0;
- float at=z*.55f;int k=at;if(k>10)k=10;
- float blow=mix(windAt[k],windAt[k+1],at-k<1?at-k:1);
- for(int i=0;i<PLACES;i++){
-  float goal=shareOf(placeAt[i],z)*(i==BREEZE?blow:1);
-  if(shareOf(placeAt[i]+4,z)>goal)goal=shareOf(placeAt[i]+4,z);
-  place[i]+=ease*(goal-place[i]);
- }
+ for(int i=0;i<PLACES;i++)place[i]+=ease*(shareOf(placeAt[i],z)-place[i]);
+ inland=.65f*place[CITY]+.7f*place[FIELDS]+.35f*place[HEIGHTS]+.9f*place[ORBIT];inland=(inland>.9f?.9f:inland)*(scapeLevel<1?scapeLevel:1);
  if(!scapeOn)return;
- for(int c=0;c<2;c++){
-  if((swayWait[c]-=64)<=0){swayGoal[c]=draw1();swayGoal[c]*=swayGoal[c];swayWait[c]=later(1.6f,6);}
-  sway[c]+=64/(1.4f*sr)*(swayGoal[c]-sway[c]);
-  if((flutterWait[c]-=64)<=0){flutterGoal[c]=.25f+draw1();flutterWait[c]=later(.03f,.13f);}
-  flutter1[c]+=64/(.045f*sr)*(flutterGoal[c]-flutter1[c]);
-  tune(&wind[c],(150+190*sway[c]+30*c)*(1+.25f*place[HEIGHTS]),240+150*sway[c]);
- }
- // Two slow swells out of step, one to each side.
- seaPhase+=64/(11.5*sr);
- for(int c=0;c<2;c++){float u=.5f+.5f*sine(seaPhase+.31*c);bigSea[c]=u*u*(.6f+.4f*sine(seaPhase*.37+.2*c));if(bigSea[c]<0)bigSea[c]=0;}
  float day=1-nightly,green=place[LEAVES]>place[FIELDS]?place[LEAVES]:place[FIELDS];
- float pan=1.7f*(draw1()-.5f);
+ leafGoal=place[LEAVES]+.7f*place[FIELDS]+.35f*place[HEIGHTS]+.25f*place[CITY];
+ for(int c=0;c<2;c++){
+  // A gust takes some seconds to arrive and longer to leave.
+  float gust=wander(gusts+c,3,8,1.5f),blow=wander(blows+c,4,11,2.3f),deep=wander(deeps+c,6,14,3.5f);
+  leafGain[c]=(.1f+1.2f*gust*gust)*(place[LEAVES]+.5f*place[FIELDS]);
+  // One tree to each side, and one overhead that both gusts reach.
+  if(leafGoal>.001f){sway(trees+c,place[FIELDS]>place[LEAVES],gust);if(c)sway(trees+2,place[FIELDS]>place[LEAVES],.5f*(gusts[0].mid+gusts[1].mid));}
+  windGain[c]=(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.45f*place[CITY])*(1-.55f*place[FIELDS]);
+  cityGain[c]=(.8f+.3f*deep)*place[CITY];
+  darkGain[c]=(.75f+.4f*deep)*place[ORBIT];
+  // Leaves show more of their edge the harder they are stirred. A little.
+  clear(leafAir+c,720+80*c+300*gust,190);
+  // The swell heaves up, leans over far out and draws back with a long sigh.
+  Swell *w=swells+c;
+  w->u+=64*w->step;
+  if(w->u>=1){w->u-=1;w->step=1/((10.5f+4*draw1())*sr);w->size=.72f+.28f*draw1();}
+  float u=w->u,heave=s(u/.42f)*(1-s((u-.42f)/.58f)),sigh=s((u-.2f)/.32f)*(1-s((u-.52f)/.48f));
+  rollGain[c]=place[OCEAN]*(.3f+.7f*w->size*heave);
+  foamGain[c]=place[OCEAN]*(.12f+.88f*w->size*w->size*sigh);
+ }
+ float pan=1.4f*(draw1()-.5f);
  if((nextBird-=64)<=0){
   if(green*day>.2f){
-   int n=2+3.9f*draw1();float hz=1350+650*draw1(),after=0;
-   for(int i=0;i<n;i++){chime(hz*(1-.06f*draw1())*(i&1?.84f:1),.0035f*green*day*(.6f+.4f*draw1()),pan,.03f,.01f+.05f*draw1(),.07f,after);after+=.13f+.13f*draw1();}
+   // A few quick notes from behind the trees, no two alike. Two that take turns
+   // are an alarm.
+   int n=3+3.9f*draw1();float hz=1380+240*draw1(),after=0;
+   for(int i=0;i<n;i++){chime(hz*(.84f+.4f*draw1()),.00045f*green*day*(.3f+.7f*draw1()),pan,.02f+.02f*draw1(),.004f,.05f+.04f*draw1(),after);after+=.075f+.15f*draw1()*draw1();}
   }
-  nextBird=later(5,17);
+  nextBird=later(10,26);
  }
- for(int c=0;c<3;c++)if((nextCricket[c]-=64)<=0){
-  // Three crickets, each at its own pace, with rests.
-  if(green*nightly>.2f&&draw1()>.16f)for(int i=0;i<3;i++)chime(1960+170*c,.0009f*green*nightly,-.75f+.7f*c,.012f,.004f,.022f,.046f*i);
-  nextCricket[c]=draw1()<.06f?later(4,9):sr*(.93f+.17f*c+.04f*draw1());
- }
- if((nextOwl-=64)<=0){
-  if(place[LEAVES]*nightly>.3f){chime(318,.0036f*place[LEAVES],pan,.12f,.1f,.22f,0);chime(312,.0042f*place[LEAVES],pan,.14f,.34f,.4f,.75f);}
-  nextOwl=later(24,65);
+ for(int c=0;c<2;c++)if((nextCricket[c]-=64)<=0){
+  // A meadow of crickets, slow and round, each chirp from another one. The same
+  // two over and over would whistle.
+  if(green*nightly>.1f)chime(1380+640*draw1(),.0003f*green*nightly*(.3f+.7f*draw1())*(.55f+.45f*gusts[1-c].now),(c?1:-1)*(.2f+.7f*draw1()),.05f,.01f,.08f,0);
+  nextCricket[c]=draw1()<.03f?later(2,6):later(.24f,.62f);
  }
  if((nextTap-=64)<=0){
   if(place[PARK]>.3f){
-   float turn=draw1()>.5f?1:-1,wide=.45f,long1=2.6f+2.6f*draw1();
-   passBy(235+70*draw1(),230,long1,.038f*place[PARK],parkPan-turn*wide,parkPan+turn*wide,1);
-   if(draw1()>.45f){
-    // The board comes down on its wheels.
-    float when=long1*(.55f+.2f*draw1()),g=.011f*place[PARK];
-    chime(196,g,parkPan,.008f,.004f,.09f,when);chime(331,.6f*g,parkPan,.006f,.003f,.055f,when);chime(204,.5f*g,parkPan,.008f,.004f,.08f,when+.085f);
-   }
+   // Somebody rolls across, with nowhere to be.
+   float turn=draw1()>.5f?1:-1,wide=.45f;
+   passBy(640+90*draw1(),900,5+2.4f*draw1(),.011f*place[PARK]*(1-.35f*nightly),parkPan-turn*wide,parkPan+turn*wide,.16f);
   }
-  nextTap=later(5,15);
+  nextTap=later(6,13)*(1+.6f*nightly);
  }
  if((nextCar-=64)<=0){
   if(place[CITY]>.1f){
    float turn=draw1()>.5f?1:-1;
-   if(draw1()<.12f)passBy(92,70,15+8*draw1(),.021f*place[CITY],-.8f*turn,.8f*turn,0);
-   else passBy(230+230*draw1(),330,5+7*draw1(),.017f*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.6f*draw1()),turn*(.3f+.6f*draw1()),0);
+   if(draw1()<.12f)passBy(170,230,20+8*draw1(),.026f*place[CITY],-.8f*turn,.8f*turn,.12f);
+   else passBy(330+90*draw1(),520,8+5*draw1(),.023f*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.5f*draw1()),turn*(.3f+.5f*draw1()),0);
   }
-  nextCar=later(1.6f,6);
- }
- if((nextBell-=64)<=0){
-  if(place[CITY]>.4f){int n=1+2.99f*draw1();float side1=.8f*(draw1()-.5f);for(int i=0;i<n;i++)bell1(i&1?147.5f:184.4f,.0032f*place[CITY],side1,3.4f,2.6f*i);}
-  nextBell=later(45,110);
+  nextCar=later(3,8);
  }
  if((nextHerd-=64)<=0){
-  float herd=.7f*place[FIELDS]+place[HEIGHTS];
-  if(herd>.3f){int n=2+3.9f*draw1();float hz=(place[HEIGHTS]>.5f?442.5f:368.75f)*(draw1()>.5f?1:1.125f),after=0;for(int i=0;i<n;i++){bell1(hz,.0024f*herd*(.4f+.6f*draw1()),pan,1.1f,after);after+=.5f+1.1f*draw1();}}
-  nextHerd=later(9,28);
- }
- if((nextBuoy-=64)<=0){
-  if(place[OCEAN]>.3f){bell1(221.25f,.0058f*place[OCEAN],.5f,3.2f,0);if(draw1()>.4f)bell1(196.7f,.0042f*place[OCEAN],.5f,3,1.7f+.8f*draw1());}
-  nextBuoy=later(11,26);
+  // Bells of a flock across the valley, by day.
+  float herd=day*(.8f*place[FIELDS]+.8f*place[HEIGHTS]);
+  if(herd>.3f){int n=1+2.9f*draw1();float after=0;for(int i=0;i<n;i++){float hz=draw1()>.5f?590:525,g=.0007f*herd*(.5f+.5f*draw1());chime(hz,g,pan,.014f,.01f,.4f,after);chime(1.52f*hz,.4f*g,pan,.012f,.01f,.2f,after);after+=.7f+1.2f*draw1();}}
+  nextHerd=later(9,24);
  }
  if((nextOrbit-=64)<=0){if(place[ORBIT]>.4f)satellite(draw1()-.5f,15);else nextOrbit=later(4,10);}
  if(beepsLeft>0&&(nextBeep-=64)<=0){
-  // Three short and a rest as long, over and over, while it crosses.
+  // Three short and a rest as long, over and over, while it crosses, in step with
+  // its lamp. A dark swell and no note: any note up here sounds like an alarm
+  // far away, and a crisp puff like somebody at the microphone.
   float u=beepAt/orbitBeeps,arc=sine(.5*u+.012);
-  if(beepAt%6<3)chime(orbitHz,.0062f*place[ORBIT]*arc*arc,.9f*orbitFrom*(1-2*u),.08f,.03f,.15f,0);
+  if(beepAt%6<3)chime(0,.0065f*place[ORBIT]*arc*arc,.9f*orbitFrom*(1-2*u),.42f,.02f,.8f,0);
   beepAt++;beepsLeft--;nextBeep=.72f*sr;
  }
 }
+static float ease1(float *now,float goal){return *now+=glide*(goal-*now);}
 static void placeFrame(float *pair){
  static int turn;
  if(turn--<=0){turn=63;placeTurn();}
  if(!scapeOn)return;
- float far[2]={0,0},k=scapeLevel*__builtin_sqrt(sr/48000);
+ float far[2]={0,0},notes[2]={0,0},pink[2],k=scapeLevel*__builtin_sqrt(sr/48000);
  for(int c=0;c<2;c++){
   float x=2*rand1(&placeSeed)-1;
-  if(place[LEAVES]>.001f||place[CITY]>.001f){
-   float gust=(.12f+.88f*sway[c])*flutter1[c]*(place[LEAVES]+.1f*place[CITY]);
-   far[c]+=gust*(.017f*ring(&leaf[c],x)+.005f*ring(&twig[c],x));
-  }
-  if(place[BREEZE]>.001f)far[c]+=.017f*place[BREEZE]*(.25f+.75f*sway[c])*ring(&wind[c],x);
-  if(place[CITY]>.001f)far[c]+=.011f*place[CITY]*ring(&street[c],x);
-  if(place[OCEAN]>.001f)far[c]+=place[OCEAN]*bigSea[c]*(.022f*ring(&roll1[c],x)+.0055f*bigSea[c]*ring(&foam1[c],x));
-  if(place[ORBIT]>.001f)far[c]+=.03f*place[ORBIT]*(.6f+.4f*sway[c])*ring(&dark1[c],x);
+  pinkA[c]+=pinkPole[0]*(x-pinkA[c]);pinkB[c]+=pinkPole[1]*(x-pinkB[c]);pinkC[c]+=pinkPole[2]*(x-pinkC[c]);
+  x=pink[c]=pinkA[c]+.4f*pinkB[c]+.16f*pinkC[c];
+  float leaf=ease1(leafNow+c,leafGain[c]),wind=ease1(windNow+c,windGain[c]),city=ease1(cityNow+c,cityGain[c]);
+  float roll1=ease1(rollNow+c,rollGain[c]),foam1=ease1(foamNow+c,foamGain[c]),dark1=ease1(darkNow+c,darkGain[c]);
+  if(leaf>.001f)far[c]+=.021f*leaf*breathe(leafAir+c,x);
+  if(wind>.001f)far[c]+=.025f*wind*breathe(windAir+c,x);
+  if(city>.001f)far[c]+=.019f*city*breathe(cityAir+c,x);
+  if(roll1>.001f)far[c]+=.026f*roll1*breathe(rollAir+c,x);
+  if(foam1>.001f)far[c]+=.036f*foam1*breathe(foamAir+c,x);
+  if(dark1>.001f)far[c]+=.030f*dark1*breathe(darkAir+c,x);
+ }
+ if(ease1(&leafShare,leafGoal)>.001f){
+  float left=rustle(trees),right=rustle(trees+1),above=.7f*rustle(trees+2),k=(place[FIELDS]>place[LEAVES]?.0085f:.0095f)*leafShare;
+  far[0]+=k*(left+.35f*right+above);far[1]+=k*(right+.35f*left+above);
  }
  for(int i=0;i<PASSERS;i++){
   Passer *p=passers+i;
   if(p->u>=1||p->step==0)continue;
-  float x=2*rand1(&placeSeed)-1,swell=sine(.5*p->u),pan=p->from+(p->to-p->from)*p->u;
+  float swell=sine(.5*p->u),pan=p->from+(p->to-p->from)*p->u;
   swell*=swell;
-  if(p->wheels){
-   // Over the joints of the slabs, two pairs of wheels.
-   p->joint+=3.1f/sr;if(p->joint>=1)p->joint-=1;
-   float a=p->joint<.12f?sine(.5*p->joint/.12f):p->joint>.2f&&p->joint<.3f?.7f*sine(.5*(p->joint-.2f)/.1f):0;
-   swell*=.75f+.7f*a;
+  if(p->joints){
+   // Over the seams, two pairs of wheels, blurred by the distance.
+   p->joint+=1.7f/sr;if(p->joint>=1)p->joint-=1;
+   float a=p->joint<.26f?sine(.5*p->joint/.26f):p->joint>.3f&&p->joint<.54f?.7f*sine(.5*(p->joint-.3f)/.24f):0;
+   swell*=1+p->joints*(a*a-.35f);
   }
-  float y=p->gain*swell*ring(&p->tone,x);
+  float y=p->gain*swell*ring(&p->tone,.7f*(i&1?pink[0]:pink[1]));
   far[0]+=y*(1-.8f*pan);far[1]+=y*(1+.8f*pan);
   p->u+=p->step;
  }
+ float air=ring(&puff,.5f*(pink[0]+pink[1]));
  for(int i=0;i<CHIMES;i++){
   Chime *p=chimes+i;
   if(p->wait>0){p->wait--;continue;}
@@ -179,18 +202,21 @@ static void placeFrame(float *pair){
   else if(p->level<.0004f)continue;
   else p->level*=p->fall;
   p->phase+=p->step;if(p->phase>=1)p->phase-=1;
-  float y=p->gain*s(p->level)*sine(p->phase);
-  far[0]+=y*(1-.8f*p->pan);far[1]+=y*(1+.8f*p->pan);
+  float y=p->gain*s(p->level)*(p->step?sine(p->phase):air);
+  notes[0]+=y*(1-.8f*p->pan);notes[1]+=y*(1+.8f*p->pan);
  }
- pair[0]+=k*far[0];pair[1]+=k*far[1];
+ for(int c=0;c<2;c++)pair[c]+=k*far[c]+scapeLevel*notes[c];
  // It lies out there, so the open space answers it more than the bowl's bed.
- vastSend+=.35f/(1+.6f*vastWet)*k*(far[0]+far[1]);
+ vastSend+=.35f/(1+.6f*vastWet)*(k*(far[0]+far[1])+.08f*scapeLevel*(notes[0]+notes[1]));
 }
 static void placeInit(U key){
- placeSeed=key^0x5ca9e33u;if(!placeSeed)placeSeed=1;
+ leavesInit(key);placeSeed=key^0x5ca9e33u;if(!placeSeed)placeSeed=1;
+ pinkPole[0]=pole(40);pinkPole[1]=pole(250);pinkPole[2]=pole(1600);glide=1/(.05f*sr);tune(&puff,240,260);
  for(int c=0;c<2;c++){
-  tune(&leaf[c],1250+130*c,1300);tune(&twig[c],2100+160*c,1300);
-  tune(&street[c],118+14*c,120);tune(&roll1[c],150+18*c,170);tune(&foam1[c],720+60*c,760);tune(&dark1[c],70+7*c,46);
+  clear(leafAir+c,900,190);clear(windAir+c,470+40*c,115);clear(cityAir+c,350+30*c,100);
+  clear(rollAir+c,290+24*c,90);clear(foamAir+c,820+60*c,210);clear(darkAir+c,250+16*c,65);
+  gusts[c].now=gusts[c].mid=draw1();blows[c].now=blows[c].mid=draw1();deeps[c].now=deeps[c].mid=draw1();
+  swells[c]=(Swell){.1f+.5f*c,1/((11+3*draw1())*sr),.9f};
  }
- nextBird=later(2,6);nextOwl=later(12,30);nextTap=later(1,4);nextCar=0;nextBell=later(12,30);nextHerd=later(3,9);nextBuoy=later(3,8);nextOrbit=later(3,8);
+ nextBird=later(2,6);nextTap=later(1,3);nextCar=0;nextHerd=later(3,9);nextOrbit=later(3,8);
 }

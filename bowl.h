@@ -107,7 +107,10 @@ static float climb[PIECES];
 static float rough; // Shaken or stirred hard just now. Left alone, a bowl keeps its pieces.
 static int roams; // Whether the ball in hand has been over the pool since it was taken.
 static float pace=1,damping1=1;
+// The two that live: they speak, breathe and nap.
+static int living(int i){return wood[i].material==SLIME||wood[i].material==BIRD;}
 #include "slime.h"
+#include "bird.h"
 // A stroke entrains air. Small pockets detach in groups as the film
 // breaks. Schedule them on the sample clock, between the physics ticks.
 enum { POCKETS=40 };
@@ -167,7 +170,7 @@ static void detach(float pan,float radius,float power,float rough,float flight){
  p->attack=1;p->rise=(2300+hz*(.35f+rough))/sr;
  p->shape=(.08f+.42f*rough)*waterRand();
  p->rough=.8f+1.4f*mist;
- p->level=.0052f*power*(.33f+.85f*waterRand());
+ p->level=.0052f*power*(.33f+.85f*waterRand())*(1-.93f*remote());
  p->jet*=p->level;
  p->pan=pan;p->seed=waterSeed;
  p->wait=(flight+waterRand()/120)*sr;
@@ -237,7 +240,7 @@ static void wetWood(int i,float slip,float acceleration){
  flux=mix(flux,.3f*bounded(flux-.22f,0,1),packed);
  shed(a,flux,radius*(1+.8f*packed),power*(1-.66f*packed),rough*(1-.7f*packed),pan);
 }
-static float woodGain=1,woodGainTarget=1,waterGainBowl=1,waterGainTarget=1;
+static float woodGain=.66f,woodGainTarget=.66f,waterGainBowl=1,waterGainTarget=1;
 static float bedLevel=1,bedLevelTarget=1,bedTexture=1,bedTextureTarget=1;
 static float bedPitch=1,bedPitchTarget=1,bedWidth=1,bedWidthTarget=1;
 static float viscosity=1,viscosityTarget=1,relief=0,reliefTarget=0,currentGain=1,currentGainTarget=1;
@@ -284,7 +287,7 @@ void woodScale(int i,float ratio){
  if(!wet)tuneWood(b,b->pitchTarget);
 }
 void bowlMix(float timber,float water){
- woodGainTarget=bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,4);
+ woodGainTarget=.66f*bounded(timber,0,1.5f);waterGainTarget=bounded(water,0,4);
  if(!wet){woodGain=woodGainTarget;waterGainBowl=waterGainTarget;}
 }
 void waterBed(float level,float pitch,float width,float texture){
@@ -494,6 +497,8 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  float clear=aim*(1-.6f*glance)*single;
  soft*=(1+1.1f*clear)*(1-.55f*hush*(1-aim));
  soft*=1-.8f*(1-single)*(1-single);
+ // From far off, small touches run together into a growl. Only a meant one carries.
+ soft*=1-.94f*remote()*(1-aim);
  flurry+=.75f*aimed[i];if(clear>hush)hush=clear;
  b->slip=glance;
  b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
@@ -557,7 +562,7 @@ static void roam(int i,float ux,float uy){
    float least=outward?.34f:-.34f,more=outward?(go<least?least-go:0):(go>least?least-go:0);
    *vx+=.12f*more*nx;*vy+=.12f*more*ny;
   }
-  if(b->material==SLIME&&!b->called&&i!=grabbed&&d>.047f&&outward){b->called=1;cry(i,__builtin_sqrtf(*vx**vx+*vy**vy));}
+  if(living(i)&&!b->called&&i!=grabbed&&d>.047f&&outward){b->called=1;cry(i,__builtin_sqrtf(*vx**vx+*vy**vy));}
   if(d<-p->r&&(i!=grabbed||past(px+grabX,py+grabY,&nx,&ny)<0))b->out=b->called=0;
   else if(d>.094f+.8f*p->r){b->out=2;if(open1<.5f)plop(i,1);}
   return;
@@ -704,7 +709,7 @@ static void poolStep(void){
     if(!(*latch&contact)){
      *latch|=contact;
      if(v>.16f&&t-lastMagneticHit>.095+.7*packed){
-      magneticClick+=(.16f-.1f*packed)*curve(1.6f*v);
+      magneticClick+=(.16f-.1f*packed)*(1-.94f*remote())*curve(1.6f*v);
       magneticPan=screenPan((p->x+q->x)*.5f,(p->y+q->y)*.5f);
       magneticDepth=(p->y+q->y)*.5f/halfY;lastMagneticHit=t;
 #ifdef CHECK
@@ -789,6 +794,15 @@ static void bowlFrame(float *sea){
   if(spatialMix)placeHit(call,m->pan,m->depth,&mono,&side,&far,&wide);
   else{mono+=call;side+=m->pan*call;}
  }
+ float hum=0,humPan=0;
+ for(int k=0;k<FEATS;k++){
+  Feat *f=feats+k;
+  if(f->step<=0)continue;
+  float own=0,y=slimeGain*feat(f,grit,&own);
+  hum+=slimeGain*own;humPan+=slimeGain*own*f->pan;
+  if(spatialMix)placeHit(y,f->pan,f->depth,&mono,&side,&far,&wide);
+  else{mono+=y;side+=f->pan*y;}
+ }
  for(int i=0;i<POCKETS;i++){
   Pocket *p=bubbles+i;
   if(p->level+p->jet<.000001f)continue;
@@ -804,7 +818,7 @@ static void bowlFrame(float *sea){
   p->step+=p->step*p->sweep;
   p->sweep*=1-p->decay;
   p->attack*=1-p->rise;p->level*=1-p->decay;
-  drop*=waterGainBowl;
+  drop*=.7f*waterGainBowl;
   if(spatialMix)placeHit(drop,p->pan,0,&mono,&side,&far,&wide);
   else{mono+=drop;side+=p->pan*drop;}
  }
@@ -819,4 +833,5 @@ static void bowlFrame(float *sea){
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);
  mixLocation(sea,mono,side,far,wide,water,texture,waterPan,wet);
+ for(int k=0;k<2;k++){float v=wet*(hum+(k?.4f:-.4f)*humPan);sea[k]+=v;vastSpare+=v;}
 }

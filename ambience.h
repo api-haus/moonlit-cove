@@ -39,7 +39,7 @@ static void lapFrame(float *pair){
   p->film*=1-19/sr;
   float grit=2*rand1(&airSeed)-1;
   float hush=(.31f+.56f*p->pressure+.13f*activity)*(1-.25f*packed)*ring(&p->wash,grit);
-  float foam=(1-.9f*packed)*(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
+  float foam=(1-.9f*packed)*(1-.85f*remote())*(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
   float patch=.0038f*wet*foleyLevel*__builtin_sqrt(sr/48000)*(hush+foam);
   pair[i]+=patch;pair[1-i]+=.36f*patch;
  }
