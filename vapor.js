@@ -38,7 +38,7 @@ function vaporShaders(g,common,lighting){
   v+=beat*3.2*e.x*spin*vec2(way.y,-way.x);
   // Eddies of two sizes, strongest where it falls.
   const vec2 h=vec2(.03,0.);
-  v+=beat*mix(.16,.34,out1)*vec2(churning(p+h.yx)-churning(p-h.yx),churning(p-h)-churning(p+h))/(2.*h.x);
+  v+=beat*mix(.16,.5,out1)*vec2(churning(p+h.yx)-churning(p-h.yx),churning(p-h)-churning(p+h))/(2.*h.x);
   // Three banks, a great one and two lesser, wander about the middle. Each
   // keeps welling, in lumps, and a draught carries it out over the rim.
   float well=0.,lump=texture(grain,p*.55+clock*vec2(-.005,.007)).g,swept=0.;
@@ -52,11 +52,11 @@ function vaporShaders(g,common,lighting){
    draught+=out2*band;swept+=band;
   }
   v=mix(v,.5*draught/max(swept,.001),min(1.,swept)*min(1.,beat*2.6));
-  // Past the rim it falls, down the picture as the eye sees it.
-  v.y+=beat*.8*out1;
+  // Past the rim it rushes outward, and falls down the picture as the eye sees it.
+  v+=beat*out1*vec2(.9*p.x/bounds.x*smoothstep(.75,1.,abs(p.x)/bounds.x),.8+.7*p.y/bounds.y*smoothstep(.75,1.,abs(p.y)/bounds.y));
   // The hand that stirs the water stirs this too.
   v=mix(v,fluid(p).rg,(1.-out1)*min(1.,beat*.8));
-  v*=exp(-beat*mix(.7,1.4,out1));
+  v*=exp(-beat*mix(.7,1.1,out1));
   v*=min(1.,1.1/max(length(v),.001));
   // Falling, it breaks up rather than thins.
   deep*=1.-mix(1.,.12,out1)*clamp(beat*((r.r-l.r)/(2.*e.x)+(u.g-d.g)/(2.*e.y)),-.25,.25);
@@ -81,7 +81,7 @@ function vaporShaders(g,common,lighting){
  }
  // They ride the flow in two turns, each faded out before it tears.
  float puff(vec2 p,vec2 run,float z){
-  vec2 turns=fract(clock*.07+vec2(0.,.5));
+  vec2 turns=fract(clock*.105+vec2(0.,.5));
   return mix(heap1(p-run*(turns.x-.5),z),heap1(p-run*(turns.y-.5)+.37,z),abs(2.*turns.x-1.));
  }
  // However much has gathered, hollows stay open between the billows.
@@ -94,7 +94,8 @@ function vaporShaders(g,common,lighting){
   // The flow about here, evened out: a single eddy must not tug at a billow.
   vec2 run=vec2(0);
   for(int i=0;i<8;i++){float t=float(i)*2.4;run+=texture(vapor,.5+.5*(ground1+.045*sqrt(float(i)+.5)*vec2(cos(t),sin(t)))/spread).rg;}
-  run*=.16;
+  // It streams past the rim, and there comes apart into wisps.
+  run*=mix(.16,.36,smoothstep(-.25,.45,past));
   vec3 sum=vec3(0),key=mix(vec3(.62,.66,.86),vec3(.3,.3,.84),night),sky1=mix(vec3(.13,.17,.34),vec3(.028,.03,.15),night);
   // The giants among them throw theirs across the tops.
   float open=mix(1.,texture(gloom,uv).r,.75);
@@ -104,7 +105,7 @@ function vaporShaders(g,common,lighting){
    vec2 p=ground1+(eye.xy-ground1)*z/eye.z,at=.5+.5*p/spread;
    vec4 here=texture(vapor,at);
    if(here.b<.004)continue;
-   float deep=gathered(here.b),n=puff(p,run,z),full=smoothstep(.385,.62,n);
+   float deep=gathered(here.b),n=puff(p,run,z),apart=.17*smoothstep(.06,.36,wall(p)),full=smoothstep(.385+apart,.62+apart,n);
    float base=drop(wall(p))+.13-.07*full,top=base+deep*2.3*full,rise=(z-base)/max(top-base,.05);
    float a=smoothstep(0.,.07,top-z)*smoothstep(-.05,.02,z-base)*smoothstep(0.,.07,deep)*shown;
    if(a<=0.)continue;

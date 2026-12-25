@@ -79,10 +79,10 @@ const iceOf=({kind,ice,look},felt,cold)=>kind===slimeKind||kind===soapKind||kind
  +((look*.5698403+.37)%1<(kind===specimenKind?1:[pumpkinKind,eggKind,drinkKind].includes(kind)?.2:.03)*(1+cold));
 // What a slime wears: 0 nothing, 1 a top hat, 2 a Santa hat, 3 a leprechaun's,
 // 4 a witch's, 5 a straw hat with a hibiscus; or hair: 6 a swoop, 7 a quiff,
-// 8 a bob, 9 dripping locks, 10 spikes, 11 two buns. When nobody has chosen, the season does.
+// 8 a bob, 9 dripping locks, 10 spikes, 11 two buns, 12 orange peel. When nobody has chosen, the season does.
 const hatOf=({kind,hat,look},felt)=>kind!==slimeKind||hat===-2?0:hat>=1?hat:festiveHat(look,felt)||slimeHair(look);
 // One in eight of those without a hat has hair.
-const slimeHair=look=>(look*.7548777+.11)%1<.125?6+Math.floor((look*.5698403+.37)%1*6):0;
+const slimeHair=look=>(look*.7548777+.11)%1<.125?6+Math.floor((look*.5698403+.37)%1*7):0;
 // How a piece is marked: 0 not at all, 1 painted, 2 cut in. When nobody has
 // chosen, most wood, all lacquer and some stone is, and its number decides.
 // Stone is cut as often as not, wood seldom.

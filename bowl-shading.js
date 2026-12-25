@@ -959,8 +959,9 @@ function bowlShaders(g){
  flat IO vec3 U,V,Lu,Lv;
  // Both lamps, from its own side, and where it mirrors the first to the eye.
  flat IO vec3 sun,tube,shiny;
- // How much snow lies on it.
+ // How much snow lies on it, and about which spot of its own.
  flat IO float laden;
+ flat IO vec3 crown;
  IO vec2 at;`;
  const placed=dome+shared.replaceAll('IO','out')+`
  vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
@@ -977,15 +978,15 @@ function bowlShaders(g){
   shiny=normalize(e+SUN);
   U=normalize(cross(vec3(0.,1.,0.),e));V=cross(e,U);
   Lu=turn(spun,U);Lv=turn(spun,V);
-  laden=texelFetch(pieces,ivec2(i,26),0).z;
+  laden=texelFetch(pieces,ivec2(i,26),0).z;crown=texelFetch(pieces,ivec2(i,28),0).xyz;
   sun=turn(spun,SUN);tube=turn(spun,vec3(.922*cos(clock*.31),.922*sin(clock*.31),.387));
  }`;
  const surface=common+lighting.replace('vec3 diffuse(','vec3 untinted(').replace('vec3 stored(','vec3 plainly(')+unrolled+shared.replaceAll('IO','in')+`
  vec3 diffuse(vec2 p){return tone(untinted(p));}
  uniform sampler2D rims;
- // Snow on its crown, which leans up the picture to be seen from the side.
- vec3 snowy(vec3 c,vec3 n,float amount){
-  vec4 lump=texture(grain,at*.23+wish.x*.371),crumb=texture(grain,at*.9+wish.x*.137);
+ // Snow that has settled, and turns with what it lies on. q is where on it.
+ vec3 snowy(vec3 c,vec3 n,float amount,vec2 q){
+  vec4 lump=texture(grain,q*.23+wish.x*.371),crumb=texture(grain,q*.9+wish.x*.137);
   float deep=amount+.8*(lump.r+lump.g-1.)+.35*(crumb.r+crumb.g-1.);
   float white=smoothstep(0.,.05,deep);
   vec3 soft1=normalize(n+vec3(.7*(lump.gr-.5)+.6*(crumb.gr-.5),0.)-.5*smoothstep(.3,0.,deep)*vec3(0.,-.6,.8));
@@ -995,9 +996,12 @@ function bowlShaders(g){
  }
  vec3 stored(vec3 c){
   if(laden<=0.)return plainly(c);
-  vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at)))),top=normalize(vec3(U.z,V.z-.55,cross(U,V).z));
-  float amount=(dot(n,top)-1.)*3.2+laden;
-  return plainly(amount>-.5?snowy(c,n,amount):c);
+  vec3 n=vec3(at,sqrt(max(0.,1.-dot(at,at)))),own1=n.x*Lu+n.y*Lv+n.z*cross(Lu,Lv);
+  // What dips into the water is gone.
+  float amount=(dot(own1,crown)-1.)*3.2+laden-.6*smoothstep(.25,.0,laden)-1.6*smoothstep(.3,.02,n.x*U.z+n.y*V.z+n.z*cross(U,V).z);
+  if(amount<=-.5)return plainly(c);
+  vec3 east=normalize(cross(crown,abs(crown.z)<.8?vec3(0,0,1):vec3(1,0,0)));
+  return plainly(snowy(c,n,amount,vec2(dot(own1,east),dot(own1,cross(crown,east)))));
  }
  // Into the piece's own block.
  vec3 inward(vec3 v){return dot(v,U)*Lu+dot(v,V)*Lv+dot(v,cross(U,V))*cross(Lu,Lv);}
@@ -1639,11 +1643,32 @@ function bowlShaders(g){
  }
  void main(){
   vec3 o=at.x*across+at.y*down+foot,d=ahead;
+  // The bubble at its nose is a film: clear in the middle, milky and coloured
+  // towards the edge, with a window and its image in it. It shades the skin
+  // behind it, and stands out past the body.
+  vec3 blown=vec3(0);
+  float shade1=1.,film=0.,rim1=0.,glint=0.;
+  if(jelly.w<-.02){
+   float R=-jelly.w,side=fract(own*.37)<.5?-1.:1.,a=.2*sin(clock*.31+own)-.5*jelly.x+.05*side;
+   vec3 nose=vec3(.99*sin(a),.93+.05*sin(clock*.23+own),.99*cos(a)),v=o-nose-R*vec3(.72*side+jelly.x,-.3,.62),near1=v-d*dot(v,d);
+   vec2 across1=near1.xy;
+   float q1=R*R-dot(near1,near1);
+   shade1=1.-.3*smoothstep(1.5*R,.8*R,length(across1-vec2(0.,-.18*R)));
+   if(q1>0.){
+    vec3 m=normalize(near1-d*sqrt(q1)),M=B*m,E=cross(U,V);
+    float graze=1.-sqrt(q1)/R;
+    film=smoothstep(0.,.1*R*R,q1);rim1=graze*graze;
+    vec3 sheen=spectrum(fract(.9*graze+.3*m.y+.05*clock+own)),pale=mix(hot,vec3(.8,.95,1.1),.65)*(.45*key.rgb*wish.w+diffuse(b.xy)*.8+.22);
+    glint=smoothstep(.09,.05,length(across1/R-vec2(-.38,.42)))+.5*smoothstep(.07,.03,length(across1/R-vec2(.42,-.45)));
+    blown=pale*(.13+1.1*rim1)+sheen*pale*1.3*smoothstep(.15,.6,graze)*smoothstep(1.,.7,graze)+around(b.xyz+b.w*(at.x*U+at.y*V),B*reflect(d,m))*rim1*.6+vec3(1.9,1.9,2.)*glint;
+   }
+  }
   float low;
   float s=body(o,d,-1.,low);
   float cover=smoothstep(0.,max(fwidth(low),.001),-low);
   vec3 p=o+d*s;
-  if(low>=0.||p.y>2.1){color=vec4(0);return;}
+  float veil1=min(1.,.13+.6*rim1+glint);
+  if(low>=0.||p.y>2.1){color=vec4(stored(blown/veil1),film*veil1);return;}
   vec3 n=skin(p);
   // The skin quivers.
   n=normalize(n+.09*(texture(grain,p.xy*.11+own+vec2(.021,.013)*clock).rgb-.5));
@@ -1767,25 +1792,10 @@ function bowlShaders(g){
    vec3 icy=(key.rgb*.5+near*.6+mix(vec3(.4),vec3(.1,.13,.3),night))*vec3(.8,.93,1.)*(.55+.9*fine.r);
    c=mix(c,icy,rime*.62*cold)+key.rgb*rime*cold*1.2*smoothstep(.78,.9,fine.a);
   }
-  if(jelly.w<-.02){
-   // The bubble at its nose is a film: clear in the middle, milky and coloured
-   // towards the edge, with a window and its image in it. It shades the skin
-   // behind it.
-   float R=-jelly.w,side=fract(own*.37)<.5?-1.:1.,a=.2*sin(clock*.31+own)-.5*jelly.x+.05*side;
-   vec3 nose=vec3(.99*sin(a),.93+.05*sin(clock*.23+own),.99*cos(a)),v=o-nose-R*vec3(.72*side+jelly.x,-.3,.62);
-   float h=dot(v,d);
-   vec3 near1=v-d*h;
-   vec2 across1=near1.xy;
-   float q1=R*R-dot(near1,near1);
-   c*=1.-.3*smoothstep(1.5*R,.8*R,length(across1-vec2(0.,-.18*R)));
-   if(q1>0.){
-    vec3 m=normalize(near1-d*sqrt(q1)),M=B*m,back1=reflect(-E,M);
-    float graze=1.-sqrt(q1)/R,film=smoothstep(0.,.1*R*R,q1),rim1=graze*graze;
-    vec3 sheen=spectrum(fract(.9*graze+.3*m.y+.05*clock+own)),pale=mix(hot,vec3(.8,.95,1.1),.65)*(.45*key.rgb*wish.w+near*.8+.22);
-    float glint=smoothstep(.09,.05,length(across1/R-vec2(-.38,.42)))+.5*smoothstep(.07,.03,length(across1/R-vec2(.42,-.45)));
-    c=mix(c,c*(1.-.6*rim1)+pale*(.13+1.1*rim1)+sheen*pale*1.3*smoothstep(.15,.6,graze)*smoothstep(1.,.7,graze)+around(home,back1)*rim1*.6+vec3(1.9,1.9,2.)*glint,film);
-   }
-  }
+  c=mix(c*shade1,c*shade1*(1.-.6*rim1)+blown,film);
+  // Where the body ends, the film goes on.
+  float out1=(1.-cover)*film*veil1;
+  c=(c*cover+blown/veil1*out1)/max(cover+out1,.001);cover+=out1;
   color=vec4(stored(c),cover);
  }`,upright);
  // How far inside its outline each spot lies, for the clouds to be cut by. See stand.
@@ -2053,7 +2063,7 @@ function bowlShaders(g){
   c=c*(1.-fresnel)+sky(out1,satin?.16:.09)*fresnel*(satin?1.4:1.);
   float under=smoothstep(.02,-.03,home.z);
   c=mix(c,c*.45+light*.4,under);
-  if(laden<0.&&n.z>.3&&p.z>size.z-.2)c=snowy(c,vec3(dot(N,U),dot(N,V),dot(N,E)),-laden*n.z-(tied?.75:.25));
+  if(laden<0.&&n.z>.3&&p.z>size.z-.2)c=snowy(c,vec3(dot(N,U),dot(N,V),dot(N,E)),-laden*n.z-(tied?.75:.25),p.xy);
   color=vec4(stored(c),cover);
  }`,outline(parcel.replaceAll('IO','out'),`
   vec4 rock=texelFetch(pieces,ivec2(bead,18),0);

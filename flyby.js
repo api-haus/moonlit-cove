@@ -34,7 +34,7 @@ function createFlights(){
  const free=f=>{f.kind=-1};
  // meals: two rows for the slimes, of what each holds. strike: tells the bowl.
  function step(zoom,often,{sphere,ids,pieces,course,meals,laid},scope,dt,strike){
-  meals.fill(0);laid.fill(0);
+  meals.fill(0);
   let held=0;
   // One at a time, now and then a second, with quiet between them.
   const aloft=all.filter(f=>f.kind>=0&&f.in===null).length;

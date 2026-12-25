@@ -47,17 +47,17 @@ function hairShaders(g,surface,placed,gelled){
    return min(d,length((p-vec3(.24,2.34,-.12))/vec3(1.15,1.,1.))-.3)+comb*.6;
   }
   if(which<8.5){
-   // A bob of three rows of scallops, open at the face, in a peak at the brow.
-   float turn=atan(p.x,p.z),d=length(p-vec3(0.,1.02,0.))-1.,low=9.;
-   for(int i=0;i<3;i++){
-    float k=float(i),wide=.62-.05*k,cell=turn+.31*mod(k,2.),near1=sin((cell-wide*round(cell/wide))/wide*3.1416);
-    float hem=1.62-.33*k+.13*near1*near1+.02*sin(clock*.8+own+2.*k),open1=mix(.2,.86,smoothstep(1.75,1.35,hem));
-    float shell=abs(d-.07-.05*k)-.05-.03*(1.-near1*near1);
-    float cut=max(hem-p.y,(open1-abs(turn))*.8);
-    low=min(low,(length(max(vec2(shell,cut),0.))+min(max(shell,cut),0.)-.025));
-   }
-   float cap=length((p-vec3(0.,1.74,-.04))/vec3(1.06,.62,1.06))-.6;
-   return melt(low,cap*.7,.08)*.7;
+   // A soft bob: round bangs down to just above the eyes, and a long lock before
+   // each cheek that curls in.
+   float turn=atan(p.x,p.z),far1=length(p.xz),side1=abs(turn),part=smoothstep(.1,.7,far1);
+   float cell=(turn-.08-.2*(1.8-p.y))/.38,lobe=part*cos(3.1416*(cell-round(cell))),lock=part*cos(clamp((side1-1.02)/.34,-1.,1.)*1.5708);
+   float tip1=lobe;lobe*=lobe;lock*=lock;
+   float dome=length((p-vec3(0.,.98,0.))*vec3(1.,.97,1.))-1.02;
+   vec2 fringe1=vec2(dome-.03-.07*lobe,max((1.48-.2*tip1-p.y)*.7,(side1-.86)*far1*.8));
+   vec2 long1=vec2(dome-.05-.1*lock+.35*sq(max(0.,.85-p.y)),max((.62-.12*lock+.015*sin(clock*.8+own)-p.y)*.8,(.76-side1)*far1*.8));
+   float d=length(max(fringe1+.09,0.))+min(max(fringe1.x,fringe1.y)+.09,0.)-.09;
+   d=melt(d,length(max(long1+.1,0.))+min(max(long1.x,long1.y)+.1,0.)-.1,.05);
+   return d*.7;
   }
   if(which<9.5){
    // A mop of locks that run down and gather into drops.
@@ -89,15 +89,27 @@ function hairShaders(g,surface,placed,gelled){
    }
    return d*.8;
   }
+  if(which>11.5){
+   // Orange peel: three rows of scallops, open at the face, that meet at a navel.
+   float turn=atan(p.x,p.z),far1=length(p.xz),d=length(p-vec3(0.,1.02,0.))-1.,low=9.,part=smoothstep(.04,.34,far1);
+   for(int i=0;i<3;i++){
+    float k=float(i),wide=.62-.05*k,cell=turn+.31*mod(k,2.),near1=part*sin((cell-wide*round(cell/wide))/wide*3.1416);
+    float hem=1.62-.33*k+.13*near1*near1+.02*sin(clock*.8+own+2.*k),open1=k<.5?.2:.86;
+    float shell=abs(d-.07-.05*k)-.05-.03*(1.-near1*near1),cut=max(hem-p.y,(open1-abs(turn))*min(.8,far1));
+    low=melt(low,length(max(vec2(shell,cut),0.))+min(max(shell,cut),0.)-.025,.03);
+   }
+   low=melt(low,(length((p-vec3(0.,1.74,-.04))/vec3(1.06,.62,1.06))-.6)*.7,.08);
+   return melt(low,(length((p-vec3(0.,2.15,.02))/vec3(1.,.6,1.))-.15)*.7,.1)*.7;
+  }
   // Two great coiled buns, one full fringe swept across the brow to points of
   // its own, and a tapering tendril before each ear.
   vec3 m=vec3(abs(p.x),p.yz),v=m-vec3(.66,2.2,-.02);
   float rho=length(v.xy),d=length(v)-.43+.034*cos(19.*rho-atan(v.y,v.x))*smoothstep(.0,.12,rho);
   d=melt(d,length((p-vec3(0.,1.72,-.04))/vec3(1.3,.72,1.2))*.8-.42,.07);
   float bob=.03*sin(clock*1.1+own);
-  float turn=atan(p.x,p.z),wave1=turn*2.6+.9*(1.9-p.y),tip=abs(fract(wave1)-.5)*2.;
+  float turn=atan(p.x,p.z),wave1=turn*2.6+.9*(1.9-p.y),part=smoothstep(.12,.62,length(p.xz)),tip=cos(3.1416*wave1)*part;
   float hem=1.36+.3*tip*tip-.1*turn*turn+.16*turn,sheet1=abs(length(p-vec3(0.,1.02,0.))-1.03)-.075+.03*tip*tip;
-  sheet1=max(max(sheet1,(hem-p.y)*.7),(abs(turn)-1.05)*.6);
+  sheet1=max(max(sheet1,(hem-p.y)*.7),(abs(turn)-1.05-2.2*(1.-part))*.6);
   d=melt(d,sheet1*.8-.03,.09);
   d=melt(d,strand(m,vec3(.8,1.8,.24),vec3(1.02,1.34,.34),.15,.12),.09);
   return melt(d,strand(m,vec3(1.02,1.34,.34),vec3(.94,.92+bob,.44),.12,.02),.05)*.7;
@@ -109,7 +121,7 @@ function hairShaders(g,surface,placed,gelled){
   if(inside<0.){color=vec4(0);return;}
   inside=sqrt(inside);
   float s=-along-inside,low=9.,near1=s;
-  for(int i=0;i<30;i++){
+  for(int i=0;i<40;i++){
    float d=hair(o+ahead*s);
    if(d<low){low=d;near1=s;}
    // What the head hides is not looked for.

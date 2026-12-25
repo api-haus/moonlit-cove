@@ -223,6 +223,11 @@ function bowlTumble(memory,spin,lean){
   return phase
  }
 }
+// A way in the room, as a turned piece has it in its own block.
+function turnBack(q,k,x,y,z){
+ const X=-q[k],Y=-q[k+1],Z=-q[k+2],W=q[k+3],a=Y*z-Z*y+W*x,b=Z*x-X*z+W*y,c=X*y-Y*x+W*z;
+ return [x+2*(Y*c-Z*b),y+2*(Z*a-X*c),z+2*(X*b-Y*a)]
+}
 // Boats that find their way between the pieces: rowing boats, sails and two
 // sizes of ship. Each keeps its true length, so it comes and goes with the
 // width of the picture.
@@ -349,7 +354,7 @@ async function createBowlView(canvas){
  const wisps=5;params.wisps=new Float32Array(4*wisps);params.wispHues=new Float32Array(3*wisps);
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
- const ice=createFloes(18),laden=memory.hold(1),thaw=memory.hold(1),chill=memory.hold(1),rest=memory.hold(2);params.floes=ice.at;
+ const ice=createFloes(18),laden=memory.hold(1),crowns=memory.hold(3),thaw=memory.hold(1),chill=memory.hold(1),rest=memory.hold(2);params.floes=ice.at;
  let mood={},felt,lies=0,decked=scenery({});params.litter=[0,0,0,0];params.lampHues=decked.lamps;
  params.bursts=new Float32Array(20);params.sparkHues=new Float32Array(15);
  const morning={true:.15,false:.3};let hour,sweep=0,seen,beat=0;
@@ -636,8 +641,13 @@ async function createBowlView(canvas){
    lead[k+3]=hatOf(piece,felt)-ice1;
    // Snow gathers on some of them while they are calm, and is shaken off.
    const holds=params.snow&&kind!==slimeKind&&kind!==soapKind&&kind!==lampKind&&kind<=ornamentKind&&!ice1?Math.min(1,params.snow)*Math.max(0,1.5*((piece.look*.7549+.2)%1)-.62):0;
-   const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2);
-   laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],.012*params.snow*dt1))-.5*shaken*dt1);
+   // It turns with the piece, and dissolves once it dips into the water. New snow
+   // settles on what is then on top, which leans up the picture to be seen.
+   const shaken=Math.max(0,Math.hypot(course[k+2],course[k+3])/r-1.2),up=turnBack(params.spin,k,0,-.482,.876),high1=turnBack(params.spin,k,0,0,1);
+   if(memory.fresh[i]||laden[i]<.01)crowns.set(up,3*i);
+   const slid=2.5*Math.max(0,.5-crowns[3*i]*high1[0]-crowns[3*i+1]*high1[1]-crowns[3*i+2]*high1[2]);
+   laden[i]=memory.fresh[i]?.6*holds:Math.max(0,laden[i]+Math.max(-.6*dt1,Math.min(holds-laden[i],slid?0:.03*params.snow*dt1))-(.5*shaken+slid)*dt1);
+   if(kind!==slimeKind)laid2.set(crowns.subarray(3*i,3*i+3),k);
    lead[k+2]=kind===giftKind?-1.3*laden[i]:laden[i];
    if(kind>=pumpkinKind){
     // Carved things stand up, lean back from a push and right themselves once. A
@@ -792,7 +802,7 @@ async function createBowlView(canvas){
    for(const name of ['vapor','vapor1'])room(name,...params.spread.map(v=>Math.round(v*cells1)));
    // So great a thing moves slowly. Two short steps are steadier than a long one.
    for(let i=0;i<2;i++){
-    g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)*.17});
+    g.draw(far.brew,params.vapor1,{...params,beat:Math.min(.034,moving)*.255});
     [params.vapor,params.vapor1]=[params.vapor1,params.vapor]
    }
   }

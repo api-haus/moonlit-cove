@@ -32,7 +32,8 @@ const drawnHair=[[6,'Great swoop','<path d="M6 19c-4 0-5-5-3-8C4 6 8 4 12 5c1-4 
  [8,'Bob','<path d="M8 20c-2 1-5 0-5-2C2 9 6 4 12 4s10 5 9 14c0 2-3 3-5 2V12c-2 0-3-1-4-2-1 1-2 2-4 2Z"/>'],
  [9,'Dripping locks','<path d="M5 9c1-7 13-7 14 0M5 9v8M9 7v5M13 7v7M19 9v7"/><circle cx="5" cy="19" r="2"/><circle cx="9" cy="14" r="1.500"/><circle cx="13" cy="16" r="1.500"/><circle cx="19" cy="18" r="2"/>'],
  [10,'Spikes','<path d="M4 20 2 14l4 1-2-7 5 4 0-8 4 6 4-6 0 8 5-3-2 7 3 0-3 4"/>'],
- [11,'Two buns','<circle cx="6" cy="8" r="4"/><circle cx="18" cy="8" r="4"/><path d="M4 20c0-6 3-9 8-9s8 3 8 9M12 11c2 2 1 4-1 4"/>']];
+ [11,'Two buns','<circle cx="6" cy="8" r="4"/><circle cx="18" cy="8" r="4"/><path d="M4 20c0-6 3-9 8-9s8 3 8 9M12 11c2 2 1 4-1 4"/>'],
+ [12,'Orange peel','<path d="M3 17C2 9 6 4 12 4s10 5 9 13c-2 2-4 2-5 0-1-4-2-8-4-13M12 4C9 8 8 12 8 17c-1 2-3 2-5 0M8 13c3 2 5 2 8 0"/><circle cx="12" cy="4" r="1"/>']];
 const poles=[['0','None','Not magnetic'],['1','Flips','Magnetic, flips by itself'],['2','<i class="pole red"></i>','Red pole'],['3','<i class="pole blue"></i>','Blue pole']];
 // Whole bowls to start from.
 const bowls=[
