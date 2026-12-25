@@ -110,13 +110,14 @@ Night is the darker look, with blue light at the waterline, violet wood and a wa
 - **Gloom** (in [air.js](../air.js)) comes in between zoom 5 and 11, at a sixth of the resolution, every other frame. Each piece is a ball drawn over all it may darken, at the height the map gives. One channel keeps the least light any ball lets through from sun or moon, held low, with a penumbra that widens on the way. The other multiplies up the sky each ball hides, most at its foot. Clouds and vapor read it.
 - **The way out** ([`way.js`](../way.js)) is the zoom as a slider that ends where one has been.
 
-| Input | In known parts | Beyond |
-| --- | --- | --- |
-| Wheel notch | 2 of 210 | .25, stored |
-| Two fingers, twice as wide | 36 | 2.1, the most that is stored |
-| Slider | Anywhere, at once | Stops at the edge |
+| Input | Goes |
+| --- | --- |
+| Wheel notch | 4 of 210 |
+| Two fingers, twice as wide | 60 |
+| Key | 5 |
+| Slider | Anywhere up to the edge of what is known |
 
-  The store is let out at up to .7 a second, so the whole way takes 300 s or more. While it runs the view draws back as with any zoom, and the ground is laid at half size. How far one has been is kept in local storage and in IndexedDB. The greater one counts, and putting everything back leaves it.
+  Nothing is stored up: the picture follows with a time constant of .07 s and stops with the hand. How far one has been is kept in local storage and in IndexedDB. The greater one counts, and putting everything back leaves it.
 - **Pixels** follow the GPU clock (`createMeter`): 1.1 million to begin with, then as many as fit in 2.2 ms, or 5 ms on High, up to the size of the screen. A browser that does not share the clock stays at 1.1 million. The canvas has the pixels of the screen, up to four for each of the scene.
 - **Edges**: `smooth` follows each stair to its ends and moves the colour across by as much as the edge lies there. `enlarge` then fits a smaller scene to the canvas with twelve texels under a cubic kernel turned along the edge. Neither looks at earlier frames, so nothing ghosts.
 
@@ -131,7 +132,7 @@ On the Deck at 1280 × 800 smoothing takes 0.18 ms, and the whole frame went fro
 - **Resizing** keeps the light solver, the light, the water with its foam, and every piece in its place, stretched to the new shape. Only targets whose size changed are made again. A change of detail does the same.
 - **Pieces past the rim** are moved by `roam` in [the kernel](../bowl.h). A piece goes over when it hits the edge faster than 1.2 bowl radii a second while thrown, shaken or stirred hard, or when it is held past the rim. It rolls over the top, then drifts outwards on the water. From 17 to 19 doublings the water gives way to space, where nothing slows it. At 1.5 times the half width or height, plus its diameter, the audio thread drops it and the page records one Undo step. **Stray** draws shade, foam and lamp glow round such pieces, only while there are any.
 - **Zoom** counts how often the width of the picture has doubled: 0 is 3 metres, 21 a planet. Pieces and rim never move. [Terrain and Nation](../shore-shading.js) lay out the ground in place of **Land** and **Strand**, only while the zoom moves: the ground in one frame, its light in the next. **Land** is kept and blends over in the first 1.2. What lies where is fixed in the world and made at the scale of how far out it lies (`reach`), so a zoom step never reshapes it: land draws together and goes under the rim, larger shapes come in from the edges. Boulders, parasols, palms, huts and towns each have a size in metres and show while they span a readable number of pixels. The rim turns from wood to reef, wooded hills and a snowy range.
-- **The camera** draws back .16 once the picture widens (`restingPull`) and up to .15 more while the zoom moves: .35 s going out, 1.1 s settling. The ground is laid at half size while it moves, sharp when it slows, and once more when the camera rests. In between, `ashore` finds the laid ground under the camera of the moment, so settling lays nothing.
+- **The camera** draws back .16 once the picture widens (`restingPull`) and up to .12 more while the zoom moves: .12 s going out, .18 s settling. The ground is laid at half size while it moves, sharp when it slows, and once more when the camera rests. In between, `ashore` finds the laid ground under the camera of the moment, so settling lays nothing.
 - **Tall ground** is a height map seen along the eye: Nation steps down through Terrain (`steep`, up to 40 steps and 6 halvings) and takes what it meets first. Heights lean 3 times as far as the pool's perspective, always away from the pool. `hang` hollows walls out under their tops. The Lagoon lights a wall from the nearest part of the pool.
 
   | Zoom | Ground |

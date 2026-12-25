@@ -35,7 +35,7 @@ function season(){
  return felt
 }
 const bowlLight=()=>({season:season(),night:world.sky==='night',hue:world.hue*Math.PI/180,relief:world.floorRelief/100,
- thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,snow:world.snow/100,fairy:world.fairy/100,flyers:world.flyers/100,roll:controls.way.rolling,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
+ thickness:world.viscosity/100,brightness:world.brightness/100,ultra:world.ultra/100,mist:world.mist/100,snow:world.snow/100,fairy:world.fairy/100,flyers:world.flyers/100,sparkle:world.sparkle/100,pace:world.pace/100,zoom:world.scale/10,quality:world.quality});
 let visualsOn=true,blackTimer,restorePicture=false;
 function picture(on){
  clearTimeout(blackTimer);

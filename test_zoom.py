@@ -20,19 +20,12 @@ with sync_playwright() as pw:
     size = page.evaluate('toys.size')
     far = lambda: page.evaluate('controls.way.far')
     page.mouse.move(8, 380)
-    # Where nobody has been, a notch opens a little at once and glides on. A
-    # storm of them goes no faster than five minutes for the whole way.
+    # Where nobody has been it goes as far as one rolls, at once, and no further.
     page.mouse.wheel(0, 100)
-    page.wait_for_function('controls.way.far>.2')
-    page.wait_for_function('!controls.way.rolling')
-    assert .2 < far() < .3 and abs(at()-far()) < .06, (at(), far())
-    began, clock = far(), page.evaluate('performance.now()')
-    for _ in range(12):
-        for _ in range(8): page.mouse.wheel(0, 100)
-        page.wait_for_timeout(250)
-    pace = (far()-began)/(page.evaluate('performance.now()')-clock)*1000
-    assert .4 < pace <= .71, pace
-    page.wait_for_function('!controls.way.rolling')
+    page.wait_for_function('world.scale>0')
+    assert at() == far() == 4, (at(), far())
+    page.wait_for_timeout(500)
+    assert at() == far() == 4, (at(), far())
     # The slider stops at the edge of what is known.
     way = page.locator('#way').bounding_box()
     tap = lambda v: page.mouse.click(way['x']+29, way['y']+16+(way['height']-32)*v/210)
@@ -42,9 +35,9 @@ with sync_playwright() as pw:
     tap(150); assert at() == 150
     tap(75); assert abs(at()-75) < 1, at()
     tap(1); assert at() == 0
-    # In known parts it goes as fast as ever.
+    # The whole way is some fifty notches.
     page.mouse.move(8, 380)
-    for _ in range(30): page.mouse.wheel(0, 100)
+    for _ in range(15): page.mouse.wheel(0, 100)
     assert at() == 60, at()
     page.keyboard.press('+')
     assert at() == 55, at()
@@ -53,7 +46,7 @@ with sync_playwright() as pw:
       touches:xs.map((x,i)=>new Touch({identifier:i,target:document.querySelector('#lagoon'),clientX:x,clientY:300}))}));
      touch('touchstart',[400,600]);touch('touchmove',[300,700]);touch('touchend',[]);
     }""")
-    assert at() == 19, at()
+    assert at() == 0, at()
     assert page.evaluate('toys.size') == size
     # It is remembered, also when one of the two places that keep it is lost,
     # and when all is put back.
@@ -69,8 +62,11 @@ with sync_playwright() as pw:
         page.mouse.wheel(0, 100); page.wait_for_timeout(60)
     moving = near()
     page.wait_for_function('c=>scene.camera[0]>c*1.05', arg=moving, timeout=15000)
-    page.wait_for_timeout(6000)
+    # Not a second and a half after the last notch it stands still.
+    page.wait_for_timeout(1500)
     settled = near()
+    page.wait_for_timeout(500)
+    assert abs(settled-near()) < .001, (settled, near())
     assert moving < settled <= close, (close, moving, settled)
     # The pointer still finds the water under it.
     spot = page.evaluate("""()=>{const [w,h]=water.size(),[x,y]=water.point({clientX:innerWidth*.8,clientY:innerHeight*.3}),[k,s,c,inv]=scene.camera;
