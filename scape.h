@@ -92,7 +92,7 @@ static void lull(void){
  }
  // It dies down slower than one notices and comes back slower still.
  static float half;
- half+=64/((lulled?1.3f:2.1f)*sr)*(lullGoal-half);calm+=64/((lulled?1.3f:2.1f)*sr)*(half-calm);
+ half+=64/((lulled?1.3f:2.9f)*sr)*(lullGoal-half);calm+=64/((lulled?1.3f:2.9f)*sr)*(half-calm);
 }
 static void placeTurn(void){
  lull();
@@ -131,7 +131,7 @@ static void placeTurn(void){
    // A few quick notes from behind the trees, no two alike. Two that take turns
    // are an alarm.
    int n=3+3.9f*draw1();float hz=1380+240*draw1(),after=0;
-   for(int i=0;i<n;i++){chime(hz*(.84f+.4f*draw1()),.00045f*green*day*(.3f+.7f*draw1()),pan,.02f+.02f*draw1(),.004f,.05f+.04f*draw1(),after);after+=.075f+.15f*draw1()*draw1();}
+   for(int i=0;i<n;i++){chime(hz*(.84f+.4f*draw1()),.00045f*green*day*(1-.6f*calm)*(.3f+.7f*draw1()),pan,.02f+.02f*draw1(),.004f,.05f+.04f*draw1(),after);after+=.075f+.15f*draw1()*draw1();}
   }
   nextBird=later(10,26);
  }
@@ -160,7 +160,8 @@ static void placeTurn(void){
  if((nextHerd-=64)<=0){
   // Bells of a flock across the valley, by day.
   float herd=day*(.8f*place[FIELDS]+.8f*place[HEIGHTS]);
-  if(herd>.3f){int n=1+2.9f*draw1();float after=0;for(int i=0;i<n;i++){float hz=draw1()>.5f?590:525,g=.0007f*herd*(.5f+.5f*draw1());chime(hz,g,pan,.014f,.01f,.4f,after);chime(1.52f*hz,.4f*g,pan,.012f,.01f,.2f,after);after+=.7f+1.2f*draw1();}}
+  // Not into a lull, where the echo would make a horn of one.
+  if(herd>.3f&&calm<.1f&&!lulled){int n=1+2.9f*draw1();float after=0;for(int i=0;i<n;i++){float hz=draw1()>.5f?590:525,g=.00045f*herd*(.5f+.5f*draw1());chime(hz,g,pan,.014f,.01f,.4f,after);chime(1.52f*hz,.4f*g,pan,.012f,.01f,.2f,after);after+=.7f+1.2f*draw1();}}
   nextHerd=later(9,24);
  }
  if((nextOrbit-=64)<=0){if(place[ORBIT]>.4f)satellite(draw1()-.5f,15);else nextOrbit=later(4,10);}
