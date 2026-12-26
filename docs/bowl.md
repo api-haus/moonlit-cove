@@ -119,4 +119,4 @@ Run [the simulations](../simulations/) with fixed seeds and pointer paths. The s
 | Water | With a ball in hand the pointer stirs at 12%. |
 | Aim | 1 for a held ball. Fades over a second once thrown. A hit hands 30% on. |
 | Hit | Counts when the two were apart for 0.1 s. Pressing is silent. |
-| Emphasis | Up to 2.1 times the contact force and 1.8 times the edge. Falls with slip and with the number of recent aimed hits. Other knocks drop by up to 55% meanwhile. |
+| Emphasis | Up to 1.75 times the force before cushioning and 1.55 times the edge. Falls with slip and with the number of recent aimed hits. Other knocks drop by up to 55% meanwhile. |

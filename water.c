@@ -18,7 +18,7 @@ static U seed,noise,night,number;
 static int voices,left;
 static float table[4097],output[4096],color,request,shade,focus;
 static double releaseAt,fadeTime,limit,hold,changed;
-static float flutter,slip,lo,mid,hi,body,air,volume,ceiling;
+static float flutter,slip,lo,mid,hi,body,air;
 static float droneGain,droneTarget,mixStep;
 static float absf(float x){return __builtin_fabsf(x);}
 static float s(float x){return x<0?0:x>1?1:x*x*(3-2*x);}
@@ -102,15 +102,15 @@ static void score(void){
  weather=.16+.84*dusk;
  // Keep 110 and 220 as common tones while the two low centres trade.
  // Hold back 147.5 until the opening 165 has yielded.
- weight=dusk*(.72-.09*g);
+ weight=dusk*(.49-.055*g);
  float clear=1-.35*surface*g;
  // Withdraw part of the fundamental before the little flights. They can move
  // forward in the image without a surge in the overall pressure.
  // The unbroken centre and its slow counter-rotation.
- line(root,.46*(.46+.077*shade-.038*g)*clear,0,0,.005);
- line(root-.081,.26*(.103+.042*lfo(t*.013)),.018,.05,.024);
- line(root*.5,.31*(.073+.109*shade+.053*lfo(t*.004))*rise,0,0,.003);
- line(root*2,(.22+.44*dusk)*(.213+.051*g)*clear,-.03,.12,.011);
+ line(root,.365*(.46+.077*shade-.038*g)*clear,0,0,.005);
+ line(root-.081,.20*(.103+.042*lfo(t*.013)),.018,.05,.024);
+ line(root*.5,.18*(.073+.109*shade+.053*lfo(t*.004))*rise,0,0,.003);
+ line(root*2,(.22+.39*dusk)*(.213+.051*g)*clear,-.03,.12,.011);
  line(root*2+.134,.35*dusk*(.053+.027*lfo(t*.024)),.11,.34,.041);
  line(root*1.5,.55*(.071+.05*(1-g))*(.26+.74*rise),-.08,.21,.019);
  line(root*3,.084+.029*glow,.04,.3,.021);
@@ -198,7 +198,6 @@ static void score(void){
  float returnLight=s(t/13)*(1-s((t-54)/83))*(.46+.54*film);
  reflectionStep=(.0027f*returnLight-reflectionLevel)/64;
  voices=recorded;
- ceiling=(.93-.29*s(t/1650))*(1-.125*shade)*(.56+.15*s(t/165));
 }
 static float tape(Reel *r,float x,float breeze,float bias,float hiss){
  // Head bump and short magnetisation memory. Shared speed error, independent
@@ -295,9 +294,12 @@ void render(int frames){
   }
   float env=s(t/6)*(1-s((t-releaseAt)/fadeTime));
   env*=timerGain();
-  volume+= (ceiling-volume)*(4/sr);
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize))*(1-.97f*calm);vastSpare=0;beachFrame(sea);for(int k=0;k<2;k++)sea[k]*=1-.88f*calm;bowlFrame(sea);lapFrame(sea);placeFrame(sea);
+  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize))*(1-1.08f*calm);
+  vastSpare=0;
+  beachFrame(sea);
+  for(int k=0;k<2;k++)sea[k]*=1-.88f*calm;
+  bowlFrame(sea);lapFrame(sea);placeFrame(sea);
   for(int k=0;k<2;k++){
    Reel *r=reels+k;
    float h=k?c:b;
@@ -306,13 +308,12 @@ void render(int frames){
    // A separate pink band prevents tape hiss from turning into a bright wash.
    static float lows[2],band[2];
    lows[k]+=lo*(breath-lows[k]);band[k]+=mid*(breath-lows[k]-band[k]);
-   float taped=(.19f+.105f*s(t/200))*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h);
+   float taped=.185f*tape(r,k?y:x,air*band[k],flutter*5+slip*14,h);
    float held=hum*(taped+.32f*clean[k]);
    sea[k]+=held;vastSpare+=held;
   }
   enclose(sea);
   cassette(sea);
-  for(int k=0;k<2;k++)sea[k]*=volume;
   master(sea,env,output+2*i);
   t+=1/sr;
  }

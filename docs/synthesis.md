@@ -7,16 +7,16 @@ The bowl opens on its own. Listen for the soft rustle along the rim, then draw a
 | Layer | Construction | Where to tune it |
 | --- | --- | --- |
 | Harmonic bed | Continuously running wavetable oscillators. A wet-rim voice colours the opening fifth. Four reflections and a faint stereo pair bypass the tape path. | [`score` and `tape`](../water.c), [rim modes](../rim.h) |
-| Beach | Three stretches of sand share a seeded swell. Overlap rolling turbulence, a bright lip, a delayed fold and a longer, darker backwash. Lower the surf between 1:19 and 3:30. | [`beachScore` and `beachFrame`](../shore.h) |
+| Beach | Three stretches of sand share a seeded swell. Overlap rolling turbulence, a bright lip, a delayed fold and a longer, darker backwash. Draw back from 1:19 to 3:30, then keep breaking at 62% of the settled gain. | [`beachScore` and `beachFrame`](../shore.h) |
 | Wood and water | Advance up to 96 floating discs at 120 Hz. Use the relative velocity, angle and mass of a contact to excite damped wood and glass modes. Keep separate states for wake, film and compression. | [`poolStep`, `knock` and `wetWood`](../bowl.h) |
 
-Keep the oscillators running while their gains change. The score updates targets every 64 samples and interpolates gains between updates. Slow arcs last 80–100 minutes and share dark seams. Shorter swells can cross those seams. The default surf control scales its own layer while the swell continues to shape the opening overtones. The tape model uses shared speed variation, filtered memory, soft saturation and pressure-dependent grain. The output master applies a soft ceiling.
+Keep the oscillators running while their gains change. The score updates targets every 64 samples and interpolates gains between updates. Slow arcs last 80–100 minutes and share dark seams. Shorter swells can cross those seams. The default surf control scales its own layer while the swell continues to shape the opening overtones. The tape model uses shared speed variation, filtered memory, soft saturation and pressure-dependent grain. The master catches rare peaks after the room and the fades.
 
 The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](../purr.h) model alternates inward and outward pressure curves with separate durations and pulse rates. The shore uses its slow pressure to move an existing noise bed, with the pulse contribution set to zero. The parameter values come from measured phase averages. [Schötz and Eklund, Table 1](https://roberteklund.info/pdf/Schotz_Eklund_2011_Purring_DomesticCats.pdf)
 
 **Purr in the surf** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default position, 32%, gives a depth of 0.273. A depth of 1.0 is the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
 
-**Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone starts at 38% and the surf at 19%. For the earlier balance, set the drone to 100% and surf to 57%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
+**Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone starts at 38% and the surf at 19%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
 
 ### One room
 
@@ -44,14 +44,16 @@ Only the pieces, the drops and 5% of the rest enter this space. A bed of water i
 
 ### How loud it is
 
-[`master.h`](../master.h) is the last stage: one fixed gain, near -20 LUFS (ITU-R BS.1770) at Volume 100. Nothing presses or levels the sound, so the sea does not pump with the knocks.
+At Volume 100, aim near −19 LUFS integrated (ITU-R BS.1770) while playing. The same gain serves every zoom. Leave room for the next knock.
 
-| Part | What it does |
+| Stage | Balance |
 | --- | --- |
-| Gain | fixed, 3 dB less after long peace |
-| Stop | catches the rare peak above -1 dB, between the samples too |
+| [Contact](../bowl.h) | A force $x$ drives the modes with $x/(1+1.08x)$. Keep small taps, cushion hard strikes and send the same shape to the walls. Skip silent modes after the tail and rolling tap |
+| [Drone](../water.c) | Fixed tape return. Trade the opening fifth for a lighter low chord over four minutes. The score never turns up the bowl |
+| [Places](../scape.h) | Keep air under the lulls. Ease the wind under traffic and ocean swells. Leave more of the orbital bed above the deep bass |
+| [Master](../master.h) | Fixed ×112, down to ×78.4 after long peace. The stop looks ahead for peaks above −1 dB, including an estimate between samples |
 
-`test_loud.mjs` measures at rest, in the hand, far out and left alone, and fails if the stop works more than 0.7% of the time. For more loudness, change the mix: knocks set the peaks.
+`test_loud.mjs` checks early against later play and the bowl against space (within 3 LU each). It also checks peaks and limits time with more than 0.5 dB of protection to 0.7%.
 
 ### The 67 bird
 
@@ -65,7 +67,7 @@ Only the pieces, the drops and 5% of the rest enter this space. A bed of water i
 | 3 | wave | One low slow swell |
 | 4 | tongue | A small wet lick, close by only |
 
-All of it is slower and lower with size and zoom. `test_bird.mjs` checks that each sound is there, ends and stays with the water.
+Larger birds sound slower and lower, as do distant ones. Sleeping calls sit lower and quieter. Throat pitch moves by a quarter of the written interval within a word. `test_bird.mjs` checks that each sound is there, ends and stays with the water.
 
 ### Places
 
@@ -87,7 +89,7 @@ All of it is slower and lower with size and zoom. `test_bird.mjs` checks that ea
 | Open sea | 12.8–18.6 | A swell of 10–15 s to each side: it heaves up, then draws back with a long sigh |
 | Orbit | 16.6–21 | Dark bed. Satellites: three dark swells and a rest as long, in step with their lamp, panned along their flight |
 
-Now and then the wind dies down (`lull` in `scape.h`). For 9–13 s, up to twice that when drowsy, wind, surf, wash and drone all but stop, and one hears single things in the pool, a trace of air and the echo. Then it comes back over some five seconds.
+During a lull, wind, surf, wash and drone ease back together for 9–13 s, up to 1.8 times as long when drowsy. The echo comes forward. The wind returns over several seconds.
 
 [`leaves.h`](../leaves.h) is the willow canopy of Stampede's short "The Latch", reduced for the callback. Every touch is one of eight leaves or four grasses with a length, a fold and a roughness: it presses, slides and lets go at the tip in a tenth to half a second, 80 a second at most over a tree in a gust. What is stirred goes on brushing for a second or so. It lies under the wind and is heard some way off, so little is left above 2 kHz. A little of it stays with the city and the heights.
 

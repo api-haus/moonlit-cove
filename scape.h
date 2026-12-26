@@ -79,15 +79,13 @@ static float breathe(Air *a,float x){
  a->a+=a->cut*(x-a->a);a->b+=a->cut*(a->a-a->b);a->low+=a->floor*(a->b-a->low);
  return a->b-a->low;
 }
-// Now and then the wind slows down and stops, over some seconds, and for a while
-// there is next to nothing: a trace of air, what falls into the pool, and the
-// echo of it. The drowsier it is, the longer that lasts.
+// The wind falls away for a while. Keep some air under the echo. The drowsier it is, the longer that lasts.
 static float blowing(void){return 1-.95f*calm;}
 static int lullLeft,lulled;
 static float lullGoal;
 static void lull(void){
  if((lullLeft-=64)<=0){
-  lulled=!lulled;lullGoal=lulled?.9f+.1f*draw1():0;
+  lulled=!lulled;lullGoal=lulled?.56f+.16f*draw1():0;
   lullLeft=lulled?later(9,13)*(1+.8f*drowse):later(8,15);
  }
  // It dies down slower than one notices and comes back slower still.
@@ -111,7 +109,7 @@ static void placeTurn(void){
   leafGain[c]=(.1f+1.2f*gust*gust)*(place[LEAVES]+.5f*place[FIELDS]);
   // One tree to each side, and one overhead that both gusts reach.
   if(leafGoal>.001f){sway(trees+c,place[FIELDS]>place[LEAVES],gust);if(c)sway(trees+2,place[FIELDS]>place[LEAVES],.5f*(1-calm)*(gusts[0].mid+gusts[1].mid));}
-  windGain[c]=(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.45f*place[CITY])*(1-.55f*place[FIELDS]);
+  windGain[c]=(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.52f*place[CITY])*(1-.55f*place[FIELDS])*(1-.58f*place[OCEAN]);
   cityGain[c]=(.8f+.3f*deep)*place[CITY];
   darkGain[c]=(.75f+.4f*deep)*place[ORBIT];
   // Leaves show more of their edge the harder they are stirred. A little.
@@ -152,8 +150,8 @@ static void placeTurn(void){
  if((nextCar-=64)<=0){
   if(place[CITY]>.1f){
    float turn=draw1()>.5f?1:-1;
-   if(draw1()<.12f)passBy(170,230,20+8*draw1(),.026f*place[CITY],-.8f*turn,.8f*turn,.12f);
-   else passBy(330+90*draw1(),520,8+5*draw1(),.023f*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.5f*draw1()),turn*(.3f+.5f*draw1()),0);
+   if(draw1()<.12f)passBy(170,230,20+8*draw1(),.023f*place[CITY],-.8f*turn,.8f*turn,.12f);
+   else passBy(330+90*draw1(),520,8+5*draw1(),.020f*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.5f*draw1()),turn*(.3f+.5f*draw1()),0);
   }
   nextCar=later(3,8);
  }
@@ -170,7 +168,7 @@ static void placeTurn(void){
   // its lamp. A dark swell and no note: any note up here sounds like an alarm
   // far away, and a crisp puff like somebody at the microphone.
   float u=beepAt/orbitBeeps,arc=sine(.5*u+.012);
-  if(beepAt%6<3)chime(0,.0065f*place[ORBIT]*arc*arc,.9f*orbitFrom*(1-2*u),.42f,.02f,.8f,0);
+  if(beepAt%6<3)chime(0,.0058f*place[ORBIT]*arc*arc,.9f*orbitFrom*(1-2*u),.42f,.02f,.8f,0);
   beepAt++;beepsLeft--;nextBeep=.72f*sr;
  }
 }
@@ -187,14 +185,14 @@ static void placeFrame(float *pair){
   float leaf=ease1(leafNow+c,leafGain[c]),wind=ease1(windNow+c,windGain[c]),city=ease1(cityNow+c,cityGain[c]);
   float roll1=ease1(rollNow+c,rollGain[c]),foam1=ease1(foamNow+c,foamGain[c]),dark1=ease1(darkNow+c,darkGain[c]);
   if(leaf>.001f)far[c]+=.021f*leaf*breathe(leafAir+c,x);
-  if(wind>.001f)far[c]+=.025f*wind*breathe(windAir+c,x);
-  if(city>.001f)far[c]+=.019f*city*breathe(cityAir+c,x);
+  if(wind>.001f)far[c]+=.024f*wind*breathe(windAir+c,x);
+  if(city>.001f)far[c]+=.012f*city*breathe(cityAir+c,x);
   if(roll1>.001f)far[c]+=.026f*roll1*breathe(rollAir+c,x);
   if(foam1>.001f)far[c]+=.036f*foam1*breathe(foamAir+c,x);
-  if(dark1>.001f)far[c]+=.030f*dark1*breathe(darkAir+c,x);
+  if(dark1>.001f)far[c]+=.027f*dark1*breathe(darkAir+c,x);
  }
  if(ease1(&leafShare,leafGoal)>.001f){
-  float left=rustle(trees),right=rustle(trees+1),above=.7f*rustle(trees+2),k=(place[FIELDS]>place[LEAVES]?.0085f:.0095f)*leafShare;
+  float left=rustle(trees),right=rustle(trees+1),above=.7f*rustle(trees+2),k=(place[FIELDS]>place[LEAVES]?.008f:.0082f)*leafShare;
   far[0]+=k*(left+.35f*right+above);far[1]+=k*(right+.35f*left+above);
  }
  for(int i=0;i<PASSERS;i++){
@@ -232,7 +230,7 @@ static void placeInit(U key){
  pinkPole[0]=pole(40);pinkPole[1]=pole(250);pinkPole[2]=pole(1600);glide=1/(.05f*sr);tune(&puff,240,260);
  for(int c=0;c<2;c++){
   clear(leafAir+c,900,190);clear(windAir+c,470+40*c,115);clear(cityAir+c,350+30*c,100);
-  clear(rollAir+c,290+24*c,90);clear(foamAir+c,820+60*c,210);clear(darkAir+c,250+16*c,65);
+  clear(rollAir+c,290+24*c,90);clear(foamAir+c,820+60*c,210);clear(darkAir+c,315+16*c,85);
   gusts[c].now=gusts[c].mid=draw1();blows[c].now=blows[c].mid=draw1();deeps[c].now=deeps[c].mid=draw1();
   swells[c]=(Swell){.1f+.5f*c,1/((11+3*draw1())*sr),.9f};
  }

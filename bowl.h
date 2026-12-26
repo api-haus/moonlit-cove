@@ -10,7 +10,7 @@ typedef struct {
 typedef struct {
  float dx,dy,spin,force,last,film,roll,mass,drag,drift,softness;
  float slip,filmLoss,edgeGain,hardness;
- int release,material,polarity,charge,still,out,called; // out: 1 on its way over the rim, 2 past it
+ int ringing,release,material,polarity,charge,still,out,called; // out: 1 on its way over the rim, 2 past it
  float weight,bounce,lowered,draw[3],homeX,homeY;
  double flipAt;
  U fieldSeed;
@@ -509,18 +509,21 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  float strike=waterRand();
  soft*=articulation(v,glance,depth,grain,strike);
  float clear=aim*(1-.6f*glance)*single;
- soft*=(1+1.1f*clear)*(1-.55f*hush*(1-aim));
+ soft*=(1+.75f*clear)*(1-.55f*hush*(1-aim));
  soft*=1-.8f*(1-single)*(1-single);
  // From far off, small touches run together into a growl. Only a meant one carries.
- soft*=1-.94f*remote()*(1-aim);
+ soft*=1-remote()*(.95f-.64f*aim);
  soft*=1-.5f*drowse*(1-aim);
  flurry+=.75f*aimed[i];if(clear>hush)hush=clear;
+ // A hard blow spends more of its energy in the water.
+ soft/=1+1.08f*soft;
  b->slip=glance;
  b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
  b->filmLoss=(83-49*glance)/(1+.64f*b->softness);
  // Grain orientation and immersion vary at every contact.
  b->hardness=(.54f+.35f*grain+.34f*curve(3*v))*(1-.32f*glance);
- b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge*(1-.6f*packed)*(1+.8f*clear);
+ b->edgeGain=(1.24f-.34f*glance)*(1-.18f*depth)*b->hardness*materials[b->material].edge*(1-.6f*packed)*(1+.55f*clear);
+ b->ringing=1;
  b->force+=soft*(1-.18f*glance);
  // Rolling contact only re-excites the edge when it has slipped.
  b->roll=soft*slipSpeed*glance*(.15f+.4f*waterRand());
@@ -636,6 +639,13 @@ static void poolStep(void){
  float energy=0,spread=0,where=0;
  for(int i=0;i<beadCount;i++){
   FloatPose *p=poses+i;Timber *b=wood+i;
+  // Retire silent resonators on the physics clock.
+  if(b->ringing){
+   if(b->force<1e-12f)b->force=0;
+   if(!b->release&&b->film<1e-10f&&b->force==0&&
+      absf(b->body.a)+absf(b->body.b)+absf(b->edge.a)+absf(b->edge.b)+
+      absf(b->grain.a)+absf(b->grain.b)<1e-10f)b->ringing=0;
+  }
   float x=p->x-px,y=p->y-py,d2=x*x+y*y;
   float catchment=1/(1+10*d2);
   float push=held&&grabbed<0?5*s(1-d2/.065f):0;
@@ -791,6 +801,7 @@ static void bowlFrame(float *sea){
  float grit=2*poolRand()-1;
  for(int i=0;i<beadCount;i++){
   Timber *b=wood+i;
+  if(!b->ringing)continue;
   if(b->release>0&& --b->release==0)b->force+=b->roll;
   float impact=b->force*(1+.38f*grit)+b->film*grit;
   b->film*=1-b->filmLoss/sr;
@@ -798,7 +809,7 @@ static void bowlFrame(float *sea){
   float hit=b->bodyGain*ring(&b->body,impact)
            +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
-  hit*=.6f*woodGain;
+  hit*=.62f*woodGain;
   if(spatialMix)placeHit(hit,directPan[i],directDepth[i],&mono,&side,&far,&wide);
   else{mono+=hit;side+=hit*poses[i].x/halfX;}
  }
@@ -811,7 +822,7 @@ static void bowlFrame(float *sea){
  }
  float ping=.072f*ring(glass,lip)+.024f*ring(glass+1,lip);
  lip*=1-6200/sr;
- ping*=.52f*woodGain;
+ ping*=.42f*woodGain;
  if(spatialMix)placeHit(ping,lipPan,lipDepth,&mono,&side,&far,&wide);
   else{mono+=ping;side+=lipPan*ping;}
  slimeGain=approach(slimeGain,slimeGoal,mixStep);

@@ -14,8 +14,7 @@ typedef struct {
 static Sand sand[3];
 static Break breakers[4];
 static U tideSeed,splashSeed;
-// 1 where the wind has died down and all but silence is left. See lull() in
-// scape.h.
+// Depth of the lull in scape.h.
 static float calm,drowse;
 static float nextBreak,shoreLevel,shoreTarget,waterGain,waterStep,rateScale;
 static int nextSlot;
@@ -43,7 +42,6 @@ static float washShape(float x,float a,float b,float c){
 }
 static void beachScore(void){
  swellHeight=backwash=0;
- if(t>=210)return;
  if(t>=nextBreak){
   float height=.59f+.37f*tide()+.10f*sine(t*.031);
   Break *w=breakers+nextSlot;
@@ -71,12 +69,11 @@ static void beachScore(void){
   p->db=(body-p->body)/64;p->df=(foam-p->foam)/64;p->dd=(drain-p->drain)/64;
  }
  shoreLevel+=(shoreTarget*(1-inland)-shoreLevel)*(64*2.5/sr);furNear=1-.85f*remote();
- float retreat=1-s((t-79)/131);
- bedStep=(shoreLevel*retreat*(1.24f-.84f*s(t/135))-bedGain)/64;
- waterStep=(shoreLevel*(.28f+.48f*s(t/76))*retreat-waterGain)/64;
+ float retreat=1-.38f*s((t-79)/131);
+ bedStep=(shoreLevel*retreat*(.98f-.31f*s(t/135))-bedGain)/64;
+ waterStep=(shoreLevel*(.44f+.16f*s(t/76))*retreat-waterGain)/64;
 }
 static void beachFrame(float *sea){
- if(t>=210)return;
  PurrFrame fur=purr_tick(&sandPurr);
  purrLevel=approach(purrLevel,purrTarget,mixStep);
  waterGain+=waterStep;bedGain+=bedStep;

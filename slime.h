@@ -72,7 +72,7 @@ static void say(int i,int word,float loud){
  float big=__builtin_sqrtf(given[i]/.3f);
  m->word=word;m->who=i;m->loud=loud*(wood[i].material==BIRD?1.8f-.4f*remote():1)*(1-.45f*vastSize)*(1-(word==FEATHER?0:.6f)*remote());m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
  m->hz=(205+45*wood[i].draw[0])/big*(1-.35f*vastSize);
- if(word>=DOZE&&word<QUACK){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz/=big;}
+ if(word>=DOZE&&word<QUACK){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz*=.92f/big;m->loud*=.63f;}
  m->size=(1-.24f*vastSize)*(.94f+.12f*wood[i].draw[1])/__builtin_sqrtf(big);
 }
 // Over the rim it goes, with a coo, or a sigh if it was flung.
@@ -128,7 +128,8 @@ static float utter(Mouth *m,float grit){
   if(b-words[m->word]==POSES||b->at==0){m->loud=0;return 0;}
   float u=s((m->clock-a->at)/(b->at-a->at));
   m->wander+=.05f*(.05f*(slimeRand()-.5f)-m->wander);
-  float hz=m->hz*mix(a->pitch,b->pitch,u)*(1+m->wander);
+  float pitch=mix(a->pitch,b->pitch,u);
+  float hz=m->hz*mix(words[m->word][0].pitch,pitch,.24f)*(1+m->wander);
   m->open=mix(a->open,b->open,u);
   // Over miles the echo draws a murmur out into a horn. From afar only the
   // breath of it is left, without a pitch.

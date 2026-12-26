@@ -63,7 +63,7 @@ static float feat(Feat *f,float grit,float *hum){
  if(f->what==BEAM){
   f->phase+=f->hz;if(f->phase>=1)f->phase-=1;
   f->other+=f->hz+.23f/sr;if(f->other>=1)f->other-=1;
-  *hum+=f->loud*swell*(sine(f->phase)+.8f*sine(f->other)+.42f*sine(2*f->phase)+.13f*sine(3*f->other))*.0011f;
+  *hum+=f->loud*swell*(sine(f->phase)+.8f*sine(f->other)+.42f*sine(2*f->phase)+.13f*sine(3*f->other))*.00094f;
   return f->loud*.022f*y;
  }
  static const float loud[4]={.021f,.030f,0,.023f};

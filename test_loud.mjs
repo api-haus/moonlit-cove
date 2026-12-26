@@ -1,5 +1,5 @@
 // CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh && node test_loud.mjs
-// Volume at 100 plays near -20 LUFS by ITU-R BS.1770, at rest, in the hand, far out
+// Volume at 100 plays near -19 LUFS by ITU-R BS.1770, at rest, in the hand, far out
 // and left alone, with no peak above -1 dB and nothing pressed to get there.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -48,4 +48,7 @@ for(const [name,{lufs,peak,held}] of Object.entries(heard)){
  assert(peak<-1,`${name} peaks at ${peak.toFixed(1)} dB`);
  assert(held<.7,`${name} is pressed ${held.toFixed(1)}% of the time`)
 }
+// Keep the handover to the low drone and the flight out of the bowl even.
+assert(Math.abs(heard.hand.lufs-heard.long.lufs)<3,'drift while playing');
+assert(Math.abs(heard.rest.lufs-heard.far.lufs)<3,'drift with zoom');
 console.log('PASS loud');

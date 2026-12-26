@@ -1,5 +1,5 @@
 // The last stage: one fixed gain, so the sound keeps all its own swells and knocks.
-//   LEVEL  Volume at 100 plays near -20 LUFS (ITU-R BS.1770). When
+//   LEVEL  Volume at 100 plays near -19 LUFS (ITU-R BS.1770). When
 //          nobody has touched anything for long, the whole sinks by 3 dB.
 //   STOP   Only for the rare peak above -1 dB. Each block of 32 samples knows how far
 //          it must come down, and the gain looks MASTER_AHEAD blocks ahead. It must
@@ -27,7 +27,7 @@ static void masterTurn(int row){
 #ifdef CHECK
  heldOf++;heldFor+=masterTo<.944f;
 #endif
- masterLift=115*(1-.3f*tapeSink);
+ masterLift=112*(1-.3f*tapeSink);
  masterPeak=0;
 }
 // open is how far the whole is faded in.
