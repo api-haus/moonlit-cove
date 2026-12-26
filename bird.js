@@ -359,16 +359,16 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
     d=max(length(max(w,0.))+min(0.,max(w.x,w.y))-.012,inside);
     if(gape>.12)lay(d,vec3(.92,.88,.78),normalize(vec3(u*16.,.2,1.)),.8,vec3(0),.2);
    }
-   float long2=face2.y*big2*mix(.35,.75,open);
+   float long2=face2.y*big2*mix(.24,.4,open);
    if(long2>.03){
     // Out over the lower lip, tip last to follow.
     vec2 t=m-vec2(0.,upper-.55*gape);float s1=clamp(-t.y/long2,-.2,1.),swing=clamp(face2.z,-1.,1.);
-    float mid=swing*.42*s1*s1,half1=.095*(1.+.22*sin(3.1416*min(1.,s1*1.05)));
-    vec2 tipAt=vec2(swing*.42,-long2);
-    d=t.y<-long2?length(t-tipAt)-half1:max(abs(t.x-mid)-half1,t.y-.02);
+    float mid=swing*.2*s1*s1,half1=min(.72*wide,.17),end1=long2-.6*half1;
+    // One wide, round end.
+    d=t.y<-end1?length((t-vec2(mid,-end1))*vec2(1.,1.4))-half1:max(abs(t.x-mid)-half1,t.y-.02);
     float u=(t.x-mid)/half1;
-    vec3 c=mix(vec3(.95,.3,.42),vec3(.72,.12,.27),smoothstep(.22,.0,abs(u))*.8)*(.92+.2*fine.b);
-    lay(d,c,normalize(vec3(u*.85+.8*smoothstep(.25,.0,abs(u))*sign(-u),-.2,.9)),.95,vec3(0),.35);
+    vec3 c=mix(vec3(.86,.17,.32),vec3(1.,.42,.5),smoothstep(.35,1.,abs(u)))*(1.-.22*exp(-sq(u/.1))*smoothstep(.95,.5,s1))*(.94+.12*fine.b);
+    lay(d,c,normalize(vec3(-.5*u,-.2,.9)),.5,vec3(0),.3);
    }
    // The upper half of the beak, hooked and with a ridge; flat on a duckling.
    vec2 bk=q-seenAt(vec2(0.,-.06),mix(1.05,1.12,big2))+vec2(0.,mix(.02,-.03,big2));bk.x-=yaw2.x*.5*max(0.,.05-bk.y)*big2;bk.y+=nod2.x*.2*big2;
@@ -451,7 +451,7 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
  // Grown up, it is one solid that the eye's ray is stepped into: sockets, jaw,
  // teeth and tongue have depth, and throw shade on each other.
  const titans=()=>g.pass(surface+seen+rough1+posed+tiles+`
- vec3 legA[2],legE[2],legW[2],pole2[2];mat2 palmTurn[2];float cave2=9.,fuzz=0.;
+ vec3 legA[2],legE[2],legW[2],pole2[2];mat2 palmTurn[2];float cave2=9.,fuzz=0.;vec2 lick2=vec2(0);
  // Into the space of its face: roll, nod, turn.
  vec3 toFace(vec3 q){
   q-=vec3(head2,.2);
@@ -519,15 +519,22 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
    float blade2=max(length(max(on2+.008,0.))+min(max(on2.x+.008,on2.y+.008),0.)-.008,max(y1-.012,.17-h.z))*.75;
    found=nearer(found,vec2(min(blade,blade2),2.));
   }
-  // The tongue, over the lip and down.
+  // The tongue: a wide, thin blade that bends out over the lip, a little hollow
+  // along its middle, and ends in one round edge.
   if(tongue1>.03){
-   float swing=clamp(face2.z+.45*sin(wish.x*7.),-1.,1.);
-   float lip2=-.115-gape;vec3 a=vec3(0.,lip2+.12+.2*gape,.2),c=vec3(.1*swing*tongue1,lip2+.045,.5+.05*gape),f=vec3(.45*swing*tongue1,lip2-.75*tongue1,.56+.05*gape),g1=h;
-   float s3=clamp((c.y-g1.y)/max(.04,c.y-f.y),0.,1.);vec3 mid=mix(c,f,s3)+4.*s3*(1.-s3)*vec3(-.05*swing,0.,.06);
-   float hung=length(g1-mid)-.1-.02*sin(3.1416*min(1.,s3*1.15));
-   hung=-smin(-hung,.052-abs(dot(g1-mid,vec3(0.,.12,1.))),.05);
-   float t=smin(rod(g1,a,c-vec3(0.,.01,.05),.09,.06),hung,.06)+.03*smoothstep(.05,.0,abs(g1.x-mix(c.x,f.x,clamp((c.y-g1.y)/max(.05,c.y-f.y),0.,1.))))*step(.3,g1.z);
-   found=nearer(found,vec2(t*.85-.012,7.));
+   float swing=clamp(face2.z+.45*sin(wish.x*7.),-1.,1.),lip2=-.115-gape;
+   vec2 a=vec2(lip2+.1+.25*gape,.12),f=vec2(lip2-.44*tongue1,.6+.05*gape),c=2.*vec2(lip2+.075,.5+.05*gape)-.5*(a+f),b1=c-a,b2=a-2.*c+f,q=h.yz;
+   // The nearest place on its bend.
+   float s3=clamp(dot(q-a,f-a)/dot(f-a,f-a),0.,1.);
+   for(int i=0;i<3;i++){vec2 off=a+s3*(2.*b1+s3*b2)-q,way=2.*(b1+s3*b2);s3=clamp(s3-dot(off,way)/(dot(way,way)+max(0.,2.*dot(off,b2))),0.,1.);}
+   vec2 way=normalize(b1+s3*b2),off=q-a-s3*(2.*b1+s3*b2);
+   float u=h.x-.3*swing*tongue1*s3*s3,up=dot(off,vec2(-way.y,way.x)),wide3=min(.8*wide,.2)*(.8+.2*smoothstep(0.,.6,s3));
+   // From the middle on, its edge is half an ellipse.
+   float round3=length(b1+.75*b2),past3=2.*(s3-.5)*round3+dot(off,way),edge3=past3>0.?(length(vec2(u/wide3,past3/round3))-1.)*wide3:abs(u)-wide3;
+   lick2=vec2(u/wide3,s3);
+   up=up-1.3*u*u+.012*exp(-sq(u/.016))*smoothstep(.85,.5,s3);
+   float t=length(max(vec2(edge3+.026,abs(up)-.006),0.))-.026;
+   found=nearer(found,vec2(t*.7,7.));
   }
   // Brows that float before it, and the crest.
   float lift=.02+.012*sin(clock*1.3+wish.x);
@@ -671,7 +678,11 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
    tone2=(dark*.35+vec3(.012,.006,.004))*mix(.1,1.7,strand);n=normalize(n+vec3(1.3*(strand-.5)));faced=.8;shine2=vec3(.12,12.,0.);
   }else if(is<5.5){tone2=vec3(.2,.015,.03);shine2=vec3(.5,24.,.1);faced=1.;}
   else if(is<6.5){tone2=vec3(.95,.85,.62)*(.8+.3*fine.g);shine2=vec3(.9,70.,.5);faced=1.;}
-  else if(is<7.5){tone2=mix(vec3(.62,.1,.2),vec3(.84,.24,.36),smoothstep(.3,.7,fine.r));n=normalize(n+.12*(fine.gbr-.5));shine2=vec3(1.,46.,.6);faced=1.;}
+  else if(is<7.5){
+   // Candy pink, paler to its rim, with small buds and a faint line.
+   vec2 cell=vec2(h.x,h.y)*46.;cell.x+=.5*mod(floor(cell.y),2.);float bud=smoothstep(.36,.1,length(fract(cell)-.5));
+   tone2=mix(vec3(.86,.17,.32),vec3(1.,.42,.5),smoothstep(.35,1.,abs(lick2.x)))*(1.-.22*exp(-sq(lick2.x/.09))*smoothstep(.9,.5,lick2.y))*(1.+.2*bud);
+   shine2=vec3(.35,22.,.25);faced=1.;}
   else if(is<8.5){tone2=skin*(.72+.45*cloud.g);n=normalize(n+.22*(fine.rgb-.5));shine2=vec3(.35,20.,.1);}
   else if(is<9.5){tone2=mix(dark,base,.55)*(.35+1.1*texture(grain,vec2(p.x+p.y*.6,p.y*1.2-p.x)*.9).r);shine2=vec3(.2,12.,0.);}
   else{float strand=texture(grain,vec2(h.x*2.6-h.y*.5,h.y*.3)).r,high=smoothstep(.36,.6,h.y);tone2=mix(dark,base,clamp(.1+.6*high+1.1*(strand-.45),0.,1.3));n=normalize(n+vec3(1.1*(strand-.5),0.,0.));shine2=vec3(.12,9.,0.);}
