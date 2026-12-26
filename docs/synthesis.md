@@ -10,13 +10,31 @@ The bowl opens on its own. Listen for the soft rustle along the rim, then draw a
 | Beach | Three stretches of sand share a seeded swell. Overlap rolling turbulence, a bright lip, a delayed fold and a longer, darker backwash. Draw back from 1:19 to 3:30, then keep breaking at 62% of the settled gain. | [`beachScore` and `beachFrame`](../shore.h) |
 | Wood and water | Advance up to 96 floating discs at 120 Hz. Use the relative velocity, angle and mass of a contact to excite damped wood and glass modes. Keep separate states for wake, film and compression. | [`poolStep`, `knock` and `wetWood`](../bowl.h) |
 
-Keep the oscillators running while their gains change. The score updates targets every 64 samples and interpolates gains between updates. Slow arcs last 80–100 minutes and share dark seams. Shorter swells can cross those seams. The default surf control scales its own layer while the swell continues to shape the opening overtones. The tape model uses shared speed variation, filtered memory, soft saturation and pressure-dependent grain. The master catches rare peaks after the room and the fades.
+Keep the oscillators running while their gains change. The score updates targets every 64 samples and interpolates gains between updates. The default surf control scales its own layer while the swell continues to shape the opening overtones. The tape model uses shared speed variation, filtered memory, soft saturation and pressure-dependent grain. The master catches rare peaks after the room and the fades.
 
 The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](../purr.h) model alternates inward and outward pressure curves with separate durations and pulse rates. The shore uses its slow pressure to move an existing noise bed, with the pulse contribution set to zero. The parameter values come from measured phase averages. [Schötz and Eklund, Table 1](https://roberteklund.info/pdf/Schotz_Eklund_2011_Purring_DomesticCats.pdf)
 
 **Purr in the surf** scales that breath envelope from 0 to 1.1. For a linear slider position $x$ from 0 to 1, the depth is $1.1(2^x-1)$, rounded to three decimals. The default position, 32%, gives a depth of 0.273. A depth of 1.0 is the original mix. The depth moves smoothly on the sample clock, and at 0 the wash plays without breath modulation.
 
 **Drone** attenuates the whole harmonic bed, including the dry reflections and rubbed rim, after the tape coloration. The drone starts at 38% and the surf at 19%. A short audio-clock ramp smooths changes. **Volume** controls the whole mix and **Surf** controls the distant beach.
+
+### Ten hours from Play
+
+[`arcs`, `orbit` and `choir`](../water.c) run on elapsed audio time. Seven arcs total 600 minutes. Each has a quieter stretch. The seed varies when the upper voices return. At ten hours the arc order repeats with the oscillators, swells and echo still running. Only the first Play fade brings in the wet rim.
+
+| Start | Duration | What comes forward |
+| --- | ---: | --- |
+| 0:00 | 78 min | The opening fifth settles over low D |
+| 1:18 | 86 min | The low pair gives way to its octave |
+| 2:44 | 94 min | A and the softer upper third |
+| 4:18 | 81 min | The fifth returns under the darkened reflections |
+| 5:39 | 98 min | The open fifth and the two banks |
+| 7:17 | 87 min | The split 330 Hz pair |
+| 8:44 | 76 min | The upper voices recede towards the first balance |
+
+- The 110 and 110.0625 Hz pair beats about once in 16 seconds. The other voices change weight at fixed tunings on the same tape transport.
+- In each arc the low voices cross first (12–55%), then the fifth (27–68%), then the upper voices (43–82%). Smaller swells move between the banks. The backwash catches four untaped reflections.
+- A touch brings back the level and detail without moving the score clock. `test_night.mjs` advances that clock and renders across all seven joins.
 
 ### One room
 
@@ -49,7 +67,7 @@ At Volume 100, aim near −19 LUFS integrated (ITU-R BS.1770) while playing. The
 | Stage | Balance |
 | --- | --- |
 | [Contact](../bowl.h) | A force $x$ drives the modes with $x/(1+1.08x)$. Keep small taps, cushion hard strikes and send the same shape to the walls. Skip silent modes after the tail and rolling tap |
-| [Drone](../water.c) | Fixed tape return. Trade the opening fifth for a lighter low chord over four minutes. The score never turns up the bowl |
+| [Drone](../water.c) | Fixed tape return. Bring the night voices in under the opening fifth from 0:12 to 3:38. The score never turns up the bowl |
 | [Places](../scape.h) | Keep air under the lulls. Ease the wind under traffic and ocean swells. Leave more of the orbital bed above the deep bass |
 | [Master](../master.h) | Fixed ×112, down to ×78.4 after long peace. The stop looks ahead for peaks above −1 dB, including an estimate between samples |
 
