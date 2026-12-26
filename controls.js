@@ -55,7 +55,7 @@ const dials=[
  {topic:'Sound',id:'character',name:'Drone flutter',min:0,max:100,value:67,show:share,when:'drone'},
  {topic:'Sound',id:'shore',name:'Surf',min:0,max:100,value:19,show:share},
  {topic:'Sound',id:'purr',name:'Purr in the surf',min:0,max:100,step:.1,value:32,show:v=>Math.round(v)+'%',when:'shore'},
- {topic:'Rest',id:'length',kind:'chips',name:'Play for',value:'0',options:[['0','Endless'],['45','45 min'],['90','90 min'],['180','3 h'],['480','8 h']]},
+ {topic:'Rest',id:'length',kind:'chips',name:'Play for',value:'0',options:[['0','Endless'],['45','45 min'],['90','90 min'],['180','3 h'],['480','8 h'],['600','10 h']]},
  {topic:'Rest',id:'screen',kind:'chips',name:'When left alone, go dark',value:'20',options:[['20','20 s'],['60','1 min'],['1','Never']]},
  {topic:'Rest',id:'awake',kind:'chips',name:'Keep the display awake',value:'no',options:[['no','No'],['yes','Yes']]},
  {topic:'Rest',id:'quality',kind:'chips',name:'Detail',value:'auto',options:[['auto','Automatic'],['battery','Saver'],['high','High']]}

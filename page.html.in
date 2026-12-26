@@ -127,6 +127,7 @@ header button{width:44px;height:44px}
 .rainbow input{background:linear-gradient(90deg,#e8a020,#7ed321 17%,#18c98a 33%,#1ea2ff 47%,#3f62ff 53%,#a43bff 67%,#ff3aa8 83%,#e8a020)}
 .rainbow input::-webkit-slider-thumb{width:9px;background:#fff;box-shadow:0 0 0 2px #0a0f2c}
 .chips{display:flex;gap:4px;padding:4px;border-radius:16px;background:#1a2150;margin-bottom:8px}
+#length{display:grid;grid-template-columns:repeat(3,1fr)}
 .chips button{flex:1;height:40px;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap}
 .pole{display:block;width:20px;height:20px;border-radius:50%;border:2px solid #fff8}.pole.red{background:#ff4a2a}.pole.blue{background:#1c8dff}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 8px}

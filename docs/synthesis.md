@@ -20,7 +20,7 @@ The receding surf also borrows a breath-shaped envelope. The small [`purr.h`](..
 
 ### Ten hours from Play
 
-[`arcs`, `orbit` and `choir`](../water.c) run on elapsed audio time. Seven arcs total 600 minutes. Each has a quieter stretch. The seed varies when the upper voices return. At ten hours the arc order repeats with the oscillators, swells and echo still running. Only the first Play fade brings in the wet rim.
+[`arcs`, `orbit` and `choir`](../water.c) run on elapsed audio time. Seven arcs total 600 minutes. Each has a quieter stretch. The seed varies when the upper voices return. At ten hours the arc order repeats with the oscillators, swells and echo still running. Only the first Play fade brings in the wet rim. Choose **Rest → Play for → 10 h** before starting to stop after one turn, or leave **Endless** on.
 
 | Start | Duration | What comes forward |
 | --- | ---: | --- |

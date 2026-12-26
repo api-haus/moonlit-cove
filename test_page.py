@@ -75,6 +75,8 @@ with sync_playwright() as pw:
     topic('Rest')
     p.click('#length [value="90"]')
     assert run('seconds()===5400')
+    p.click('#length [value="600"]')
+    assert run('seconds()===36000')
     p.click('#length [value="0"]')
     p.click('#screen [value="1"]')
     click('close')
