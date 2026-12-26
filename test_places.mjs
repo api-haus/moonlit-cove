@@ -43,7 +43,7 @@ function measure({zoom,night,pass}){
  // The step from one sample to the next leaves the deep noise out.
  const side=(from,to)=>{let l=0,r=0;for(let i=2*rate*from;i<2*rate*to;i+=2){l+=(added[i]-added[i-2])**2;r+=(added[i+1]-added[i-1])**2}return l/r};
  let steepest=0,before=null;
- for(let i=from;i<added.length;i+=2*part){const now=Math.max(-44,db(power(added,i,i+2*part)));if(before!==null)steepest=Math.max(steepest,now-before);before=now}
+ for(let i=from;i<added.length;i+=2*part){const now=Math.max(-19,db(power(added,i,i+2*part)));if(before!==null)steepest=Math.max(steepest,now-before);before=now}
  return {zoom,night,finite:both.every(Number.isFinite),over:db(power(both,from))-db(power(home,from)),adds:db(power(added,from))-db(power(home,from)),...spectrum(both,from),steepest,left:side(4,8),right:side(13,17)}
 }
 if(!isMainThread)parentPort.postMessage(measure(workerData));

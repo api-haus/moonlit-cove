@@ -222,6 +222,7 @@ node test_spatial.mjs
 node test_places.mjs
 node test_bird.mjs
 node test_tape.mjs
+node test_loud.mjs
 node test_seasons.mjs
 python test_radiance.py
 python test_switch.py

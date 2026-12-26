@@ -6,6 +6,7 @@
 //   pressed into it, the more so the drowsier, and swells arrive smaller.
 //   Only loud treble is rounded off. The quiet fine detail stays.
 static float tapeQuick,tapeMemory=.012f,tapeGain=.7f,tapeLoss,tapeLow[2],tapeEdge[2];
+static float tapeSink;
 static double touched;
 static void cassetteTurn(void){
  if(held||grabbed>=0)touched=t;
@@ -13,6 +14,7 @@ static void cassetteTurn(void){
  rest=1-1/(1+3*rest*rest+1.6f*rest);
  float goal=1-(1-rest)*(1-.55f*far);
  drowse+=64/((goal>drowse?14:6)*sr)*(goal-drowse);
+ tapeSink+=64/((rest>tapeSink?14:6)*sr)*(rest-tapeSink);
 }
 static void cassette(float *pair){
  static int turn;
@@ -24,9 +26,7 @@ static void cassette(float *pair){
  tapeMemory+=(tapeQuick>tapeMemory?.1f/sr:.04f/sr)*(tapeQuick-tapeMemory);
  float usual=1.25f*(tapeMemory>.004f?tapeMemory:.004f),over=tapeQuick/usual,press=1;
  if(over>1)press=mix(1/__builtin_sqrtf(over),1/over,.25f+.6f*drowse);
- // And the whole of it sinks, by 3 dB at first and 11 dB in the end. The cove itself
- // swells by some 3 dB in its first half hour.
- float goal=(.71f-.43f*drowse)*press;
+ float goal=.71f*press;
  tapeGain+=(goal<tapeGain?160/sr:5/sr)*(goal-tapeGain);
  for(int k=0;k<2;k++){
   float x=pair[k];

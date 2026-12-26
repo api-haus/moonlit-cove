@@ -47,6 +47,7 @@ static float approach(float current,float target,float step){
 #include "scape.h"
 #include "ambience.h"
 #include "cassette.h"
+#include "master.h"
 // Long arcs share a dark, quiet seam. High colour returns over a larger
 // fraction of later arcs. The night never starts over after a fixed count.
 static void cycle(void){span=60*(80+20*rnd());}
@@ -259,14 +260,6 @@ double depth(void){return shade;}
 double waveNow(void){return focus;}
 int finished(void){return t>=releaseAt+fadeTime||(limit>0&&t>=limit);}
 int buffer(void){return (int)output;}
-// Fixed stereo gain, calibrated against seed 739451. Keep the quiet
-// envelope intact. The guard only rounds unusually high sample peaks.
-static float master(float x){
- float y=21.75f*x,over=absf(y)-.62f;
- if(over<=0)return y;
- float tail=.62f+over/(1+over/.16f);
- return y<0?-tail:tail;
-}
 void render(int frames){
  for(int i=0;i<frames;i++){
   if(!left){score();left=64;} left--;
@@ -319,7 +312,8 @@ void render(int frames){
   }
   enclose(sea);
   cassette(sea);
-  for(int k=0;k<2;k++)output[i*2+k]=master(volume*env*sea[k]);
+  for(int k=0;k<2;k++)sea[k]*=volume;
+  master(sea,env,output+2*i);
   t+=1/sr;
  }
 }

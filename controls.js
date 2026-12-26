@@ -42,7 +42,7 @@ const dials=[
  {topic:'Light',id:'fairy',name:'Fairy lights',min:0,max:200,value:100,show:v=>v?share(v):'Off'},
  {topic:'Light',id:'ultra',name:'UV glow',min:0,max:300,value:100,show:share},
  {topic:'Light',id:'sparkle',name:'Sparkle',min:0,max:400,value:100,show:share},
- {topic:'Sound',id:'level',name:'Volume',min:0,max:100,value:67,show:share},
+ {topic:'Sound',id:'level',name:'Volume',min:0,max:100,value:100,show:share},
  {topic:'Sound',id:'woodVolume',name:'Balls',min:0,max:150,value:100,show:share},
  {topic:'Sound',id:'woodPitch',name:'Ball pitch',min:-12,max:12,step:.5,value:0,show:signed(' st')},
  {topic:'Sound',id:'woodSpread',name:'Spread of notes',min:0,max:200,value:100,show:share},

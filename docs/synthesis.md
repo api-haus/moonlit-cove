@@ -40,7 +40,18 @@ Only the pieces, the drops and 5% of the rest enter this space. A bed of water i
 
 ### The tape
 
-[`cassette.h`](../cassette.h) is the last stage. It works like a worn cassette that softens as one falls asleep. It remembers how loud it has been over some ten seconds and presses down what stands out from that, a knock or a swell. It rounds off loud treble only, so fine detail stays. The whole sinks by 3 dB at first and 11 dB in the end. Peace brings that on over some fifteen minutes, and so does going far out. A hand on the bowl undoes it in some seconds. There is no wow and no hiss. `test_tape.mjs` checks it.
+[`cassette.h`](../cassette.h) works like a worn cassette that softens as one falls asleep. It remembers how loud it has been over some ten seconds and presses down what stands out from that, a knock or a swell. It rounds off loud treble only, so fine detail stays. The whole sinks by some 5 dB in the end. Peace brings that on over some fifteen minutes, and so does going far out. A hand on the bowl undoes it in some seconds. There is no wow and no hiss. `test_tape.mjs` checks it.
+
+### How loud it is
+
+[`master.h`](../master.h) is the last stage. It makes Volume at 100 as loud as other music and video, so nobody has to turn the computer up for the cove.
+
+| Part | What it holds | How |
+| --- | --- | --- |
+| Level | near -16 LUFS (ITU-R BS.1770), in the hand, at rest and far out; some -19 LUFS after long peace | eases the gain over half a minute, by at most 16 dB up and 8 dB down |
+| Peaks | no more than -1 dB, between the samples too | looks 7 ms ahead, comes down in steps of 1 dB, back over a quarter of a second |
+
+The swell of the waves stays. `test_loud.mjs` measures all four situations. A video service plays near -14 LUFS.
 
 ### The 67 bird
 
