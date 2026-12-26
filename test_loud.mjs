@@ -24,8 +24,8 @@ function meter(){
 }
 function play({skip=40,secs=40,far=0,hand,peace}){
  const e=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports,ears=meter();
- e.bowlPopulation(60,1,0,.1);e.init(rate,739451,.67,0);e.shore(.19+.3*far);e.drone(.38);e.purrDepth(.27);e.bounds(1.6,1);e.places(1,1,.6);e.bowl(1);
- e.bowlGiant(far);e.ambience(1,.23*(1-.75*far));e.bowlMix(1,.94);e.bowlView(.68,.026);
+ e.bowlPopulation(60,1,0,.1);e.init(rate,739451,.67,0);e.shore(.19);e.drone(.38);e.purrDepth(.27);e.bounds(1.6,1);e.places(1,1,.6);e.bowl(1);
+ e.bowlGiant(far);e.ambience(1,.23);e.bowlMix(1,.94);e.bowlView(.68,.026);
  let from,to,luck=7;const chance=()=>(luck=luck*16807%2147483647)/2147483647;
  for(let k=0;k<(skip+secs)*50;k++){
   const beat=k%150;

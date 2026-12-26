@@ -282,7 +282,7 @@ class NightWater extends AudioWorkletProcessor{
    const retune=()=>{
     const m=tuning,wet=m.water/100,far=m.scale/210,tone=m.waterTone/100-far;
     e.bowlGiant(far);
-    e.ambience(m.room/100,Math.min(1,.24*wet)*(1-.75*far));
+    e.ambience(m.room/100,Math.min(1,.24*wet));
     e.bowlFluid(m.viscosity/100*(1+.5*far),m.floorRelief/100);
     e.bowlCurrent(m.current/100*(1-.35*far));
     e.bowlGirth(m.girth/100);

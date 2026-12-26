@@ -73,6 +73,24 @@ At Volume 100, aim near −19 LUFS integrated (ITU-R BS.1770) while playing. The
 
 `test_loud.mjs` checks early against later play and the bowl against space (within 3 LU each). It also checks peaks and limits time with more than 0.5 dB of protection to 0.7%.
 
+### The scene mix
+
+[`scene.h`](../scene.h) holds one row for each kind of sound and one column for each scene: bowl, park, city, fields, open sea, edge of space, space. A cell is how much of that sound is heard there. To mix a scene, read its column. Only `place`, `calm` and `drowse` act on top of it.
+
+| In space | Set by |
+| --- | --- |
+| No surf, little wash, a third of the dark bed | `SURF`, `WASH`, `DARK`. Noise that lasts is what one hears as hiss |
+| The drone at 70% | `DRONE`. It stays out of the long echo |
+| Whole knocks, one at a time, then 0.5–3 s of quiet | `CHOSEN` and `afar` in [`bowl.h`](../bowl.h). Wood and deep pieces get through most often (`carry` in [`materials.h`](../materials.h)), faint ones are lifted. All the others stay at 5%, where together they would growl |
+
+Hear or measure one row alone with `solo` in the check kernel:
+
+```sh
+node mixdown.mjs .scratch/3d-current/check.wasm rest   # or hand, then a list of zooms
+```
+
+It prints loudness, the loudest 0.4 s and the loudness above 1.5 kHz of every sound at every scene.
+
 ### The 67 bird
 
 [`bird.h`](../bird.h) is kind 26. It has the slimes' throat, naps and shyness, and two words of its own: a round quack that ends in a coo close by, two breaths through feathers from afar. The page asks for the rest with `{bird:[id, what, strength, seconds]}`. Strength is 0–1, seconds 0 takes the usual length.
@@ -94,7 +112,7 @@ Larger birds sound slower and lower, as do distant ones. Sleeping calls sit lowe
 - **Air is broad and dark.** Pink noise under two soft low-passes. White noise through a resonator is sand in the ear, and a narrow band growls.
 - **Only loudness moves, over seconds.** A band that slides up and down sounds like an engine or a siren. Changes from 3 to 150 times a second sound like scratching.
 - **No held note.** The open space rings for up to 18 s and runs repeated notes together into a horn. Birds, crickets and bells send it 8% of what the air does, the drone sends nothing, and satellites have no pitch.
-- **What is close stays behind.** `remote()` in [`vast.h`](../vast.h) goes from 0 at zoom 1 to 1 at 3.4. By then the balls' own small touches, which would rattle like a motor, drops, foam, the purr in the surf and the voices of slimes have all but gone. Aimed hits still carry. The surf falls back over land and above the air (`inland`), and the drone recedes.
+- **What is close stays behind.** `remote()` in [`vast.h`](../vast.h) goes from 0 at zoom 1 to 1 at 3.4. By then the balls' own small touches, which would rattle like a motor, drops, foam, the purr in the surf and the voices of slimes have all but gone. Aimed hits still carry. The surf falls back over land (`inland`).
 
 | Place | Zoom | What sounds |
 | --- | --- | --- |

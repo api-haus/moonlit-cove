@@ -32,10 +32,10 @@ function spectrum(v,from){
 const power=(v,from=0,to=v.length)=>{let sum=0;for(let i=from;i<to;i++)sum+=v[i]*v[i];return sum/(to-from)},db=p=>10*Math.log10(p+1e-20);
 function measure({zoom,night,pass}){
  const kernel=new WebAssembly.Module(readFileSync(file));
- const listen=(level,act,at=zoom)=>{
+ const listen=(level,act,at=zoom,drone=.38)=>{
   const e=new WebAssembly.Instance(kernel).exports,out=new Float32Array(2*rate*secs);
-  e.bowlPopulation(33,1,0,.42);e.init(rate,82487,.21,0);e.shore(.19);e.drone(.38);e.bounds(1.6,1);e.bowlView(.68,.026);e.bowl(1);
-  e.bowlGiant(at/21);e.ambience(1,.23*(1-.75*at/21));e.bowlMix(1,.94);e.places(level,night,.5);act?.(e);
+  e.bowlPopulation(33,1,0,.42);e.init(rate,82487,.21,0);e.shore(.19);e.drone(drone);e.bounds(1.6,1);e.bowlView(.68,.026);e.bowl(1);
+  e.bowlGiant(at/21);e.ambience(1,.23);e.bowlMix(1,.94);e.places(level,night,.5);act?.(e);
   for(let i=0;i<out.length;i+=2*part){e.render(part);out.set(new Float32Array(e.memory.buffer,e.buffer(),2*part),i)}
   return out
  };
@@ -44,7 +44,7 @@ function measure({zoom,night,pass}){
  const side=(from,to)=>{let l=0,r=0;for(let i=2*rate*from;i<2*rate*to;i+=2){l+=(added[i]-added[i-2])**2;r+=(added[i+1]-added[i-1])**2}return l/r};
  let steepest=0,before=null;
  for(let i=from;i<added.length;i+=2*part){const now=Math.max(-26,db(power(added,i,i+2*part)));if(before!==null)steepest=Math.max(steepest,now-before);before=now}
- return {zoom,night,finite:both.every(Number.isFinite),over:db(power(both,from))-db(power(home,from)),adds:db(power(added,from))-db(power(home,from)),...spectrum(both,from),steepest,left:side(4,8),right:side(13,17)}
+ return {zoom,night,finite:both.every(Number.isFinite),over:db(power(both,from))-db(power(home,from)),adds:db(power(added,from))-db(power(home,from)),...spectrum(both,from),held:spectrum(listen(1,null,zoom,0),from).held,steepest,left:side(4,8),right:side(13,17)}
 }
 if(!isMainThread)parentPort.postMessage(measure(workerData));
 else{
@@ -61,8 +61,8 @@ else{
  for(const {zoom,finite,over,adds,held,bright,steepest} of table){
   assert(finite);assert(adds>-16,`nothing to hear at ${zoom}`);
   assert(over<3,`louder than the bowl at ${zoom}: ${over} dB`);assert(steepest<8,`sudden at ${zoom}: ${steepest} dB`);
-  // The bowl itself, close by, has its balls and its drone.
-  if(zoom>3){assert(held<.12,`a held note at ${zoom}: ${held}`);assert(bright<-14,`bright at ${zoom}: ${bright} dB`)}
+  // The drone is meant to be held. Nothing else is, but for the balls close by.
+  if(zoom>3){assert(held<.12,`a held note at ${zoom}: ${held}`);assert(bright<(zoom>16?-24:-14),`bright at ${zoom}: ${bright} dB`)}
  }
  // A satellite from the left goes out on the right.
  const {left,right}=table.at(-1);

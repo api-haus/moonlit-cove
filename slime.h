@@ -70,7 +70,7 @@ static void say(int i,int word,float loud){
  *m=shut;
  // Big ones speak lower, and all of them do from far away. Each has its own pitch.
  float big=__builtin_sqrtf(given[i]/.3f);
- m->word=word;m->who=i;m->loud=loud*(wood[i].material==BIRD?1.8f-.4f*remote():1)*(1-.45f*vastSize)*(1-(word==FEATHER?0:.6f)*remote());m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
+ m->word=word;m->who=i;m->loud=loud*(wood[i].material==BIRD?1.8f-.4f*remote():1)*(1-.45f*vastSize)*(word==FEATHER?1:share[THROAT]);m->rate=(.92f+.16f*slimeRand())*(1-.25f*vastSize);
  m->hz=(205+45*wood[i].draw[0])/big*(1-.35f*vastSize);
  if(word>=DOZE&&word<QUACK){m->rate=wood[i].lungs*pace*(1+vastSize);m->hz*=.92f/big;m->loud*=.63f;}
  m->size=(1-.24f*vastSize)*(.94f+.12f*wood[i].draw[1])/__builtin_sqrtf(big);

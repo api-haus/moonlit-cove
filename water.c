@@ -40,6 +40,7 @@ static float approach(float current,float target,float step){
  if(delta< -step)return current-step;
  return target;
 }
+#include "scene.h"
 #include "rim.h"
 #include "shore.h"
 #include "bowl.h"
@@ -279,7 +280,7 @@ void render(int frames){
   float env=s(t/6)*(1-s((t-releaseAt)/fadeTime));
   env*=timerGain();
   droneGain=approach(droneGain,droneTarget,mixStep);
-  float sea[2]={0,0},hum=droneGain*(1-.94f*s(2.1f*vastSize))*(1-.87f*calm);
+  float sea[2]={0,0},hum=droneGain*share[DRONE]*(1-.87f*calm);
   vastSpare=0;
   beachFrame(sea);
   for(int k=0;k<2;k++)sea[k]*=1-.88f*calm;

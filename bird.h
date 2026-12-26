@@ -35,7 +35,7 @@ void birdDo(int i,int what,float strength,float seconds){
  // Never hurried, whatever the page asks for.
  if(!(seconds>0))seconds=usual[what];
  seconds=(seconds<least[what]?least[what]:seconds>most[what]?most[what]:seconds)*(what==CRACKLE?1:slow);
- *f=none;f->what=what;f->who=i;f->step=1/(seconds*sr);f->loud=strength*(1-(what==CRACKLE?.95f:what==SURGE?.72f:.62f)*remote());f->pan=pan;f->depth=poses[i].y/halfY;
+ *f=none;f->what=what;f->who=i;f->step=1/(seconds*sr);f->loud=strength*share[what==CRACKLE?CRACKLES:FEATHERS]*(what==SURGE?1-.35f*remote():1);f->pan=pan;f->depth=poses[i].y/halfY;
  f->strokes=seconds/slow>1.9f?3:2;
  f->hz=110.625f*deep/sr;
  f->cut=pole(what==CRACKLE?1050:(what==FLAP?460:what==BEAM?380:260)*deep);f->floor=pole(what==CRACKLE?260:(what==SURGE?85:140)*deep);

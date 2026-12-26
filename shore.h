@@ -68,7 +68,7 @@ static void beachScore(void){
   swellHeight+=body/3;backwash+=drain/3;
   p->db=(body-p->body)/64;p->df=(foam-p->foam)/64;p->dd=(drain-p->drain)/64;
  }
- shoreLevel+=(shoreTarget*(1-inland)-shoreLevel)*(64*2.5/sr);furNear=1-.85f*remote();
+ shoreLevel+=(share[SURF]*shoreTarget*(1-inland)-shoreLevel)*(64*2.5/sr);furNear=share[BREATHS];
  float retreat=1-.38f*s((t-79)/131);
  bedStep=(shoreLevel*retreat*(.98f-.31f*s(t/135))-bedGain)/64;
  waterStep=(shoreLevel*(.44f+.16f*s(t/76))*retreat-waterGain)/64;

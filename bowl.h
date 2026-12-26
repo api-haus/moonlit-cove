@@ -184,7 +184,7 @@ static void detach(float pan,float radius,float power,float rough,float flight){
  p->attack=1;p->rise=(2300+hz*(.35f+rough))/sr;
  p->shape=(.08f+.42f*rough)*waterRand();
  p->rough=.8f+1.4f*mist;
- p->level=.0052f*power*(.33f+.85f*waterRand())*(1-.93f*remote());
+ p->level=.0052f*power*(.33f+.85f*waterRand())*share[DROPS];
  p->jet*=p->level;
  p->pan=pan;p->seed=waterSeed;
  p->wait=(flight+waterRand()/120)*sr;
@@ -485,6 +485,19 @@ static float articulation(float speed,float glance,float depth,float grain,float
  return strength*face*(1-.45f*glance)*(1-.27f*depth)*(.71f+.58f*strike);
 }
 static void plop(int i,float lift);
+// From afar every small knock at once is a growl. One at a time gets through
+// whole instead, wood and the deep ones most often, and then some quiet.
+static U carrySeed=1;
+static double carryAt;
+static float afar(int i,float aim,float soft){
+ float part=mix(share[TOUCH],share[AIMED],aim),deep=wood[i].bodyHz*wood[i].pitch/330;
+ if(share[CHOSEN]<=part||t<carryAt)return part*soft;
+ float carry=materials[wood[i].material].carry;
+ if(rand1(&carrySeed)>carry*carry/(1+deep*deep))return part*soft;
+ carryAt=t+.5+2.6*rand1(&carrySeed)*rand1(&carrySeed)+.9*drowse;
+ // A faint one is lifted, so that it is worth waiting for.
+ return share[CHOSEN]*(.5f+.5f*carry)*__builtin_sqrtf(.15f*soft);
+}
 static void knock(int i,float v,float tangent,int wall,float aim){
  Timber *b=wood+i;FloatPose *p=poses+i;
  // Resting pressure and repeated constraint corrections are one contact.
@@ -512,7 +525,7 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  soft*=(1+.75f*clear)*(1-.55f*hush*(1-aim));
  soft*=1-.8f*(1-single)*(1-single);
  // From far off, small touches run together into a growl. Only a meant one carries.
- soft*=1-remote()*(.95f-.64f*aim);
+ soft=afar(i,aim,soft);
  soft*=1-.5f*drowse*(1-aim);
  flurry+=.75f*aimed[i];if(clear>hush)hush=clear;
  // A hard blow spends more of its energy in the water.
@@ -747,7 +760,7 @@ static void poolStep(void){
     if(!(*latch&contact)){
      *latch|=contact;
      if(v>.16f&&t-lastMagneticHit>.095+.7*packed){
-      magneticClick+=(.16f-.1f*packed)*(1-.94f*remote())*curve(1.6f*v);
+      magneticClick+=(.16f-.1f*packed)*share[SNAP]*curve(1.6f*v);
       magneticPan=screenPan((p->x+q->x)*.5f,(p->y+q->y)*.5f);
       magneticDepth=(p->y+q->y)*.5f/halfY;lastMagneticHit=t;
 #ifdef CHECK
@@ -867,7 +880,7 @@ static void bowlFrame(float *sea){
  float water=surface*__builtin_sqrt(sr/48000)*(.0024f*ring(wash,grit)+.0012f*air*ring(wash+1,grit));
  float rush=activity*(__builtin_sqrt(sr/48000)*surface);
  float texture=rush*(.0037f*ring(eddy,grit)+.00115f*air*ring(eddy+1,grit));
- float bedGainBowl=waterGainBowl*bedLevel*(1-.85f*calm)*(1-.6f*packed);
+ float bedGainBowl=share[WASH]*waterGainBowl*bedLevel*(1-.85f*calm)*(1-.6f*packed);
  water*=bedGainBowl;
  texture*=bedGainBowl*bedTexture;
  mono+=texture;side+=waterPan*(texture+.55f*water);

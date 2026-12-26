@@ -8,7 +8,7 @@ let session=null,mode='idle',hush,hideControls,remember=0,wakeLock=null;
 const action=id('action'),lagoon=id('lagoon'),calm=matchMedia('(prefers-reduced-motion: reduce)');
 const seconds=()=>+world.length*60;
 const gain=()=>Math.pow(world.level/100,1.28);
-const surf=()=>Math.min(1,world.shore/100+.3*world.scale/210);
+const surf=()=>world.shore/100;
 const droneGain=()=>world.drone/100;
 // Map linear travel to an exponential depth with an exact zero endpoint.
 const purrDepth=()=>Math.round(1100*Math.expm1(Math.LN2*world.purr/100))/1000;
@@ -359,7 +359,7 @@ const controls=createControls({rail:id('rail'),panel:id('panel'),side:document.q
  else if(key==='screen'){cup.setAttribute('aria-pressed',awake());reveal()}
  else if(key==='awake'){if(value==='yes')keep();else freeScreen()}
  else{
-  if(key==='scale'){toys.raise(value/10);send({shore:surf()})}
+  if(key==='scale')toys.raise(value/10);
   if(key==='season'&&session)toys.dress(season());
   send({bowl:bowlTuning(),places:places()});scene?.wake();wakeBowl()
  }

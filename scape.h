@@ -50,7 +50,7 @@ static void chime(float hz,float gain,float pan,float swell,float holds,float fa
  for(int i=0;i<CHIMES;i++){
   Chime *p=chimes+i;
   if(p->left>0||p->level>=.0004f)continue;
-  p->phase=0;p->step=hz/sr;p->level=0;p->rise=1/(swell*sr);p->fall=1-2.3f/(fades*sr);p->gain=gain;p->pan=pan;
+  p->phase=0;p->step=hz/sr;p->level=0;p->rise=1/(swell*sr);p->fall=1-2.3f/(fades*sr);p->gain=gain*share[hz?NOTES:ORBITER];p->pan=pan;
   p->wait=after*sr;p->left=(swell+holds)*sr;
   return;
  }
@@ -93,8 +93,8 @@ static void lull(void){
  half+=64/((lulled?1.3f:2.9f)*sr)*(lullGoal-half);calm+=64/((lulled?1.3f:2.9f)*sr)*(half-calm);
 }
 static void placeTurn(void){
- lull();
  float z=21*vastSize,ease=64/(.9f*sr);
+ sceneTurn(z);lull();
  scapeLevel=approach(scapeLevel,scapeGoal,64*mixStep*.1f);
  nightly+=64/(2.5f*sr)*(nightGoal-nightly);
  scapeOn=scapeLevel>0;
@@ -106,12 +106,12 @@ static void placeTurn(void){
  for(int c=0;c<2;c++){
   // A gust takes some seconds to arrive and longer to leave.
   float gust=(1-calm)*wander(gusts+c,3,8,1.5f),blow=wander(blows+c,4,11,2.3f),deep=wander(deeps+c,6,14,3.5f);
-  leafGain[c]=(.1f+1.2f*gust*gust)*(place[LEAVES]+.5f*place[FIELDS]);
+  leafGain[c]=share[GREEN]*(.1f+1.2f*gust*gust)*(place[LEAVES]+.5f*place[FIELDS]);
   // One tree to each side, and one overhead that both gusts reach.
   if(leafGoal>.001f){sway(trees+c,place[FIELDS]>place[LEAVES],gust);if(c)sway(trees+2,place[FIELDS]>place[LEAVES],.5f*(1-calm)*(gusts[0].mid+gusts[1].mid));}
-  windGain[c]=(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.52f*place[CITY])*(1-.55f*place[FIELDS])*(1-.58f*place[OCEAN]);
-  cityGain[c]=(.8f+.3f*deep)*place[CITY];
-  darkGain[c]=(.75f+.4f*deep)*place[ORBIT];
+  windGain[c]=share[WIND]*(.3f+.95f*blow)*place[BREEZE]*(1-.15f*place[HEIGHTS])*(1-.52f*place[CITY])*(1-.55f*place[FIELDS])*(1-.58f*place[OCEAN]);
+  cityGain[c]=share[TOWN]*(.8f+.3f*deep)*place[CITY];
+  darkGain[c]=share[DARK]*(.75f+.4f*deep)*place[ORBIT];
   // Leaves show more of their edge the harder they are stirred. A little.
   clear(leafAir+c,720+80*c+300*gust,190);
   // The swell heaves up, leans over far out and draws back with a long sigh.
@@ -119,8 +119,8 @@ static void placeTurn(void){
   w->u+=64*w->step;
   if(w->u>=1){w->u-=1;w->step=1/((10.5f+4*draw1())*sr);w->size=.72f+.28f*draw1();}
   float u=w->u,heave=s(u/.42f)*(1-s((u-.42f)/.58f)),sigh=s((u-.2f)/.32f)*(1-s((u-.52f)/.48f));
-  rollGain[c]=.8f*place[OCEAN]*(.3f+.7f*w->size*heave);
-  foamGain[c]=.62f*place[OCEAN]*(.12f+.88f*w->size*w->size*sigh);
+  rollGain[c]=share[SWELL]*.8f*place[OCEAN]*(.3f+.7f*w->size*heave);
+  foamGain[c]=share[SPRAY]*.62f*place[OCEAN]*(.12f+.88f*w->size*w->size*sigh);
   leafGain[c]*=awake;windGain[c]*=awake;cityGain[c]*=awake;darkGain[c]*=awake;rollGain[c]*=awake;foamGain[c]*=awake;
  }
  float pan=1.4f*(draw1()-.5f);
@@ -143,15 +143,15 @@ static void placeTurn(void){
   if(place[PARK]>.3f){
    // Somebody rolls across, with nowhere to be.
    float turn=draw1()>.5f?1:-1,wide=.45f;
-   passBy(640+90*draw1(),900,5+2.4f*draw1(),.011f*place[PARK]*(1-.35f*nightly),parkPan-turn*wide,parkPan+turn*wide,.16f);
+   passBy(640+90*draw1(),900,5+2.4f*draw1(),.011f*share[WHEELS]*place[PARK]*(1-.35f*nightly),parkPan-turn*wide,parkPan+turn*wide,.16f);
   }
   nextTap=later(6,13)*(1+.6f*nightly);
  }
  if((nextCar-=64)<=0){
   if(place[CITY]>.1f){
    float turn=draw1()>.5f?1:-1;
-   if(draw1()<.12f)passBy(170,230,20+8*draw1(),.023f*place[CITY],-.8f*turn,.8f*turn,.12f);
-   else passBy(330+90*draw1(),520,8+5*draw1(),.020f*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.5f*draw1()),turn*(.3f+.5f*draw1()),0);
+   if(draw1()<.12f)passBy(170,230,20+8*draw1(),.023f*share[CARS]*place[CITY],-.8f*turn,.8f*turn,.12f);
+   else passBy(330+90*draw1(),520,8+5*draw1(),.020f*share[CARS]*place[CITY]*(.5f+.5f*draw1()),-turn*(.3f+.5f*draw1()),turn*(.3f+.5f*draw1()),0);
   }
   nextCar=later(3,8);
  }
@@ -191,7 +191,7 @@ static void placeFrame(float *pair){
   if(foam1>.001f)far[c]+=.036f*foam1*breathe(foamAir+c,x);
   if(dark1>.001f)far[c]+=.027f*dark1*breathe(darkAir+c,x);
  }
- if(ease1(&leafShare,leafGoal)>.001f){
+ if(ease1(&leafShare,share[GREEN]*leafGoal)>.001f){
   float left=rustle(trees),right=rustle(trees+1),above=.7f*rustle(trees+2),k=(place[FIELDS]>place[LEAVES]?.008f:.0082f)*leafShare;
   far[0]+=k*(left+.35f*right+above);far[1]+=k*(right+.35f*left+above);
  }

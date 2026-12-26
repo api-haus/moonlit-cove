@@ -531,6 +531,8 @@ function birdShaders(g,{common,surface,seen,stands,rough1,traced}){
    float u=h.x-.3*swing*tongue1*s3*s3,up=dot(off,vec2(-way.y,way.x)),wide3=min(.8*wide,.2)*(.8+.2*smoothstep(0.,.6,s3));
    // From the middle on, its edge is half an ellipse.
    float round3=length(b1+.75*b2),past3=2.*(s3-.5)*round3+dot(off,way),edge3=past3>0.?(length(vec2(u/wide3,past3/round3))-1.)*wide3:abs(u)-wide3;
+   // Its root stays in the mouth.
+   edge3=max(edge3,-past3-round3);
    lick2=vec2(u/wide3,s3);
    up=up-1.3*u*u+.012*exp(-sq(u/.016))*smoothstep(.85,.5,s3);
    float t=length(max(vec2(edge3+.026,abs(up)-.006),0.))-.026;

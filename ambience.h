@@ -17,7 +17,7 @@ void ambience(float room,float foley){
 }
 static void ambienceInit(U key){
  airSeed=key^0xcb70471u;if(!airSeed)airSeed=1;
- roomInit(sr);wallsInit();vastInit();placeInit(key);
+ roomInit(sr);wallsInit();vastInit();sceneTurn(0);placeInit(key);
  for(int i=0;i<2;i++){
   tune(&banks[i].wash,(410+105*i)*(1-.4*packed),475-215*packed);
   tune(&banks[i].edge,1640+320*i,1280);
@@ -38,8 +38,8 @@ static void lapFrame(float *pair){
   if(rand1(&airSeed)<(1+8*p->pressure)*(1-.97f*packed)/sr)p->film+=rand1(&airSeed);
   p->film*=1-19/sr;
   float grit=2*rand1(&airSeed)-1;
-  float hush=(.31f+.56f*p->pressure+.13f*activity)*(1-.25f*packed)*ring(&p->wash,grit);
-  float foam=(1-.9f*packed)*(1-.85f*remote())*(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
+  float hush=(.31f+.56f*p->pressure+.13f*activity)*(1-.25f*packed)*share[LAP]*ring(&p->wash,grit);
+  float foam=(1-.9f*packed)*share[LACE]*(.035f+.13f*p->pressure+.22f*curve(p->film))*ring(&p->edge,grit);
   float patch=.0038f*(1-.85f*calm)*wet*foleyLevel*__builtin_sqrt(sr/48000)*(hush+foam);
   pair[i]+=patch;pair[1-i]+=.36f*patch;
  }

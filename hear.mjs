@@ -14,7 +14,7 @@ export function instrument(file,seed=739451){
  // As retune() in page.html.in with every dial where it comes.
  return {e,zoom(z){
   const far=z/21,tone=.1-far;
-  e.shore(without==='surf'?0:.19+.3*far);e.bowlGiant(far);e.ambience(1,.24*.94*(1-.75*far));e.bowlFluid(1+.5*far,.32);e.bowlCurrent(1-.35*far);
+  e.shore(without==='surf'?0:.19);e.bowlGiant(far);e.ambience(1,.24*.94);e.bowlFluid(1+.5*far,.32);e.bowlCurrent(1-.35*far);
   e.bowlMix(without==='balls'?0:1,without==='water'?0:.94);e.waterBed(.94,2**tone,2**(.8*tone),1.1);hz.forEach((_,i)=>e.woodScale(i,2**(-1.6*far)))
  }}
 }
