@@ -158,10 +158,12 @@ with sync_playwright() as pw:
     for kind in p.evaluate("beadKinds.map((_,kind)=>kind).filter(kind=>![...toys.all()].length&&!scene.fit(kind))")[:4]:
         p.evaluate("kind=>{toys.drop(toys.all());window.big=toys.add([{kind,x:0,y:0,r:.4,still:1,ice:-2,mix:0,layers:[],scheme:-2,tint:'#ffffff'}])[0]}",kind)
         p.wait_for_function("water.locate(big)")
-        darkest=p.evaluate('''()=>new Promise(done=>{let n=0,least=255;const look=()=>{
-         const [x,y,r]=water.locate(big),by=lagoon.width/innerWidth,small=document.createElement('canvas'),to=small.getContext('2d');small.width=small.height=1;
-         to.drawImage(lagoon,(x-.3*r)*by,(y-.3*r)*by,.6*r*by,.6*r*by,0,0,1,1);least=Math.min(least,Math.max(...to.getImageData(0,0,1,1).data.slice(0,3)));
-         ++n<20?requestAnimationFrame(look):done(least)};requestAnimationFrame(look)})''')
+        # A canvas that is empty all over was read between two frames: only drawn ones count.
+        darkest=p.evaluate('''()=>new Promise(done=>{let n=0,least=255;const small=document.createElement('canvas'),to=small.getContext('2d');small.width=small.height=1;
+         const read=(...part)=>{to.drawImage(lagoon,...part,0,0,1,1);return Math.max(...to.getImageData(0,0,1,1).data.slice(0,3))};
+         const look=()=>{const [x,y,r]=water.locate(big),by=lagoon.width/innerWidth;
+          if(read(0,0,lagoon.width,lagoon.height)){least=Math.min(least,read((x-.3*r)*by,(y-.3*r)*by,.6*r*by,.6*r*by));n++}
+          n<20?requestAnimationFrame(look):done(least)};requestAnimationFrame(look)})''')
         assert darkest>25,(kind,darkest)
     print('All the first bowl needs was ready before it showed. The rest followed in turn, with no holes.')
     b.close()
