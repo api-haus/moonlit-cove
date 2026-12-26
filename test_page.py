@@ -62,13 +62,13 @@ with sync_playwright() as pw:
     drone.fill('100')
     p.wait_for_function('peak()>.001')
     assert slide('Drone flutter').is_visible()
-    for name in ['Surf','Balls','Water','Drone','Places around']:slide(name).fill('0')
+    for name in ['Surf','Balls','Water','Slime voices','Drone','Places around']:slide(name).fill('0')
     assert drone.get_attribute('aria-valuetext')=='0%'
     # The opening surf control eases toward zero independently.
     p.wait_for_function('peak()<1e-6')
     drone.fill('100')
     p.wait_for_function('peak()>.001')
-    for name in ['Balls','Water']:slide(name).dblclick()
+    for name in ['Balls','Water','Slime voices']:slide(name).dblclick()
     assert run('world.woodVolume===100&&world.water===94')
     for name,value in [('Volume',32),('Drone flutter',83),('Surf',0),('Surf',61)]:slide(name).fill(str(value))
     assert run("surf()===.61") and slide('Surf').get_attribute('aria-valuetext')=='61%'
@@ -110,7 +110,8 @@ with sync_playwright() as pw:
     # Lights out: moving wakes nothing, one press wakes the picture and only that.
     for wake in (lambda:p.mouse.click(640,400),lambda:p.keyboard.press('Space')):
         click('lights')
-        p.wait_for_function("document.body.classList.contains('blackout')",timeout=2500)
+        # darken() lets the picture fade for 4.1 seconds.
+        p.wait_for_function("document.body.classList.contains('blackout')",timeout=6000)
         p.mouse.move(300,300);p.mouse.move(640,400);p.wait_for_timeout(150)
         assert run("document.body.classList.contains('blackout')&&peak()>.0005")
         size=run('toys.size');wake()
