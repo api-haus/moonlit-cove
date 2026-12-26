@@ -201,7 +201,7 @@ function flightShaders(g,common,lighting){
    vec3 h=vec3(p.x,p.y,p.z-up);
    float hull=max((length(h.yz)-slim)*.72,abs(p.x)-1.);
    float s=clamp(y/.98,0.,1.),dihed=p.z+.035-.13*s*s-.02*s;
-   float wing=slab(max(abs(p.x-.17+.52*y)-.17*(1.-.68*s),y-.98),dihed-.012*(1.-pow((p.x-.17+.52*y)/.17,2.)),.026*(1.-.6*s),.012)*.85;
+   float wing=slab(max(abs(p.x-.17+.52*y)-.17*(1.-.68*s),y-.98),dihed-.012*(1.-sq((p.x-.17+.52*y)/.17)),.026*(1.-.6*s),.012)*.85;
    float tip=slab(max(abs(p.x+.36)-.05,abs(p.z-.17)-.07),y-.975-.12*(p.z-.1),.008,.005);
    float tail=slab(max(abs(p.x+.8+.42*y)-.095*(1.-.9*y),y-.38),p.z-.1-.1*y,.012,.008);
    float fin=slab(max(abs(p.x+.78+.55*(p.z-.1))-.13*(1.-1.5*(p.z-.1)),abs(p.z-.23)-.2),p.y,.014,.01);
@@ -270,7 +270,7 @@ function flightShaders(g,common,lighting){
   vec3 key=lamp()*mix(1.7,.75,night),near=diffuse(over.xy),air=mix(vec3(.5,.62,.75),vec3(.07,.09,.26),night)*(.4+.6*skylight)+near;
   if(what.x<4.5){
    float back=-uv.x-.2;
-   float wide=.05+.035*back,line=exp(-pow((abs(uv.y)-.3*exp(-.12*back))/wide,2.))*smoothstep(0.,.6,back)*smoothstep(7.2,3.,back);
+   float wide=.05+.035*back,line=exp(-sq((abs(uv.y)-.3*exp(-.12*back))/wide))*smoothstep(0.,.6,back)*smoothstep(7.2,3.,back);
    line*=.42*(.5+texture(grain,over.xy*.5+vec2(uv.x*.06,uv.y*.12)).r);
    color=vec4((key*.55+air*.7)*line,line);
    return;
@@ -296,7 +296,7 @@ function flightShaders(g,common,lighting){
    float burst=odd.z,turn=atan(uv.y,uv.x),id=floor(turn*1.4324+.5),out1=(.25+.85*sqrt(burst))*(.8+.3*fract(sin(id*7.3+own*40.)*43.7));
    vec2 q=(uv-out1*vec2(cos(id/1.4324),sin(id/1.4324))-vec2(0.,-1.6*burst*(1.-burst)))/(.13*(1.-burst)+.01);
    float round1=dot(q,q),a=smoothstep(1.,.75,round1);
-   vec3 n=vec3(q,sqrt(max(0.,1.-round1)));
+   vec3 n=vec3(q,sqrt(max(0.,1.-round1)))/max(1.,sqrt(round1));
    vec3 c=near*1.3+sky(reflect(vec3(0.,0.,-1.),n),.05)*(.15+pow(1.-n.z,2.))+key*pow(max(0.,dot(n,normalize(L+vec3(0.,0.,1.)))),60.)*2.;
    float ring=.35*(1.-burst)*smoothstep(.07,0.,abs(length(uv)-1.1*sqrt(burst)));
    color=vec4(c*a+(key*.4+near)*ring,max(a*.8,ring));

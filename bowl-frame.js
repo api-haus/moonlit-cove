@@ -10,6 +10,8 @@ function framePrograms({pass}){
  vec4 excess(vec2 p){
   vec3 c=texture(frame,p).rgb;
   float peak=max(c.r,max(c.g,c.b));
+  // A pixel without a number would make the largest star of all.
+  if(any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800000u))))return vec4(0);
   return vec4(c*max(0.,1.-2.6/max(peak,.001)),1.)/(1.+peak);
  }
  void main(){
@@ -23,7 +25,7 @@ function framePrograms({pass}){
  const star=pass(`
  uniform sampler2D glints,veil;
  uniform float span,sparkle;
- vec3 band(float t){return exp(-24.*pow(vec3(t)-vec3(.78,.5,.24),vec3(2)));}
+ vec3 band(float t){vec3 off=vec3(t)-vec3(.78,.5,.24);return exp(-24.*off*off);}
  void main(){
   vec2 t=1./vec2(textureSize(glints,0));
   vec3 sum=vec3(0),halo=vec3(0);

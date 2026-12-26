@@ -40,7 +40,10 @@ python test_bowl.py
 python test_zoom.py
 python test_away.py
 python test_fire.py
+python test_numbers.py
 python test_background.py dist/index.html
 ```
+
+`test_numbers.py` reads back every float target after every draw and names the shader that wrote a NaN or an infinity. Metal gives NaN where other drivers do not, so run it on a Mac.
 
 Use `COVE_RENDERER=webgl2` or `COVE_RENDERER=canvas2d` with the resize check to exercise each renderer. Physical screen lock and system audio interruptions require device testing.

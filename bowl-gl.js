@@ -40,7 +40,11 @@ function bowlGL(gl,spare=()=>true){
  }`;
  // The same, behind everything that writes depth.
  const behind=vertex.replace('0.,1.)','.9999,1.)');
- const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+ // Rounding puts many a number a hair below zero, and Metal has no power or
+ // root of that, not even a square: it comes out as no number at all. Nor does
+ // what is as thin as a wing always have a direction.
+ const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n'+
+  ['float','vec2','vec3','vec4'].map(of=>`${of} powered(${of} x,${of} y){return pow(max(x,0.),y);}\n${of} rooted(${of} x){return sqrt(max(x,0.));}\n${of} aimed(${of} x){return x*inversesqrt(max(dot(x,x),1e-24));}\n`).join('')+'#define pow powered\n#define sqrt rooted\n#define normalize aimed\n';
  // Programs are built side by side in the background, sent a few at a time so
  // that the page goes on moving. What a frame lacks goes first.
  const waiting=[],lacking=new Set(),wanted=new Set();

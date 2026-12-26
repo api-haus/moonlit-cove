@@ -1055,9 +1055,10 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
    gl.disable(gl.SCISSOR_TEST)
   }
   // Nothing under a piece is shaded: first where they stand, then the water.
+  // Nothing of the last frame stays: what blends over a broken pixel keeps it.
   const dot=2*bounds[0]/scene.w,solid=(dest,shrink)=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,dest.fb);
-   gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,false,false);
+   gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,false,false);
    g.draw(shader.core,dest,{...params,shrink:shrink*dot},params.count,102);
    gl.colorMask(true,true,true,true);gl.depthMask(false)
   };
