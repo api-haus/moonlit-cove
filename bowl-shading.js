@@ -1218,6 +1218,9 @@ function bowlShaders(g){
  // What covers L on a part of it, from the lowest up: the colours it wears,
  // if asked for, then every layer that lies there.
  vec4 layered(vec3 L0,bool flown){
+#ifdef BARE
+  glued=vec4(0);ridge=0.;return vec4(0);
+#else
   vec4 w=vec4(0);
   glued=vec4(0);ridge=0.;
   float wide=max(fwidth(at.x),1e-4)*1.2;
@@ -1281,6 +1284,7 @@ function bowlShaders(g){
    else{w=over(w,c*mix(vec3(1.),vec3(.93,.82,1.08),night),back);glued.a*=1.-back;}
   }
   return w;
+#endif
  }
  vec4 worn2(vec3 L){spotted=L;spottedOn=zone;dressed=layered(L,true);return dressed;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
@@ -1505,6 +1509,18 @@ function bowlShaders(g){
   o-=dot(o,way)*way;
   at=vec2(dot(o,U),dot(o,V));${more}
  }`;
+ // What stands in for a piece until its own program is ready: a soft pearl of
+ // its colour. pale: how much of it is left.
+ const pearl=g.pass(common+lighting+shared.replaceAll('IO','in')+`
+ uniform float pale;
+ void main(){
+  float r=dot(at,at),px=fwidth(at.x)*2.;
+  vec3 E=cross(U,V),N=at.x*U+at.y*V+sqrt(max(0.,1.-r))*E,mirror=reflect(-E,N);
+  float rim=pow(1.-max(0.,dot(N,E)),2.5),sheen=.5+.5*sin(5.*N.y+3.*N.x+.6*clock+wish.x);
+  vec3 soft1=mix(shade.rgb,vec3(1.),.22),c=soft1*(key.rgb*(.2+.5*max(0.,dot(N,SUN)))+diffuse(b.xy+b.w*.6*N.xy)*.9+mix(vec3(.27,.36,.47),vec3(.05,.065,.19),night)*skylight);
+  c+=rim*mix(vec3(.5,.7,.9),vec3(.9,.55,.75),sheen)*(.12+.5*dot(diffuse(b.xy+b.w*N.xy),vec3(.33)))+window(mirror,.35)*.05;
+  color=vec4(stored(c),pale*smoothstep(1.,1.-px,r));
+ }`,outline());
  const piece=sort=>g.pass(surface+`const bool WOOD=${sort===0},MARBLE=${sort===2},CUT=${sort===3};`+worn+`
  uniform vec2 atlas;
  uniform sampler2D gels,dyes,glaze,shine,image;
@@ -3101,5 +3117,5 @@ function bowlShaders(g){
   vec2 way=vec2(cos(b.z),sin(b.z));
   gl_Position=craft.z>0.?vec4(project(vec3(b.xy+b.w*(uv.x*way+uv.y*vec2(-way.y,way.x)),0.)),0.,1.):vec4(2.);
  }`);
- return {snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...rayShaders(g,{common,lighting}),...sprinkleShaders(g,{common,lighting}),...fireShaders(g,{common,lighting}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
+ return {pearl,snowfall,shards,frost,gifts,ornaments,hats,crests,girths,boats,clouds,slimes,soaps,glows,wisp,bubble,froth,lace,heap,stand,trace,suds,mist,...shoreShaders(g,common,lighting),...shadeShaders(g,common),...hairShaders(g,surface,placed,gelled,heaped1),...bathShaders(g,{common,surface,worn,outline}),...rayShaders(g,{common,lighting}),...sprinkleShaders(g,{common,lighting}),...fireShaders(g,{common,lighting}),...vaporShaders(g,common,lighting),...flightShaders(g,common,lighting),carry,under,cards,ground,cells,foam,flakes,wear,swirl,rim,glow,gel,water,mirror,core,skin,volume,rainbow,wood:piece(0),beads:piece(1),marbles:piece(2),gems:piece(3),contact,stray,medium,integrate,...festiveShaders(g,{common,lighting,surface,outline})}
 }

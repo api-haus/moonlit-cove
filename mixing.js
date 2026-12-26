@@ -123,6 +123,9 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
  }
  // This spot as the other kind has it, lit anew.
  vec3 remade(vec3 c){
+#ifdef PLAIN
+  return c;
+#else
   vec3 L=spotted,ring=vec3(0);
   int k=int(mixed.x);
   float age=0.;
@@ -259,5 +262,6 @@ ${mingling.replaceAll('MINGLED',String(2*mostLayers+2))}
   if(sweet&&mixed.w<=0.)c*=1.-.38*smoothstep(-.07,0.,run)*(1.-smoothstep(.55,.95,faced));
   float seam=sweet?0.:part*(1.-part)*(mixed.w>0.?2.:4.);
   return mix(c,fresh,part)*(1.-.35*seam);
+#endif
  }
 `;

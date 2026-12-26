@@ -134,6 +134,8 @@ const gadgets={
    if(lively(who)===lively(other)&&other.r>.7*who.r&&toys.where(other.id)[1]>toys.where(who.id)[1])[who,other]=[other,who];
    // It waits for room, so that every one of them shows.
    if(levelsOf(mixOf(who)).length>=mostMerges)return;
+   // And until it can be drawn.
+   if(!hold.ready(who.kind,2,[who,other].some(p=>p.kind===fluffKind||furIn(mixOf(p)))))return;
    const side=[who,other].map(p=>toys.where(p.id)),far=Math.hypot(side[1][0]-side[0][0],side[1][1]-side[0][1])||1,to=[(side[1][0]-side[0][0])/far,(side[1][1]-side[0][1])/far,0];
    const [way,came]=[who,other].map(p=>[...turned(p.id,[0,0,1])??[0,0,1],...turned(p.id,to)??[1,0,0]]);
    const [both,ink]=outcome(who,other,{way,came});
@@ -228,9 +230,10 @@ function createGadgets({toys,water,tell,anyKind,widen,fire,upgrades}){
   const wide=gadget.reach;
   for(const id of toys.all()){
    const [x,y]=toys.where(id),dx=x-at[0],dy=y-at[1],p=toys.get(id),d=Math.hypot(dx,dy),gap=Math.max(0,d-.6*p.r);
-   if(gap<wide)near.push([gap,p,[dx/Math.max(d,.02),dy/Math.max(d,.02)]])
+   if(gap<wide)near.push([gap,p,[dx/Math.max(d,.02),dy/Math.max(d,.02)],d])
   }
-  near.sort((a,b)=>a[0]-b[0]);
+  // Of several under the hand, the one it points at best comes first.
+  near.sort((a,b)=>a[0]-b[0]||a[3]-b[3]);
   for(const [gap,p,way] of near)if(toys.get(p.id)===p&&!(gap<.3*wide&&name!=='spark'&&upgrades.work(name,p,dt,hold.key)))gadget.touch?.(p,dt,way,gap/wide,hold);
   gadget.sweep?.(near.map(([,p])=>toys.get(p.id)).filter(Boolean),hold);
   if(gadget.stirs){const a=now*.013;water.stir(at[0]+.05*Math.cos(a),at[1]+.05*Math.sin(a),1)}
@@ -238,7 +241,7 @@ function createGadgets({toys,water,tell,anyKind,widen,fire,upgrades}){
  const tool=name=>({
   down(at){
    const gadget={...gadgets[name],due:new Map(),stretch};
-   hold={gadget,name,upgrades,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,fire,nudge:water.nudge,turned:water.turned};
+   hold={gadget,name,upgrades,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,fire,ready:water.ready,nudge:water.nudge,turned:water.turned};
    gadget.aims?.(hold.at,hold);
    water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
    hold.timer=setInterval(work,33)

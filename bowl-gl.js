@@ -27,8 +27,9 @@ function createMeter(gl,first){
 }
 // Small WebGL2 forward renderer. Light and colour stay in half floats until
 // the last pass encodes them for the display.
-// spare: whether there is time now for programs that nothing asks for yet.
-function bowlGL(gl,spare=()=>true){
+// gently: whether to build one program at a time and rest as long in between,
+// so that the rest of the browser gets its turn.
+function bowlGL(gl,gently=()=>false){
  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))
   throw Error('Half-float render targets unavailable');
  const shaders=new Map(),proven=new Set();
@@ -45,19 +46,19 @@ function bowlGL(gl,spare=()=>true){
  // what is as thin as a wing always have a direction.
  const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n'+
   ['float','vec2','vec3','vec4'].map(of=>`${of} powered(${of} x,${of} y){return pow(max(x,0.),y);}\n${of} rooted(${of} x){return sqrt(max(x,0.));}\n${of} aimed(${of} x){return x*inversesqrt(max(dot(x,x),1e-24));}\n`).join('')+'#define pow powered\n#define sqrt rooted\n#define normalize aimed\n';
- // Programs are built side by side in the background, sent a few at a time so
- // that the page goes on moving. What a frame lacks goes first.
+ // Only programs that are wanted get built, side by side in the background, a
+ // few at a time so that the page goes on moving. The last wanted goes first.
  const waiting=[],lacking=new Set(),wanted=new Set();
- let building=false,sending=0,due=false,drawn=()=>true;
+ let building=false,sending=0,held=false,drawn=()=>true;
  function pass(body,vs=vertex){
   if(shaders.has(body))return shaders.get(body);
-  const shader={body,vs,program:null,uniforms:null};
+  const shader={body,vs,program:null,uniforms:null,due:0};
   shader.done=new Promise((built,failed)=>Object.assign(shader,{built,failed}));
   shader.done.catch(()=>{shader.lost=true});
   shaders.set(body,shader);waiting.push(shader);return shader
  }
- // The same shape with nothing but where it is, for what asks for no more.
- const felt=shader=>pass('#define FELT\n'+shader.body,shader.vs);
+ // The same with some of these defined: see PLAIN, BARE and FELT.
+ const cut=(shader,...names)=>pass(names.map(name=>`#define ${name}\n`).join('')+shader.body,shader.vs);
  function submit(shader){
   const program=shader.program=gl.createProgram();
   for(const [type,src] of [[gl.VERTEX_SHADER,shader.vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+shader.body]]){
@@ -82,25 +83,27 @@ function bowlGL(gl,spare=()=>true){
  }
  async function build(){
   const ext=gl.getExtension('KHR_parallel_shader_compile');
-  let sent=[],taken=()=>true;building=true;
-  while(waiting.length||sent.length){
+  const some=()=>waiting.filter(shader=>wanted.has(shader)).slice(0,gently()?1:3);
+  let sent=[],taken=()=>true,began=0;building=true;
+  while(sent.length||some().length){
    if(taken()){
-    due=false;
+    held=false;
     // Asking about a program holds the page until all that was sent is done.
     sent=sent.filter(shader=>{
      try{
       if(gl.isContextLost())throw Error('WebGL context lost');
       if(ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR))return true;
-      if(!drawn())return due=true;
+      if(!drawn())return held=true;
       reflect(shader);shader.built()
      }catch(error){shader.failed(error)}
      wanted.delete(shader)
     });
-    const some=waiting.splice(0,spare()?3:waiting.slice(0,3).filter(shader=>wanted.has(shader)).length);
-    if(some.length){some.forEach(submit);sent.push(...some);taken=fenced()}
+    if(gently()&&began&&!sent.length){await new Promise(resolve=>setTimeout(resolve,Math.min(400,performance.now()-began)));began=0}
+    const next=gently()&&sent.length?[]:some();
+    if(next.length){waiting.splice(0,waiting.length,...waiting.filter(shader=>!next.includes(shader)));next.forEach(submit);sent.push(...next);taken=fenced();began=performance.now()}
     sending=sent.length
    }
-   await new Promise(resolve=>setTimeout(resolve,sending?4:100))
+   await new Promise(resolve=>setTimeout(resolve,4))
   }
   building=false
  }
@@ -116,11 +119,12 @@ function bowlGL(gl,spare=()=>true){
   if(!building&&waiting.length)build();
   return Promise.all(list.map(s=>s.done))
  }
- // What was asked to draw since the last call and could not, once it can.
- function lacked(){
-  const list=[...lacking];lacking.clear();
-  return list.length?ready(list):null
- }
+ // No longer wanted. Tells whether that came in time.
+ const drop=shader=>waiting.includes(shader)&&(wanted.delete(shader),true);
+ // What was asked to draw since the last call and could not.
+ function lacked(){const list=[...lacking];lacking.clear();return list}
+ // due: in how many more ways it has yet to draw for the first time, see warm.
+ const fit=shader=>!!shader.uniforms&&!shader.due;
  function texture(w,h,data=null,repeat=false,format='RGBA8'){
   const tex=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -176,7 +180,7 @@ function bowlGL(gl,spare=()=>true){
  }
  // Instances are strips of four corners, or triangles when told how many.
  function draw(shader,dest,params,instances,corners){
-  if(!shader.uniforms){lacking.add(shader);return}
+  if(!fit(shader)){lacking.add(shader);return}
   gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);
   gl.viewport(dest?.x??0,dest?.y??0,dest?.w??gl.drawingBufferWidth,dest?.h??gl.drawingBufferHeight);
   gl.useProgram(shader.program);
@@ -216,6 +220,6 @@ function bowlGL(gl,spare=()=>true){
   return ()=>gl.isContextLost()||gl.getSyncParameter(fence,gl.SYNC_STATUS)===gl.SIGNALED
  }
  const mark=()=>drawn=fenced();
- const idle=()=>!due&&drawn();
- return {pass,felt,behind,layers,target,texture,sheet,draw,warm,mark,idle,release,ready,order,lacked,building:()=>sending>0}
+ const idle=()=>!held&&drawn();
+ return {pass,cut,fit,behind,layers,target,texture,sheet,draw,warm,mark,idle,release,ready,drop,lacked,building:()=>sending>0}
 }

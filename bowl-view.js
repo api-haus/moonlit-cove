@@ -172,6 +172,9 @@ function layPieces(sphere,finish,order,count,[,s,c]){
  all.flat().forEach((i,k)=>order[4*k]=i);
  return all.map(l=>l.length)
 }
+// How much of the shading a piece needs: 2 all of it, for what is merged or
+// burnt, 1 without that, for patterns and flags, 0 neither.
+const wearsOf=p=>mixOf(p)||p.char?2:layersOf(p)?.length||schemeOf(p)>=0?1:0;
 // A card for the soft light of each piece, sized by how large it looks, laid out
 // in rows. Returns whether anything moved, as then every card is out of date.
 function dealCards(table,sizes,ids,last,[w,h]){
@@ -306,17 +309,20 @@ function createFloes(count){
   placed=true
  }}
 }
-// unwatched: whether nobody sees the bowl just now. likely: the kinds it may
-// hold, the surest first.
-async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
+// pace: how to get its programs ready. 'full' while one waits for it, 'gentle'
+// out of sight, 'seen' while it shows and 'still' for nothing but what is asked
+// for. likely: which kinds it may hold, and how much each wears, see wearsOf.
+async function createBowlView(canvas,{pace=()=>'full',likely=[]}={}){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
- const g=bowlGL(gl,unwatched),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after),meter=createMeter(gl,1100000);
+ const g=bowlGL(gl,()=>pace()==='gentle'),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after),meter=createMeter(gl,1100000);
  // What is far, rare or a bird is built along with the rest.
  const distant=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter','puff','plumes','crumbs1','leach','burst1'].map(name=>[name,(shader[name]||after[name])()]));
- // One for each of sorts.
- const kinds=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs,distant.birds1];
- const thin=new Map([...kinds,distant.titans,shader.pelted,shader.locks,shader.hats,shader.ice].map(one=>[one,g.felt(one)]));
+ // One for each of sorts, by how much a piece wears: see wearsOf.
+ const dressing=one=>[g.cut(one,'PLAIN','BARE'),g.cut(one,'PLAIN'),one];
+ const kinds=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs,distant.birds1].map(dressing),[titans,locks,hats]=[distant.titans,shader.locks,shader.hats].map(dressing);
+ const thin=new Map([...kinds,titans,locks,hats].map(set=>[set,g.cut(set[2],'FELT','PLAIN','BARE')]));
+ thin.set(shader.pelted,g.cut(shader.pelted,'FELT','BARE'));thin.set(shader.ice,g.cut(shader.ice,'FELT','PLAIN','BARE'));
  const [{n,grain}]=await Promise.all([prepareBowlMaps(),
   // What is drawn once and kept, and the last step of every frame.
   g.ready([...['knead','cells','foam','flakes','pelt','froth','lace','wear','ground','gel','land','strand','timbered','carry'].map(name=>shader[name]),...Object.values(programs),after.finish,after.smooth,after.enlarge])]);
@@ -501,7 +507,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  // bowl: {ids, pieces, poses, surface}, one entry each per piece, and the
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
- // Gives a promise if something was not built yet, for when it is.
+ // Tells whether something was not ready yet, which then comes next.
  function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,upgrades,fed,gone=0}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
@@ -983,16 +989,28 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   // The pieces from the back to the front. asked: 0 as they look, 1 which spot
   // of which piece lies where, 2 the outlines of those that are no balls.
   const laid1=row(16);
+  const wears=[],hatted=v=>Math.ceil(lead[4*v+3])%16>0,haired=v=>Math.ceil(lead[4*v+3])>15;
+  for(let i=0;i<params.count;i++){const sort=sorts[pieces[i].kind];wears[sort]=Math.max(wears[sort]??0,mixed[i]||burns[4*i+1]>0?2:coated[i]?.length||badge[4*i]>=0?1:0)}
   const lay=(to,asked)=>{
-   const as=one=>asked?thin.get(one):one;
+   const as=(set,sort)=>asked?thin.get(set):fitting(set,wears[sort]);
    params.first=0;params.asked=asked;
    runs.forEach((n,i)=>{
-    if(n&&(far||i%kindsApart!==17)&&(asked<2||outlined.has(i%kindsApart)))g.draw(as(kinds[i%kindsApart]),to,params,n,30);
-    if(n&&far&&i%kindsApart===17)g.draw(as(far.titans),to,params,n,30);
+    if(!n)return;
+    const sort=i%kindsApart,here=Array.from({length:n},(_,k)=>laid1[4*(params.first+k)]);
+    const sets=sort!==17?[kinds[sort]]:[...here.some(v=>row(24)[4*v]<=.34)?[kinds[17]]:[],...here.some(v=>row(24)[4*v]>.2)?[titans]:[]];
+    if(asked<2||outlined.has(sort))for(const set of sets){
+     const one=as(set,sort);
+     if(one)g.draw(one,to,params,n,30);
+     if(asked)continue;
+     // Until then, and as it melts away, a pearl.
+     if(!one)melting.set(set,now);
+     const pale=1-(now-(melting.get(set)??-1e4))/600;
+     if(pale>0)g.draw(shader.pearl,to,{...params,pale:one?pale*pale*(3-2*pale):1},n,30)
+    }
     // Whatever has fur on it that is no fluff.
-    if(n&&asked!==1&&(i%kindsApart<5)&&row(16).subarray(4*params.first,4*(params.first+n)).some((v,k)=>k%4===0&&furIn(mixed[v])))g.draw(as(shader.pelted),to,params,n,30);
-    if(n&&asked<2&&i%kindsApart===4)for(const worn1 of [shader.locks,shader.hats])g.draw(as(worn1),to,params,n,6);
-    if(asked!==1&&laid1.some((v,k)=>k%4===0&&k>=4*params.first&&k<4*(params.first+n)&&lead[4*v+3]<0))g.draw(as(shader.ice),to,params,n,30);
+    if(asked!==1&&sort<5&&here.some(v=>furIn(mixed[v])))g.draw(asked?thin.get(shader.pelted):shader.pelted,to,params,n,30);
+    if(asked<2&&sort===4)for(const [set,on] of [[locks,haired],[hats,hatted]]){const one=here.some(on)&&as(set,sort);if(one)g.draw(one,to,params,n,6)}
+    if(asked!==1&&here.some(v=>lead[4*v+3]<0))g.draw(asked?thin.get(shader.ice):shader.ice,to,params,n,30);
     params.first+=n
    });
    params.asked=0
@@ -1006,7 +1024,14 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
    gl.colorMask(true,true,true,true);gl.blendEquation(gl.MAX);
    g.draw(shader.stand,params.stand,params,params.count);
    params.first=0;
-   runs.forEach((n,i)=>{if(n&&i%kindsApart===4){gl.colorMask(true,true,high,high);g.draw(shader.girths,params.stand,params,n,30);gl.colorMask(true,true,true,true);for(const worn1 of [shader.crests,shader.tresses])g.draw(worn1,params.stand,params,n,6)}params.first+=n});
+   runs.forEach((n,i)=>{
+    if(n&&i%kindsApart===4){
+     const here=Array.from({length:n},(_,k)=>laid1[4*(params.first+k)]);
+     gl.colorMask(true,true,high,high);g.draw(shader.girths,params.stand,params,n,30);gl.colorMask(true,true,true,true);
+     for(const [one,on] of [[shader.crests,hatted],[shader.tresses,haired]])if(here.some(on))g.draw(one,params.stand,params,n,6)
+    }
+    params.first+=n
+   });
    if(far&&high)g.draw(far.flights,params.stand,{...params,mode:2},flySlots);
    gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);
   }
@@ -1135,13 +1160,13 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
     if(ascent.since<cutIn){
      const {from,mid,tall,lean}=bandAt(ascent.since);
      params.closeup??=g.target(768,3*768>>3);
-     params.shown2=portray(going,params.closeup,x,y-.6*r*short/scene.h,2.3*r);
+     params.shown2=portray(going,params.closeup,x,y-.6*r*short/scene.h,2.3*r,wearsOf(pieces[going]));
      params.band=[from,mid,tall,lean];params.beat=ascent.since;
      g.draw(far.cutin,to,params,1)
     }
     // Its picture is taken once, as it begins to go.
     if(since>0&&params.leaving?.id!==ascent.id){
-     params.portrait??=g.target(portraitSide,portraitSide);portray(going,params.portrait,x,y,3.8*r);
+     params.portrait??=g.target(portraitSide,portraitSide);portray(going,params.portrait,x,y,3.8*r,wearsOf(pieces[going]));
      params.leaving=Object.assign([2*x-1,1-2*y,2*r*short/scene.h,since],{id:ascent.id,from:now-1000*since})
     }
     if(params.leaving?.id===ascent.id)params.whither=[2*x-1,1-2*y]
@@ -1158,7 +1183,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   // The eye opens a little in the dark.
   frame.present((1.1+.2*(light.night?1-sky.skylight:0))*light.brightness,light.sparkle,params.half1!==0,params.veil,over1,...high&&params.deck?[far.clouded,params.deck,params.stand]:[]);
   meter.end();
-  return g.lacked()
+  return g.lacked().filter(one=>!one.lost).map(ask).length>0
  }
  // What lies under a spot of the canvas, for whoever asks: the pieces are drawn
  // once more, a few pixels of them, and each says where on it that is. The
@@ -1172,7 +1197,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
    const part=Math.round(4*(code-of)),id=due.ids[of-1],kind=due.kinds[of-1];
    due.done(of>0&&id!==undefined?{id,across,up,part:kind in partsOf?part:0,turn:uprightTurn(seatOf(across,up),...same)}:null);due=null
   }
-  if(!asks.length||lack(pieces,true).length)return;
+  if(!asks.length||!tells(pieces))return;
   const ask=asks.shift();
   if(!peep){
    peep={...g.target(wide1,wide1,'RGBA16F'),buffer:gl.createBuffer(),data:new Float32Array(4*wide1*wide1)}
@@ -1209,11 +1234,12 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  }
  // One bird by itself, so wide a share of the shorter side about a spot. Leaves
  // which part of the target that took.
- function portray(seat,to,x,y,share){
+ function portray(seat,to,x,y,share,wears){
   let first=0;while(row(16)[4*first]!==seat)first++;
   const side=share*Math.min(scene.w,scene.h),most=gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0],by=Math.min(to.w/side,.9*most/scene.w,.9*most/scene.h),w=side*by,h=w*to.h/to.w;
   gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);
-  g.draw(far.titans,{fb:to.fb,x:Math.round(w/2-x*scene.w*by),y:Math.round(h/2-(1-y)*scene.h*by),w:Math.round(scene.w*by),h:Math.round(scene.h*by)},{...params,first},1,30);
+  const one=fitting(titans,wears);
+  if(one)g.draw(one,{fb:to.fb,x:Math.round(w/2-x*scene.w*by),y:Math.round(h/2-(1-y)*scene.h*by),w:Math.round(scene.w*by),h:Math.round(scene.h*by)},{...params,first},1,30);
   return [w/to.w,h/to.h]
  }
  // Where a piece stands on screen, in shares of the canvas, and its radius
@@ -1225,21 +1251,38 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   const [x,y,z,r]=params.sphere.subarray(k,k+4),w=1-(s*y+c*z)*inv;
   return [.5+.5*x*scale/(bx*w),.5-.5*((z*s-y*c)*scale/(by*w)+s*inv*by*.9),.5*r*scale/w]
  }
- // Every program draws once in each of the ways it will: onto what, and laid
- // over what is there how. Then whose it is, if only one sort of piece needs it.
- let left=[],mine=()=>false;const also=new Set();
+ // Every program that is asked for draws once in each of the ways it will: onto
+ // what, and laid over what is there how. Until then g.draw leaves it out.
+ let left=[],later=[],needed,whole=false;const asked1=new Set(),melting=new Map();
+ function ask(one){if(!asked1.has(one)){asked1.add(one);g.ready([one]).catch(()=>{})}return g.fit(one)}
+ // The one of a set that shows all a piece wears. While that is not ready, one
+ // that shows less, or nothing.
+ function fitting(set,wears){
+  const more=set.slice(wears).find(g.fit);
+  if(!more)ask(set[wears]);
+  return more??set.slice(0,wears).reverse().find(g.fit)
+ }
+ // Whether all these pieces can say what lies under a spot.
+ function tells(pieces){
+  const sets=new Set(pieces.map(p=>kinds[sorts[p.kind]]));
+  if(sets.has(kinds[17]))sets.add(titans);
+  if(sets.has(kinds[4]))sets.add(locks).add(hats);
+  if(pieces.some(p=>furIn(mixOf(p))))sets.add(shader.pelted);
+  if(pieces.some((_,i)=>lead[4*i+3]<0))sets.add(shader.ice);
+  return [...sets].map(set=>thin.get(set)).filter(one=>!one.lost).map(ask).every(Boolean)
+ }
  function rehearsal(){
   const {ONE,SRC_ALPHA,ONE_MINUS_SRC_ALPHA,CONSTANT_ALPHA,ONE_MINUS_CONSTANT_ALPHA}=gl;
   const clear=[SRC_ALPHA,ONE_MINUS_SRC_ALPHA],over=[ONE,ONE_MINUS_SRC_ALPHA],light=[ONE,ONE],part=[CONSTANT_ALPHA,ONE_MINUS_CONSTANT_ALPHA],two=[true,true,false,false];
   const view=g.target(4,4,'R11F_G11F_B10F',true),grid=g.target(4,4),plain=g.target(4,4,'RGBA8'),pair=g.layers(2,4,4),trio=g.layers(3,4,4),timber=g.layers(2,4,4,'RGBA8'),deep=g.target(4,4,'RGBA16F',true),pool=g.target(4,4,'R11F_G11F_B10F');
   // Nothing may read what it draws on.
   gl.bindTexture(gl.TEXTURE_2D,null);
-  const {locks,hats,snowfall,shards,drifting,iron,suds,bubble,stray,rays,wisp,rockets,rainbow,contact,crests,girths,stand,tresses,ice,pelted,heap,trace,mist,volume,carry}=shader,{boats,terrain,nation,clouds,clouded,brew,vapors,gloom,flights,titans,kindle,flames,dust,cutin,stoke,fuel,fires,jets,spatter,puff,plumes,crumbs1,leach,burst1}=distant;
+  const {snowfall,shards,drifting,iron,suds,bubble,stray,rays,wisp,rockets,rainbow,contact,crests,girths,stand,tresses,heap,trace,mist,volume,carry}=shader,{boats,terrain,nation,clouds,clouded,brew,vapors,gloom,flights,kindle,flames,dust,cutin,stoke,fuel,fires,jets,spatter,puff,plumes,crumbs1,leach,burst1}=distant;
   const {cards,strand,timbered,lagoon,frost,water,shore,core,under,land,seep,ground,swirl,rim,glow,skin,medium,bleed,mirror}=shader;
   left=[
    [trio[0],null,[cards]],[pair[0],null,[strand]],[timber[0],null,[timbered]],[pool,null,[lagoon]],[pool,clear,[frost]],[deep,null,[core,under]],
-   [view,null,[water,core]],[view,clear,[shore]],[plain,null,[after.finish]],
-   [grid,null,[...Object.values(programs),after.glisten,after.star,land,seep,ground,swirl,rim,glow,skin,medium]],[grid,light,[bleed]],[grid,over,[mirror]],[grid,part,[glow]],
+   [view,null,[water,core]],[view,clear,[shore,shader.pearl]],[plain,null,[after.finish]],
+   [grid,null,[shader.integrate,...Object.values(programs),after.glisten,after.star,land,seep,ground,swirl,rim,glow,skin,medium]],[grid,light,[bleed]],[grid,over,[mirror]],[grid,part,[glow]],
    [grid,over,[stand,flights],,gl.MAX],
    [view,over,[bubble,stray,rays,boats,flights,fires,jets,spatter,plumes,crumbs1,burst1]],
    [view,light,[wisp,rockets,flames]],[view,clear,[snowfall,shards,drifting,iron,suds]],
@@ -1247,48 +1290,52 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
    [grid,null,[heap,trace,mist,volume,carry,terrain,clouds,brew,vapors,kindle,stoke,puff]],
    [pair[0],part,[nation]],
    [plain,null,[clouded,cutin]],[plain,light,[dust]],[null,null,[after.enlarge,after.smooth]]
-  ].flatMap(([to,blend,list,...how])=>list.filter(Boolean).map(one=>({all:true,draw:[one,to,blend,...how]})));
-  const own=(sort,one,...how)=>left.push({sort,draw:[one,...how]});
-  kinds.forEach((one,i)=>{own(i,one,view,clear);if(outlined.has(i))own(i,thin.get(one),grid,over,two)});
-  own(-1,pelted,view,clear);own(14,ice,view,clear);
-  own(17,titans,view,clear);own(17,thin.get(titans),grid,over,two);own(17,titans,grid);
-  for(const one of [locks,hats])own(4,one,view,clear);
-  for(const one of [crests,tresses])own(4,one,grid,over,null,gl.MAX);
-  own(4,girths,grid,over,two,gl.MAX);
-  // For telling what lies under a spot, once somebody asks.
-  for(const [i,one] of [...kinds.entries(),[17,titans],[4,locks],[4,hats]])left.push({sort:i,picks:true,draw:[thin.get(one),grid]});
-  const due=likely.map(kind=>sorts[kind]),rank=({all,sort,picks})=>all?-1:picks?99:due.includes(sort)?due.indexOf(sort):due.length+(sort<0);
-  left.sort((a,b)=>rank(a)-rank(b))
+  ].flatMap(([to,blend,list,...how])=>list.filter(Boolean).map(one=>[one,to,blend,...how]));
+  needed=new Set(left.map(([one])=>one));
+  const own=(set,...how)=>set.forEach(one=>left.push([one,...how]));
+  for(const set of [...kinds,titans,locks,hats,[shader.pelted],[shader.ice]])own(set,view,clear);
+  own(titans,grid);
+  for(const one of [crests,tresses])own([one],grid,over,null,gl.MAX);
+  own([girths],grid,over,two,gl.MAX);
+  // For its outline, or else for telling what lies under a spot.
+  for(const [set,one] of thin)if(set===titans||outlined.has(kinds.indexOf(set)))own([one],grid,over,two);else own([one],grid);
+  for(const [one] of left)one.due++;
+  // What a bowl may do without at first, in the order it follows.
+  later=[clouds,clouded,gloom,vapors,brew,boats,shards,snowfall,drifting,rays,jets,spatter,burst1,crumbs1,leach,puff,plumes,stoke,fuel,fires,heap,trace,suds,bubble,frost,iron,rockets,kindle,flames,cutin,dust,after.enlarge];
+  return [...needed].filter(one=>!later.includes(one))
  }
- // Some of those that remain, once the ones before are drawn: a single one of
- // the pieces, or several of the rest, which are light. Tells if there were any.
- function rehearse(which){
-  if(!g.idle())return true;
-  const some=left.filter(one=>one.draw[0].uniforms&&which(one)),now=some[0]?.all?some.filter(one=>one.all).slice(0,8):some.slice(0,1);
-  if(!now.length)return false;
-  for(const one of now)g.warm(...one.draw);
-  left=left.filter(one=>!now.includes(one));g.mark();return true
+ // Each step holds up the whole browser for a moment, not only this page.
+ async function rehearse(){
+  while(left.length&&!gl.isContextLost()){
+   const how=pace();let rest=30;
+   if(!g.idle())rest=4;
+   else{
+    // What belongs to no piece is light: several go together while one waits.
+    const able=left.filter(([one])=>asked1.has(one)&&one.uniforms),next=able.slice(0,how==='full'&&able.slice(0,4).every(([one])=>needed.has(one))?4:1),began=performance.now();
+    if(next.length){
+     for(const step of next){g.warm(...step);step[0].due--}
+     left=left.filter(step=>!next.includes(step));g.mark();rest=4;
+     if(how==='gentle'){while(!g.idle())await new Promise(resolve=>setTimeout(resolve,4));rest=Math.min(400,performance.now()-began)}
+    }else if((how==='gentle'||how==='seen')&&whole&&!left.some(([one])=>asked1.has(one)&&!one.lost)){
+     const one=later.find(one=>!asked1.has(one));
+     if(one){ask(one);rest=how==='seen'?300:4}
+    }
+   }
+   await new Promise(resolve=>setTimeout(resolve,rest))
+  }
  }
- // What these pieces still need before they are drawn, or picked: it comes next.
- function lack(pieces,picks){
-  mine=one=>one.all||!!one.picks===picks&&pieces.some(p=>sorts[p.kind]===one.sort);
-  const rest=left.filter(one=>mine(one)&&!one.draw[0].lost);
-  if(rest.length)g.ready(rest.map(one=>one.draw[0])).catch(()=>{});
-  return rest
- }
- // Whether a kind can be drawn without a pause. If not yet, it comes next.
- function readies(kind){
-  const sort=sorts[kind],rest=left.filter(one=>one.sort===sort&&!one.picks&&!one.draw[0].lost);
-  if(rest.length&&!also.has(sort)){also.add(sort);g.ready(rest.map(one=>one.draw[0])).catch(()=>{})}
-  return !rest.length
- }
- // Each holds the browser up for a moment, so what this bowl can do without
- // waits until nobody looks.
+ // Whether a kind can be drawn as it is, with as much on it. If not yet, that
+ // comes next.
+ const readies=(kind,wears=1,furred=false)=>[kinds[sorts[kind]][wears],...furred?[shader.pelted]:[]].map(one=>one.lost||ask(one)).every(Boolean);
+ // What pieces need, as far as they tell before they are drawn.
+ const dealt1=list=>new Set(list.flatMap(({kind,wears})=>{const sort=sorts[kind];return [kinds[sort][wears],...outlined.has(sort)?[thin.get(kinds[sort])]:[],...sort===4?[shader.girths]:[]]}));
+ let guessed=null;
  async function reach(){
-  rehearsal();
-  (async()=>{while(left.length&&!gl.isContextLost()){const busy=rehearse(one=>unwatched()||mine(one)||!one.picks&&also.has(one.sort));await new Promise(resolve=>setTimeout(resolve,busy?3:30))}})();
-  g.order(left.map(one=>one.draw[0]));
-  await g.ready(left.filter(one=>one.all).map(one=>one.draw[0]));far=distant;nextDraw=0
+  const first=rehearsal();far=distant;
+  first.forEach(one=>asked1.add(one));
+  guessed=dealt1(likely);guessed.forEach(ask);
+  rehearse();
+  await g.ready(first);nextDraw=0
  }
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
@@ -1307,19 +1354,30 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  // whether all that these pieces need is rehearsed and the frame before is
  // drawn. steady, after each frame: whether several in a row were in time, or
  // it has tried for long. It waits a while for pictures, but not for ever.
- let whole=false,since,sent,shownBy,inTime=0,most=0;
+ let since,sent,shownBy,inTime=0,most=0;
  Promise.all([reached,Promise.race([pictured,new Promise(done=>setTimeout(done,3000))])]).then(()=>whole=true);
  const opening={full:0,
   free(now,pieces){
-   const rest=lack(pieces,false);
-   opening.full=1-rest.length/(most=Math.max(most,rest.length,1));
-   if(rest.length||!whole||shownBy&&!shownBy())return false;
+   if(guessed){
+    // Now it is known. What was guessed wrong is dropped, unless it is built.
+    const most1=new Map();for(const p of pieces)most1.set(sorts[p.kind],{kind:p.kind,wears:Math.max(wearsOf(p),most1.get(sorts[p.kind])?.wears??0)});
+    const needed=dealt1([...most1.values()]);
+    for(const one of guessed)if(!needed.has(one)&&g.drop(one))asked1.delete(one);
+    needed.forEach(ask);guessed=null
+   }
+   const rest=left.filter(([one])=>asked1.has(one)&&!one.lost).length;
+   most=Math.max(most,rest,1);opening.full=Math.max(opening.full,1-rest/most);
+   if(rest||!whole||shownBy&&!shownBy())return false;
    if(shownBy)inTime=now-sent<40?inTime+1:0;
    return true
   },
   steady(now){since??=now;sent=now;shownBy=g.mark();return inTime>=4||now-since>2500}
  };
- return {render,locate,turned,dressed,opening,readies,
+ // Once all that was asked for so far can be drawn.
+ async function settle(){while(left.some(([one])=>asked1.has(one)&&!one.lost))await new Promise(resolve=>setTimeout(resolve,8))}
+ return {render,locate,turned,dressed,opening,readies,settle,
+  // Whether a kind can be drawn already.
+  fit:kind=>g.fit(kinds[sorts[kind]][0]),
   spot:(x,y)=>new Promise(done=>asks.push({x,y,done})),
   touch(...args){fluid?.touch(...args)},
   get camera(){return params.camera},

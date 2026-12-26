@@ -54,6 +54,8 @@ function place(t){
 }
 let view,index=0;
 async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed;await made.ready();
+ // Each frame asks for what it lacks.
+ for(let k=0;k<4;k++){frame('auto');await view.settle?.()}
  const g=plainGL(gl);
  filler={g,pass:g.pass(`void main(){float x=uv.x;for(int i=0;i<400;i++)x=sin(x*1.7+uv.y);color=vec4(x);}`),dest:g.target(1024,1024,'RGBA8')};
  await g.ready()

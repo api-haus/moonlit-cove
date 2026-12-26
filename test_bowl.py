@@ -138,6 +138,9 @@ def desktop(b,url):
         p.mouse.up();p.wait_for_timeout(120);did=p.evaluate(look);p.keyboard.press('Control+z');p.wait_for_timeout(250);return did,p.evaluate(look)==plain
     for name,ms,worked in [('freeze',300,lambda v:v[1][1]==1),('grow',500,lambda v:v[1][0]>.135),('shrink',500,lambda v:v[1][0]<.125),('mutate',300,lambda v:v[1][2]!=plain[1][2]),('split',250,lambda v:v[0]>plain[0]),('dry',250,lambda v:v[1][1]==-2),('suck',900,lambda v:v[0]<plain[0])]:
         did,undone=hold(name,ms,worked);check(name+' ray works and is one step back',worked(did) and undone,(did,undone))
+    # Where a small one lies over an older, larger one, a ray takes the one it points at.
+    took=p.evaluate("""async()=>{const two=[{id:1,kind:0,r:.4,x:.2},{id:2,kind:0,r:.1,x:0}],took=[],own={...toys,all:()=>[1,2],get:id=>two[id-1],where:id=>[two[id-1].x,0],change:ids=>took.push(...ids)};
+     const {grow}=createGadgets({toys:own,water:{...water,beam(){},stir(){}},tell(){},anyKind:()=>0,widen(){},fire:sandbox.fire,upgrades:{work(){}}});grow.down({x:.02,y:0});await new Promise(r=>setTimeout(r,200));grow.stop();return [...new Set(took)]}""");check('a ray takes what it points at',took==[2],took)
     # Grown as large as can be, it goes on by zooming out and shrinking the rest.
     p.evaluate("()=>{controls.set('scale',0);window.vast=toys.add([{kind:7,x:-.3,y:0,r:.47,ice:-1},{kind:11,x:.6,y:.2,r:.13,ice:-1}])}");p.wait_for_timeout(500)
     sizes="[world.scale,...vast.map(id=>toys.get(id).r)]";before=p.evaluate(sizes);p.click('.kit [data-tool=grow]');x,y=p.evaluate("water.locate(vast[0]).slice(0,2)")

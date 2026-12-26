@@ -184,6 +184,9 @@ const mingling=`
  // A layer that has been through so many merges, as one of who stayed or of
  // who was taken in: how much of it is here, and where that was.
  float since(inout vec3 L,int many,bool borne,float px){
+#ifdef PLAIN
+  return 1.;
+#else
   int node=int(mixed.w)-1;
   float keep=1.,w=.012+min(.03,2.*px),free=hooded(L);L=normalize(L);
   for(int i=0;i<many&&node>=0;i++){
@@ -194,6 +197,7 @@ const mingling=`
    node=int(what.w)-1;
   }
   return keep;
+#endif
  }`;
 // The mixes in the bowl, each on a row of its own, and their fluids.
 function createMingler(gl,g,shader,table,across,first){

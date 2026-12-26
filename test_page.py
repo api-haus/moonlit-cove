@@ -137,7 +137,7 @@ with sync_playwright() as pw:
     p.click('text=End playback')
     p.wait_for_function("mode==='idle' && panel.hidden")
     assert not errors,errors
-    # Nothing is drawn with for the first time once the bowl shows.
+    # Once the bowl shows, what it can do without follows, one at a time.
     p=b.new_page(viewport=dict(width=1280,height=790))
     p.add_init_script('''{const fresh=new Set(),late=window.lateOnes=[],P=WebGL2RenderingContext.prototype,{linkProgram,useProgram}=P;
      P.linkProgram=function(one){fresh.add(one);return linkProgram.call(this,one)};
@@ -146,7 +146,18 @@ with sync_playwright() as pw:
     p.click('#action')
     p.wait_for_function("document.body.classList.contains('lagoon')",timeout=60000)
     p.wait_for_timeout(2500)
-    assert p.evaluate("lateOnes.length")==0,p.evaluate("lateOnes")
+    late=p.evaluate("lateOnes")
+    assert all(b-a>200 for a,b in zip(late,late[1:])),late
     assert p.evaluate("+getComputedStyle(id('wait')).getPropertyValue('--full')")==1
-    print('Everything the bowl draws with was ready before it showed.')
+    # A piece whose program is not ready yet shows as a pearl, never as a hole.
+    p.evaluate("()=>{controls.set('sky','day',true);toys.drop(toys.all())}")
+    for kind in p.evaluate("beadKinds.map((_,kind)=>kind).filter(kind=>![...toys.all()].length&&!scene.fit(kind))")[:4]:
+        p.evaluate("kind=>{toys.drop(toys.all());window.big=toys.add([{kind,x:0,y:0,r:.4,still:1,ice:-2,mix:0,layers:[],scheme:-2,tint:'#ffffff'}])[0]}",kind)
+        p.wait_for_function("water.locate(big)")
+        darkest=p.evaluate('''()=>new Promise(done=>{let n=0,least=255;const look=()=>{
+         const [x,y,r]=water.locate(big),by=lagoon.width/innerWidth,small=document.createElement('canvas'),to=small.getContext('2d');small.width=small.height=1;
+         to.drawImage(lagoon,(x-.3*r)*by,(y-.3*r)*by,.6*r*by,.6*r*by,0,0,1,1);least=Math.min(least,Math.max(...to.getImageData(0,0,1,1).data.slice(0,3)));
+         ++n<20?requestAnimationFrame(look):done(least)};requestAnimationFrame(look)})''')
+        assert darkest>25,(kind,darkest)
+    print('All the first bowl needs was ready before it showed. The rest followed in turn, with no holes.')
     b.close()

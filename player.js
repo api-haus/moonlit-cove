@@ -324,8 +324,8 @@ const water={
  // Who is on the run, as [id, x, y, way]. See beadDash.
  dash(dash){if(dash.length)send({dash})},
  beam(spot){scene?.beam(spot)},
- // Whether a kind can be drawn without a pause.
- ready:kind=>scene?.readies(kind)??true,
+ // Whether a kind can be drawn as it is, see readies.
+ ready:(...what)=>scene?.readies(...what)??true,
  shake(){scene?.wake();send({shake:1.3})},
  // What the canvas shows around a spot, right after it was drawn.
  picture([x,y,r]){
@@ -427,19 +427,19 @@ function lost(error){
  report('The bowl cannot be drawn right now. The sound keeps playing.')
 }
 // The kinds the next bowl is made of: those of the one that was left, or else
-// wood, beads and what the season brings, the commonest first.
+// wood, beads and what the season is likely to bring.
 function likely(){
  const left=recall()?.pieces;
- if(left)return left.map(p=>p.kind);
+ if(left)return left.map(p=>({kind:p.kind,wears:wearsOf(p)}));
  const felt=season(),many=new Map();
  for(let look=0;look<997;look++){const name=guise(look,felt);if(name)many.set(name,(many.get(name)??0)+1)}
  const kindOf=name=>beadKinds.findIndex(k=>k.name===name);
- return ['Maple','Jade',...[...many].sort((a,b)=>b[1]-a[1]).map(([name])=>name),'Marble','Diamond'].map(kindOf)
+ return ['Maple','Jade','Glow','Slime','Marble',...[...many].filter(([,n])=>n>30).sort((a,b)=>b[1]-a[1]).map(([name])=>name)].map(name=>({kind:kindOf(name),wears:1}))
 }
 const waiting=document.getElementById('wait');
 function prepareScene(){
  if(scene||preparing)return;
- const request=preparing=createBowlView(lagoon,{likely:likely(),unwatched:()=>mode==='idle'||document.hidden||document.body.classList.contains('dark')});
+ const request=preparing=createBowlView(lagoon,{likely:likely(),pace:()=>document.hidden||document.body.classList.contains('dark')?'still':mode==='idle'?'gentle':document.body.classList.contains('opening')?'full':'seen'});
  request.then(ready=>{
   if(preparing!==request)return;
   preparing=null;report('');
@@ -472,9 +472,8 @@ function drawBowl(now){
   }
   const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,upgrades:sandbox.upgrades,fed:grownBy,gone:ascended1().length});
   if(!calm.matches)ascent.follow();
-  const show=()=>{scene?.wake();wakeBowl()};
   // It is shown once it is whole and runs smoothly.
-  if(unseen&&lacks){lacks.then(show,lost);return}
+  if(unseen&&lacks){scene.wake();wakeBowl();return}
   if(unseen&&!scene.opening.steady(now)){wakeBowl();return}
   sandbox.follow();
   document.body.classList.remove('opening');

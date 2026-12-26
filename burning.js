@@ -35,6 +35,9 @@ const charring=embers+`
   return texture(grain,L.yz*k+.13)*w.x+texture(grain,L.zx*k+.57)*w.y+texture(grain,L.xy*k+.31)*w.z;
  }
  vec3 charred(vec3 c,vec3 n){
+#ifdef PLAIN
+  return c;
+#else
   vec4 fire=texelFetch(pieces,ivec2(bead,${burnRow}),0);
   if(fire.y<=0.)return c;
   vec3 m=n.x*U+n.y*V+n.z*cross(U,V),L=dot(spotted,spotted)>0.?normalize(spotted):n.x*Lu+n.y*Lv+n.z*cross(Lu,Lv);
@@ -74,6 +77,7 @@ const charring=embers+`
   whole*=smoothstep(-.02,.06,left1);
   c+=embered(heat*smoothstep(.14,.0,left1)*step(.8,fire.z));
   return c;
+#endif
  }
 `;
 function fireShaders(g,{common,lighting}){

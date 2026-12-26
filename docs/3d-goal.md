@@ -200,7 +200,7 @@ On the Deck at 1280 × 800 smoothing takes 0.18 ms, and the whole frame went fro
 - **Far water** fades from the bed to the deep between 1.5 and 5. Past 5 the bed, its shafts of light and the mist are not drawn. **Clouds** start at 6: two sheets at a third of the resolution, every other frame, folded in by a **Finish** of its own. Pieces that stand higher rise out of them, by the height map the suds use. **Boats** keep their true length and steer round the pieces. Past 17 the horizon closes in on the rim, with stars beyond it. These programs are compiled after the first picture.
 - **Fluorescent marks** are chosen by the bowl seed: seven sites per piece, seven shapes, five dyes. About one marked piece in four has them cut in instead: a faceted wall that glows from its foot, down to a floor that keeps the skin. The gel has thickness and slope. A key lamp and a circling tube light it through a moving film of water, and its glow feeds the cascades. By day the marks are nearly plain paint.
 - [Frame](../bowl-frame.js) turns the scene into the picture. **Glisten and star** draw diagonal rainbow crosses from what exceeds the display range. **Finish** applies the grade, a hue-preserving highlight roll-off, sRGB encoding and half a step of noise. Output is SDR. There is no temporal pass: it left ghosts behind moving pieces.
-- **Start**: [`bowl-gl.js`](../bowl-gl.js) builds programs in four lanes from the title page on. A fence tells when the driver is done, so nothing blocks the page. What a frame lacks is skipped and goes first, and the first picture waits until nothing lacks. Tray pictures are one file, made by [`faces.py`](../faces.py).
+- **Start**: [`bowl-gl.js`](../bowl-gl.js) builds the programs somebody asks for, from the title page on. A fence tells when the driver is done, so nothing blocks the page. What a frame lacks is skipped and goes first, and the first picture waits until nothing lacks. See [Arriving without a loading screen](#arriving-without-a-loading-screen). Tray pictures are one file, made by [`faces.py`](../faces.py).
 - **Waves** count every rate per thirtieth of a second, so they run the same at any step and in slowed time. The waves run on ticks of one length, 0.4 of a cell, and the picture glides between them: ticks that changed length with the frames fed waves one cell long until they covered the water. A moving piece presses the water along its whole path.
 - **Lean**: soap, gifts, fluff and upright pieces follow a slow average of the water's slope, held in `lean`. Ripples do not rock them.
 - [Surface flow](../flip.js) uses particles and a staggered grid, seven pressure iterations, 91% FLIP velocity transfer and a damped height field. The renderer combines the surface and acoustic heave, bounded to 0.025 bowl radii of vertical displacement. Motion and sound continue at their original cadence when visual quality changes.
@@ -286,16 +286,39 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 
 ## Arriving without a loading screen
 
-Every shader is sent as soon as the page opens. A driver finishes a shader the first time it draws, once for each kind of target and blending, so each draws a single pixel in every state it will be used in.
+A shader costs time twice: the driver builds it, and finishes it the first time it draws, once for each kind of target and blending. So only shaders that somebody asks for are built, and each draws a single pixel in every state it will be used in before it is needed.
 
-| Step | When | What |
+| Pace | When | What |
 | --- | --- | --- |
-| Build | title page | three programs at a time, in the order below |
-| Rehearse | title page, dark screen | one step at a time: SCENE and TOOLS, kinds left in the saved bowl or likely in this season, other kinds, PICKING |
-| Open | after **Play** | what these pieces still lack, shown by six drops that fill up |
-| Show | then | after four frames in time, or 2.5 s |
+| `gentle` | title page | one program at a time, resting as long as each one took: SCENE, then the pieces of the saved bowl or the likeliest of this season, then the rest |
+| `full` | after **Play** | three programs at a time, only what the real bowl lacks; wrong guesses are dropped. Six drops fill up |
+| `seen` | bowl shows | one leftover step every 300 ms |
+| `still` | resting | only what a piece asks for |
 
-What this bowl does without waits until nobody is watching. `test_page.py` checks that nothing is drawn with for the first time once the bowl shows. `test_switch.py` holds back the grain worker and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
+The bowl shows after four frames in time, or 2.5 s.
+
+Each piece shader has three builds. A piece takes the least one that can draw it:
+
+| Build | Leaves out | For |
+| --- | --- | --- |
+| `PLAIN` + `BARE` | layers, mixing, burning | a piece as it comes |
+| `PLAIN` | mixing, burning | stickers and flags |
+| whole | nothing | merged or burnt pieces |
+
+A piece whose shader is not ready is drawn as a PEARL in its own colour and melts into its real look over 600 ms.
+
+On a MacBook with an empty cache, before and after:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Title page, processor time in the graphics driver | 29.4 s | 9.4 s |
+| Title page, most cores busy at once | 6.3 | 0.9 |
+| Title page, time lost in a page beside it | 10.0 s | 1.4 s |
+| **Play** at once, time lost in a page beside it | 4.2 s | 1.9 s |
+| **Play** at once, until the bowl shows | 6.4 s | 4.9 s |
+| Longest frame after it shows | | 23 ms |
+
+`test_page.py` checks that all the first bowl needs was ready before it showed, that later shaders come at least 200 ms apart, and that no piece leaves a dark hole. `test_switch.py` holds back the grain worker and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
 
 ## Physical phone verification remaining
 
