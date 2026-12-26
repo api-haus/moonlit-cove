@@ -313,7 +313,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  if(!gl||gl.isContextLost())throw Error('WebGL2 unavailable');
  const g=bowlGL(gl,unwatched),shader=bowlShaders(g),programs=radiancePrograms(g),after=framePrograms(g),frame=createFrame(g,after),meter=createMeter(gl,1100000);
  // What is far, rare or a bird is built along with the rest.
- const distant=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter','puff','plumes','crumbs1','leach'].map(name=>[name,(shader[name]||after[name])()]));
+ const distant=Object.fromEntries(['boats','terrain','nation','clouds','clouded','brew','vapors','gloom','flights','birds1','titans','kindle','flames','dust','cutin','stoke','fuel','fires','jets','spatter','puff','plumes','crumbs1','leach','burst1'].map(name=>[name,(shader[name]||after[name])()]));
  // One for each of sorts.
  const kinds=[shader.wood,shader.beads,shader.marbles,shader.gems,shader.slimes,shader.soaps,shader.glows,shader.gifts,shader.ornaments,shader.pumpkins,shader.eggs,shader.tombs,shader.idols,shader.drinks,shader.specimens,shader.fluffs,shader.bombs,distant.birds1];
  const thin=new Map([...kinds,distant.titans,shader.pelted,shader.locks,shader.hats,shader.ice].map(one=>[one,g.felt(one)]));
@@ -375,7 +375,9 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  const lean=memory.hold(2),tumble=bowlTumble(memory,params.spin,lean),lap=bowlRims(memory,row(6,2),row(8,2),row(10,2));
  const rise=memory.hold(1),shown=memory.hold(5),swept=memory.hold(5),sway=memory.hold(38),charge=memory.hold(1),course=memory.hold(4),lead=row(26);
  // The last of them is what a tool in the hand throws on the water.
- const wisps=5;params.wisps=new Float32Array(4*wisps+4);params.wispHues=new Float32Array(3*wisps+3);
+ const wisps=5,flashes=3;params.wisps=new Float32Array(4*(wisps+1+flashes));params.wispHues=new Float32Array(3*(wisps+1+flashes));
+ for(const name of ['burstAt','burstTo','burstHue'])params[name]=new Float32Array(4*mostBursts);
+ params.bursts=g.sheet(new Uint8Array(1),1,1);let bursting=0;
  params.ray=[0,0,0,0];params.rayHue=[0,0,0];let aimed=null;
  const fleet=createFleet(20);params.fleet=fleet.at;params.crews=fleet.crews;
  const flights=createFlights(),meals=row(27),laid2=row(28);Object.assign(params,{flight:flights.at,bearing:flights.bearing,quirk:flights.quirk,larder:g.target(flySlots*flyCell,flyCell)});
@@ -500,7 +502,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  // bounds they were in when the poses were taken.
  // light: how the page wants it lit, see controls.js.
  // Gives a promise if something was not built yet, for when it is.
- function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,fed,gone=0}={}){
+ function render(now,{ids,pieces,poses:taken,surface,naps,bounds:within},session,light,{still,grabbed,strike,orbit,ascent,fire,upgrades,fed,gone=0}={}){
   const quality=light.quality,slow=quality==='battery',maxTier=slow?1:quality==='high'?3:2;
   const interval=1000/(still?15:slow||tier===0?30:60);
   if(now<nextDraw-1&&lastDraw!==undefined)return;
@@ -566,6 +568,15 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   params.gust=[wind[0],wind[1],0,wind[2]];params.apart=wind[3];params.breath=rayWinds[ray[3]][4];params.plume=rayPlumes[ray[3]];
   params.wisps.set([ray[0],ray[1],.2,.05],4*wisps);
   for(let c=0;c<3;c++)params.wispHues[3*wisps+c]=1.3*ray[2]*params.rayHue[c];
+  // What a tool turns into something else, and the light of that.
+  const works=far&&upgrades?.scene(now),laid3=works?layBursts(works,now,{params,still,spot(id){const i=ids.indexOf(id);return i<0?null:[taken[5*i],taken[5*i+1],sphere[4*i+2],taken[5*i+2]]}}):null;
+  bursting=laid3?.count??0;
+  const brightest=(laid3?.lights??[]).sort((a,b)=>b[3]-a[3]);
+  for(let i=0;i<flashes;i++){
+   const [x,y,hue,much]=brightest[i]??[0,0,[0,0,0],0],k=wisps+1+i;
+   params.wisps.set([x,y,.2,.05],4*k);
+   for(let c=0;c<3;c++)params.wispHues[3*k+c]=1.2*much*hue[c]
+  }
   const under1=(x,y,mode,wide)=>ray[3]===mode&&ray[2]>.3&&Math.hypot(x-ray[0],y-ray[1])<wide;
   if(aimed&&ray[3]>5&&ray[3]<9)foam?.thin(ray[0],ray[1],.42,Math.min(1,(ray[3]===7?5:2.5)*dt1));
   // Lamps on the rim burn low by day. Snow lies deeper as the hours pass.
@@ -1113,6 +1124,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   if(dusk||decked.sparks)g.draw(shader.wisp,scene,params,wisps);
   if(strewn){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.crumbs1,scene,params,strewn);gl.blendFunc(gl.ONE,gl.ONE)}
   if(ray[2]>.01){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(shader.rays,scene,params,1);if(far&&rayBits[ray[3]]){g.draw(far.spatter,scene,params,rayBits[ray[3]]);g.draw(far.jets,scene,params,1,216)}gl.blendFunc(gl.ONE,gl.ONE)}
+  if(bursting){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);g.draw(far.burst1,scene,params,bursting);gl.blendFunc(gl.ONE,gl.ONE)}
   if(decked.sparks&&params.zoom<5)g.draw(shader.rockets,scene,params,320);
   gl.disable(gl.BLEND);
   // Over everything, clouds too: the cut-in, and the dust.
@@ -1214,21 +1226,21 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
  }
  // Every program draws once in each of the ways it will: onto what, and laid
  // over what is there how. Then whose it is, if only one sort of piece needs it.
- let left=[],mine=()=>false;
+ let left=[],mine=()=>false;const also=new Set();
  function rehearsal(){
   const {ONE,SRC_ALPHA,ONE_MINUS_SRC_ALPHA,CONSTANT_ALPHA,ONE_MINUS_CONSTANT_ALPHA}=gl;
   const clear=[SRC_ALPHA,ONE_MINUS_SRC_ALPHA],over=[ONE,ONE_MINUS_SRC_ALPHA],light=[ONE,ONE],part=[CONSTANT_ALPHA,ONE_MINUS_CONSTANT_ALPHA],two=[true,true,false,false];
   const view=g.target(4,4,'R11F_G11F_B10F',true),grid=g.target(4,4),plain=g.target(4,4,'RGBA8'),pair=g.layers(2,4,4),trio=g.layers(3,4,4),timber=g.layers(2,4,4,'RGBA8'),deep=g.target(4,4,'RGBA16F',true),pool=g.target(4,4,'R11F_G11F_B10F');
   // Nothing may read what it draws on.
   gl.bindTexture(gl.TEXTURE_2D,null);
-  const {locks,hats,snowfall,shards,drifting,iron,suds,bubble,stray,rays,wisp,rockets,rainbow,contact,crests,girths,stand,tresses,ice,pelted,heap,trace,mist,volume,carry}=shader,{boats,terrain,nation,clouds,clouded,brew,vapors,gloom,flights,titans,kindle,flames,dust,cutin,stoke,fuel,fires,jets,spatter,puff,plumes,crumbs1,leach}=distant;
+  const {locks,hats,snowfall,shards,drifting,iron,suds,bubble,stray,rays,wisp,rockets,rainbow,contact,crests,girths,stand,tresses,ice,pelted,heap,trace,mist,volume,carry}=shader,{boats,terrain,nation,clouds,clouded,brew,vapors,gloom,flights,titans,kindle,flames,dust,cutin,stoke,fuel,fires,jets,spatter,puff,plumes,crumbs1,leach,burst1}=distant;
   const {cards,strand,timbered,lagoon,frost,water,shore,core,under,land,seep,ground,swirl,rim,glow,skin,medium,bleed,mirror}=shader;
   left=[
    [trio[0],null,[cards]],[pair[0],null,[strand]],[timber[0],null,[timbered]],[pool,null,[lagoon]],[pool,clear,[frost]],[deep,null,[core,under]],
    [view,null,[water,core]],[view,clear,[shore]],[plain,null,[after.finish]],
    [grid,null,[...Object.values(programs),after.glisten,after.star,land,seep,ground,swirl,rim,glow,skin,medium]],[grid,light,[bleed]],[grid,over,[mirror]],[grid,part,[glow]],
    [grid,over,[stand,flights],,gl.MAX],
-   [view,over,[bubble,stray,rays,boats,flights,fires,jets,spatter,plumes,crumbs1]],
+   [view,over,[bubble,stray,rays,boats,flights,fires,jets,spatter,plumes,crumbs1,burst1]],
    [view,light,[wisp,rockets,flames]],[view,clear,[snowfall,shards,drifting,iron,suds]],
    [grid,light,[rainbow,contact,fuel,leach]],[grid,clear,[gloom]],
    [grid,null,[heap,trace,mist,volume,carry,terrain,clouds,brew,vapors,kindle,stoke,puff]],
@@ -1263,21 +1275,28 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   if(rest.length)g.ready(rest.map(one=>one.draw[0])).catch(()=>{});
   return rest
  }
+ // Whether a kind can be drawn without a pause. If not yet, it comes next.
+ function readies(kind){
+  const sort=sorts[kind],rest=left.filter(one=>one.sort===sort&&!one.picks&&!one.draw[0].lost);
+  if(rest.length&&!also.has(sort)){also.add(sort);g.ready(rest.map(one=>one.draw[0])).catch(()=>{})}
+  return !rest.length
+ }
  // Each holds the browser up for a moment, so what this bowl can do without
  // waits until nobody looks.
  async function reach(){
   rehearsal();
-  (async()=>{while(left.length&&!gl.isContextLost()){const busy=rehearse(one=>unwatched()||mine(one));await new Promise(resolve=>setTimeout(resolve,busy?3:30))}})();
+  (async()=>{while(left.length&&!gl.isContextLost()){const busy=rehearse(one=>unwatched()||mine(one)||!one.picks&&also.has(one.sort));await new Promise(resolve=>setTimeout(resolve,busy?3:30))}})();
   g.order(left.map(one=>one.draw[0]));
   await g.ready(left.filter(one=>one.all).map(one=>one.draw[0]));far=distant;nextDraw=0
  }
  // Pictures follow once the bowl stands. Until then, and where they cannot be
  // had, nothing is worn.
+ const picture=name=>fetch(name).then(answer=>answer.ok?answer.blob().then(blob=>createImageBitmap(blob)):null).catch(()=>null);
  async function dress(){
-  const answer=await fetch('./textures/wear.avif');
-  if(!answer.ok)return;
-  const image=await createImageBitmap(await answer.blob());
-  if(gl.isContextLost())return;
+  const all=[picture('./textures/wear.avif'),picture('./textures/bursts.avif')],lights=await all[1];
+  if(lights&&!gl.isContextLost()){g.release(params.bursts);params.bursts=g.sheet(lights);lights.close()}
+  const image=await all[0];
+  if(!image||gl.isContextLost())return;
   scuff(image.width,image);image.close();
   sunlit=-1;lastDraw=undefined;nextDraw=0
  }
@@ -1299,7 +1318,7 @@ async function createBowlView(canvas,{unwatched=()=>false,likely=[]}={}){
   },
   steady(now){since??=now;sent=now;shownBy=g.mark();return inTime>=4||now-since>2500}
  };
- return {render,locate,turned,dressed,opening,
+ return {render,locate,turned,dressed,opening,readies,
   spot:(x,y)=>new Promise(done=>asks.push({x,y,done})),
   touch(...args){fluid?.touch(...args)},
   get camera(){return params.camera},

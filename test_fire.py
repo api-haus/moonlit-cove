@@ -19,7 +19,7 @@ with sync_playwright() as pw:
      [window.one,window.two,window.steel,window.iced,window.slime]=toys.add([{...own,kind:0,x:.95,y:0,r:.16},{...own,kind:4,x:.68,y:0,r:.13},{...own,kind:10,x:-.8,y:.4,r:.16},{...own,kind:1,x:-.8,y:-.4,r:.16,ice:1},{...own,kind:11,still:0,x:1.36,y:0,r:.2}]);
      window.least=9;setInterval(()=>{if(!sandbox.fire.burning||!toys.get(one))return;const [x,y]=toys.where(one),[u,v]=toys.where(slime);least=Math.min(least,Math.hypot(x-u,y-v)-.36)},50)}""")
     p.wait_for_timeout(900)
-    p.evaluate("""()=>{const tools=createGadgets({toys,water:{...water,beam(){}},tell(){},anyKind:()=>0,widen(){},fire:sandbox.fire});
+    p.evaluate("""()=>{const tools=createGadgets({toys,water:{...water,beam(){}},tell(){},anyKind:()=>0,widen(){},fire:sandbox.fire,upgrades:sandbox.upgrades});
      window.use=(name,id)=>{const [x,y]=toys.where(id);tools[name].down({x,y})};window.rest=()=>Object.values(tools).forEach(t=>t.stop())}""")
     use=lambda tool,on,ms:(p.evaluate(f"use('{tool}',{on})"),p.wait_for_timeout(ms),p.evaluate('rest()'))
     lit=lambda i:p.evaluate(f"sandbox.fire.of(toys.get({i}))")
@@ -43,6 +43,15 @@ with sync_playwright() as pw:
     p.wait_for_timeout(400);use('burn','gone',900)
     until("!toys.get(gone)");assert p.evaluate('toys.size')==many-1
     p.evaluate('toys.undo()');assert p.evaluate('toys.get(gone)&&!toys.get(gone).char&&toys.size')==many
+    # What is worked on turns into something else, in one step to take back.
+    p.evaluate("shelf.set('found',[]);window.icy=toys.add([{...plainPiece,kind:5,ice:1,scheme:-2,mix:0,layers:[],still:1,x:-.1,y:-.6,r:.14}])[0]");p.wait_for_timeout(500)
+    use('spark','icy',900);assert p.evaluate('toys.get(icy).kind')==5,'too soon'
+    p.wait_for_timeout(300);use('spark','icy',2200)
+    assert p.evaluate('[toys.get(icy).kind,toys.get(icy).r]')==[9,.14] and 'Geode' in p.evaluate("shelf.get('found')")
+    p.evaluate('toys.undo()');assert p.evaluate('toys.get(icy).kind')==5
+    # A slime under it stays who it is.
+    p.evaluate("window.kept=toys.get(slime).name;toys.change([slime],{hair:-2})");use('spark','slime',300)
+    assert p.evaluate('[toys.get(slime).kind,toys.get(slime).hair,toys.get(slime).name===kept]')==[11,10,True]
     # Sprinkles fall on the slime, and once it has taken them in it has grown.
     before=p.evaluate('toys.get(slime).r')
     p.evaluate("water.beam([...toys.where(slime),9])");p.wait_for_timeout(1500);p.evaluate('water.beam()')

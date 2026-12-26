@@ -424,8 +424,8 @@ function bowlShaders(g){
  const medium=g.pass(common+roundRim+embers+`
  uniform sampler2D hearth;
  uniform int blazing;
- uniform vec4 wisps[6];
- uniform vec3 wispHues[6];
+ uniform vec4 wisps[9];
+ uniform vec3 wispHues[9];
  uniform int count,lightSize;
  uniform sampler2D irradiance,blaze;
  uniform vec2 spread;
@@ -533,7 +533,7 @@ function bowlShaders(g){
   }
   // The drifting lights, and what a tool throws, are too small to stand in
   // anything's way.
-  for(int i=0;i<6;i++){
+  for(int i=0;i<9;i++){
    vec2 off=p-wisps[i].xy;
    float wide=max(.045,1.3*cell);
    emission+=wispHues[i]*exp(-dot(off,off)/sq(wide))*1.4*cell/wide;
@@ -2777,8 +2777,8 @@ function bowlShaders(g){
   float fade=sq(1.-d*d);
   color=vec4(hue*(5.*smoothstep(.187,.11,d)+.55*fade/(1.+14.*d*d)),0.);
  }`,common+`
- uniform vec4 wisps[6];
- uniform vec3 wispHues[6];
+ uniform vec4 wisps[9];
+ uniform vec3 wispHues[9];
  out vec2 uv;
  flat out vec3 hue;
  void main(){

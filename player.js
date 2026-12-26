@@ -324,6 +324,8 @@ const water={
  // Who is on the run, as [id, x, y, way]. See beadDash.
  dash(dash){if(dash.length)send({dash})},
  beam(spot){scene?.beam(spot)},
+ // Whether a kind can be drawn without a pause.
+ ready:kind=>scene?.readies(kind)??true,
  shake(){scene?.wake();send({shake:1.3})},
  // What the canvas shows around a spot, right after it was drawn.
  picture([x,y,r]){
@@ -468,7 +470,7 @@ function drawBowl(now){
    waiting.style.setProperty('--full',scene.opening.full);
    if(!free){wakeBowl();return}
   }
-  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,fed:grownBy,gone:ascended1().length});
+  const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,upgrades:sandbox.upgrades,fed:grownBy,gone:ascended1().length});
   if(!calm.matches)ascent.follow();
   const show=()=>{scene?.wake();wakeBowl()};
   // It is shown once it is whole and runs smoothly.

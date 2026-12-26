@@ -138,6 +138,7 @@ function createFire({toys,water,held}){
   if(!ray&&!lit.size&&!running.size){clearInterval(timer);timer=0;warm.clear()}
  }
  return {heat,douse,
+  forget(id){lit.delete(id);warm.delete(id)},
   // Where the ray lands, or nothing.
   aim(at){ray=at;if(at)wake()},
   get out(){return [...running].filter(([,its])=>its.out).map(([id])=>id)},

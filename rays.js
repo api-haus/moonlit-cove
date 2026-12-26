@@ -1,13 +1,13 @@
 // One look for each of gadgets, in their order: the light it throws, on the
 // scene and into the light cascades.
-const gadgetHues=[[.25,.8,1.3],[1.3,.75,.25],[.3,1.2,.75],[.45,1.3,.12],[.85,.35,1.3],[1.3,.4,.3],[1.2,.5,.12],[.3,.36,.6],[.2,.62,1.1],[1,.45,.7],[2.3,.8,.16]];
+const gadgetHues=[[.25,.8,1.3],[1.3,.75,.25],[.3,1.2,.75],[.45,1.3,.12],[.85,.35,1.3],[1.3,.4,.3],[1.2,.5,.12],[.3,.36,.6],[.2,.62,1.1],[1,.45,.7],[2.3,.8,.16],[.55,.72,1.35]];
 // What each does to the air: out from where it lands, round it, down the
 // picture, apart to both sides, and over how wide a spot.
-const rayWinds=[[24,9,1.6,0,.02],[40,30,0,0,.014],[-55,50,0,0,.03],[26,-26,.8,0,.014],[-40,70,0,0,.03],[0,0,0,110,.014],[16,0,-9,0,.03],[-95,70,0,0,.05],[26,0,0,0,.016],[0,0,0,0,.01],[130,0,-4,0,.0075]];
+const rayWinds=[[24,9,1.6,0,.02],[40,30,0,0,.014],[-55,50,0,0,.03],[26,-26,.8,0,.014],[-40,70,0,0,.03],[0,0,0,110,.014],[16,0,-9,0,.03],[-95,70,0,0,.05],[26,0,0,0,.016],[0,0,0,0,.01],[130,0,-4,0,.0075],[7,16,1.2,0,.02]];
 // The plume: its colour, and how thick it gets.
-const rayPlumes=[[.72,.9,1,.95],[1,.72,.3,.5],[.25,.9,.62,.5],[.5,.95,.2,.8],[.62,.35,.95,.6],[1,.5,.32,.55],[1,.72,.5,.24],[.62,.66,.8,.55],[.8,.92,1,.5],[1,1,1,0],[1,1,1,0]];
+const rayPlumes=[[.72,.9,1,.95],[1,.72,.3,.5],[.25,.9,.62,.5],[.5,.95,.2,.8],[.62,.35,.95,.6],[1,.5,.32,.55],[1,.72,.5,.24],[.62,.66,.8,.55],[.8,.92,1,.5],[1,1,1,0],[1,1,1,0],[.6,.7,1,.28]];
 // How many bits fly about.
-const rayBits=[64,46,46,42,40,44,30,90,130,0,46];
+const sparkRay=11,rayBits=[64,46,46,42,40,44,30,90,130,0,46,26];
 function rayShaders(g,{common,lighting}){
  // A stream out of the hand, from below the picture to where it points. Along
  // it uv.x runs from 0 to 1, and uv.y is 1 at its edge.
@@ -18,7 +18,7 @@ function rayShaders(g,{common,lighting}){
   return mix(vec3(.45*ray.x+.5*bounds.x,1.75*bounds.y,wet?.75:.6),vec3(ray.xy,.07),t)+vec3(0.,0.,(wet?1.35:.5)*t*(1.-t));
  }
  // Its width by the hand, where it lands, and how it gets from one to the other.
- const vec3 widths[11]=vec3[11](vec3(.04,.3,.9),vec3(.05,.24,1.3),vec3(.17,.03,.8),vec3(.06,.2,1.3),vec3(.17,.13,1.),vec3(.07,.21,2.),vec3(.06,.34,.9),vec3(.05,.3,1.7),vec3(.05,.1,2.),vec3(0.),vec3(.05,.24,.8));
+ const vec3 widths[12]=vec3[12](vec3(.04,.3,.9),vec3(.05,.24,1.3),vec3(.17,.03,.8),vec3(.06,.2,1.3),vec3(.17,.13,1.),vec3(.07,.21,2.),vec3(.06,.34,.9),vec3(.05,.3,1.7),vec3(.05,.1,2.),vec3(0.),vec3(.05,.24,.8),vec3(.05,.24,1.3));
  `;
  const jets=()=>g.pass(common+lighting+embers+`
  uniform vec4 ray;
@@ -161,7 +161,7 @@ function rayShaders(g,{common,lighting}){
  out vec2 uv;
  flat out vec3 of;
  // How fast one lives, how far it goes, and the least and most it measures.
- const vec4 bits[11]=vec4[11](vec4(.42,.36,.016,.036),vec4(.5,.34,.009,.027),vec4(.55,.38,.009,.026),vec4(.8,.28,.009,.027),vec4(.5,.36,.012,.026),vec4(.8,.46,.009,.024),vec4(.7,.4,.007,.016),vec4(.62,.6,.006,.017),vec4(1.7,.3,.005,.015),vec4(0.),vec4(.9,.2,.003,.0065));
+ const vec4 bits[12]=vec4[12](vec4(.42,.36,.016,.036),vec4(.5,.34,.009,.027),vec4(.55,.38,.009,.026),vec4(.8,.28,.009,.027),vec4(.5,.36,.012,.026),vec4(.8,.46,.009,.024),vec4(.7,.4,.007,.016),vec4(.62,.6,.006,.017),vec4(1.7,.3,.005,.015),vec4(0.),vec4(.9,.2,.003,.0065),vec4(.6,.34,.006,.018));
  void main(){
   int mode=int(ray.w);
   vec4 by=bits[mode];
@@ -228,7 +228,7 @@ function rayShaders(g,{common,lighting}){
   color=vec4(hue*(lit+.14)*a,a);
  }`);
  // The light where it lands, and the ruffle of white under a jet of water.
- return {jets,spatter,puff,plumes,rays:g.pass(common+lighting+`
+ return {jets,spatter,puff,plumes,burst1:()=>g.pass(...burstShader(common,lighting)),rays:g.pass(common+lighting+`
  uniform vec4 ray;
  uniform vec3 rayHue;
  void main(){

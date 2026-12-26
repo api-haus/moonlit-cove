@@ -88,6 +88,23 @@ What is about changes from day to day. Every pattern, sticker, colour and habit 
 | **Hose** | Pushes things along, washes foam away, puts out fires, wets paint so that it runs |
 | **Sprinkles** | Pours real ones: slimes and fluffs take them in and grow, on things they melt, and the water takes their colour |
 | **Burn** | Sets things on fire. The flames creep round a piece, jump to what touches it, char it, turn it to ash and eat it down to a glowing core, which falls to dust. Ice melts first; stone, steel and glass only glow. Put it out with the hose and the coal stays as it is. Undo brings everything back |
+| **Spark** | Leaps from the hand to what is nearest and on, up to four things. It wakes what sleeps in them, see below |
+
+Matter climbs. Keep the right tool on the right thing and a ring of hearts, stars, moons and drops closes round it; then it is something else. Left alone, the ring opens again. Each one you find is remembered.
+
+| From | With | Comes |
+| --- | --- | --- |
+| Anything charred right through | **Freeze** | Obsidian |
+| Anything charred right through | **Spark** | A diamond |
+| Anything in ice | **Spark** | A geode: one of seven gems |
+| Stone or steel, red-hot | **Hose** or **Freeze** | A fire opal |
+| A gem | **Spark** | A clear gem with a flag in it |
+| Steel | **Spark** | A nightlight |
+| Wood | **Hose** | A leaf lantern |
+| A drink | **Freeze** | Ice cream |
+| An egg | **Dryer** | A chick |
+
+A slime's hair stands on end under a spark, and a fluff puffs up. They stay who they are.
 
 Whatever lives runs from fire before it gets there, up over its neighbours and at last over the rim. It waits outside and climbs back in a few seconds after the fire is out, later if you push it about. Living things in ice, stone or steel stay where they are.
 

@@ -183,11 +183,38 @@ const gadgets={
    fire.heat(p,dt,way,Math.hypot(x-this.at[0],y-this.at[1]))
   },
   aims(at,{fire}){this.at=at;fire.aim(at)}
+ },
+ spark:{name:'Spark ray',label:'Spark',tip:'Leaps from thing to thing. Try it on ice, coal, steel and gems.',reach:.34,
+  icon:'<path d="M13 2 5 13h6l-2 9 9-12h-6l3-8Z"/>',
+  sweep(near,{toys,key,dt,at,upgrades,nudge}){
+   // It keeps to its way for a moment, so that it does not jump about.
+   if(again(this,'way',260)){
+    this.chain=[];let from=at,reach=this.reach;
+    while(this.chain.length<4){
+     let best,least=reach;
+     for(const id of toys.all()){
+      const [x,y]=toys.where(id),d=Math.hypot(x-from[0],y-from[1])-toys.get(id).r;
+      if(d<least&&!this.chain.includes(id)){least=d;best=id}
+     }
+     if(best===undefined)break;
+     this.chain.push(best);from=toys.where(best);reach=.2+toys.get(best).r
+    }
+   }
+   const hand=[.45*at[0]+.5*toys.frame().bounds[0],1.75*toys.frame().bounds[1],.6],chain=this.chain.filter(id=>toys.get(id));
+   upgrades.bolts([{from:hand,to:[...at,.1],wide:.13,strength:.9},...chain.map((id,i)=>({from:i?chain[i-1]:[...at,.1],to:id,wide:.15-.012*i,strength:1-.12*i}))]);
+   chain.forEach((id,i)=>{
+    const p=toys.get(id);
+    if(upgrades.work('spark',p,dt*(1-.15*i),key))return;
+    if(alive(p)&&!this.due.has('alive'+id)){this.due.set('alive'+id,Infinity);upgrades.tickle(p,key)}
+    else if(again(this,'hop'+id,700)){const a=Math.random()*6.283;nudge(id,.12*Math.cos(a),.12*Math.sin(a))}
+   })
+  },
+  aims(at,{upgrades}){if(!at)upgrades.bolts([])}
  }
 };
 const gadgetNames=Object.keys(gadgets);
 // The tools for the hand, by the contract of the others: see sandbox.js.
-function createGadgets({toys,water,tell,anyKind,widen,fire}){
+function createGadgets({toys,water,tell,anyKind,widen,fire,upgrades}){
  let hold;
  const stretch=()=>{
   // How much larger the bowl shows a piece than its natural size.
@@ -196,7 +223,7 @@ function createGadgets({toys,water,tell,anyKind,widen,fire}){
   return by[by.length>>1]??1
  };
  function work(){
-  const now=performance.now(),dt=Math.min(.1,(now-hold.last)/1000),{gadget,at}=hold,near=[];
+  const now=performance.now(),dt=Math.min(.1,(now-hold.last)/1000),{gadget,at,name}=hold,near=[];
   hold.last=now;hold.dt=dt;
   const wide=gadget.reach;
   for(const id of toys.all()){
@@ -204,14 +231,14 @@ function createGadgets({toys,water,tell,anyKind,widen,fire}){
    if(gap<wide)near.push([gap,p,[dx/Math.max(d,.02),dy/Math.max(d,.02)]])
   }
   near.sort((a,b)=>a[0]-b[0]);
-  for(const [gap,p,way] of near)if(toys.get(p.id)===p)gadget.touch?.(p,dt,way,gap/wide,hold);
+  for(const [gap,p,way] of near)if(toys.get(p.id)===p&&!(gap<.3*wide&&name!=='spark'&&upgrades.work(name,p,dt,hold.key)))gadget.touch?.(p,dt,way,gap/wide,hold);
   gadget.sweep?.(near.map(([,p])=>toys.get(p.id)).filter(Boolean),hold);
   if(gadget.stirs){const a=now*.013;water.stir(at[0]+.05*Math.cos(a),at[1]+.05*Math.sin(a),1)}
  }
  const tool=name=>({
   down(at){
    const gadget={...gadgets[name],due:new Map(),stretch};
-   hold={gadget,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,fire,nudge:water.nudge,turned:water.turned};
+   hold={gadget,name,upgrades,at:[at.x,at.y],last:performance.now(),key:name+performance.now(),toys,tell,anyKind,widen,fire,nudge:water.nudge,turned:water.turned};
    gadget.aims?.(hold.at,hold);
    water.beam([at.x,at.y,gadgetNames.indexOf(name)]);
    hold.timer=setInterval(work,33)
