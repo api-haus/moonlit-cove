@@ -318,7 +318,7 @@ On a MacBook with an empty cache, before and after:
 | **Play** at once, until the bowl shows | 6.4 s | 4.9 s |
 | Longest frame after it shows | | 23 ms |
 
-`test_page.py` checks that all the first bowl needs was ready before it showed, that later shaders come at least 200 ms apart, and that no piece leaves a dark hole. `test_switch.py` holds back the grain worker and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
+`test_page.py` checks that all the first bowl needs was ready before it showed, that later shaders do not come in bursts (never three within 200 ms), and that no piece leaves a dark hole. `test_switch.py` holds back the grain worker and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
 
 ## Physical phone verification remaining
 

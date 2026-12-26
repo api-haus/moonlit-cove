@@ -137,7 +137,8 @@ with sync_playwright() as pw:
     p.click('text=End playback')
     p.wait_for_function("mode==='idle' && panel.hidden")
     assert not errors,errors
-    # Once the bowl shows, what it can do without follows, one at a time.
+    # Once the bowl shows, what it can do without follows, one at a time. The
+    # picture may ask for one more in between: a sleeper blows a bubble.
     p=b.new_page(viewport=dict(width=1280,height=790))
     p.add_init_script('''{const fresh=new Set(),late=window.lateOnes=[],P=WebGL2RenderingContext.prototype,{linkProgram,useProgram}=P;
      P.linkProgram=function(one){fresh.add(one);return linkProgram.call(this,one)};
@@ -147,7 +148,7 @@ with sync_playwright() as pw:
     p.wait_for_function("document.body.classList.contains('lagoon')",timeout=60000)
     p.wait_for_timeout(2500)
     late=p.evaluate("lateOnes")
-    assert all(b-a>200 for a,b in zip(late,late[1:])),late
+    assert all(c-a>200 for a,c in zip(late,late[2:])),late
     assert p.evaluate("+getComputedStyle(id('wait')).getPropertyValue('--full')")==1
     # A piece whose program is not ready yet shows as a pearl, never as a hole.
     p.evaluate("()=>{controls.set('sky','day',true);toys.drop(toys.all())}")

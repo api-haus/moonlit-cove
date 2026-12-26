@@ -34,8 +34,8 @@ def resizing(b,url):
     jumps=[];after=[]
     for width in (1180,1200,1180,1200):
         p.wait_for_timeout(400);p.wait_for_function('film.length>12');p.evaluate('()=>{film.splice(0,film.length-12)}')
-        p.set_viewport_size(dict(width=width,height=800));p.wait_for_function('w=>{const i=film.findIndex(f=>f[0]===w);return i>0&&film.length>i+2}',arg=width)
-        film=p.evaluate('film');new=next(i for i,seen in enumerate(film) if seen[0]==width)
+        p.set_viewport_size(dict(width=width,height=800));p.wait_for_function('w=>film.length>film.findLastIndex(f=>f[0]!==w)+3',arg=width)
+        film=p.evaluate('film');new=max(i for i,seen in enumerate(film) if seen[0]!=width)+1
         jumps.append(fell(film[new-1],film[new],1))
         after.append(step(film[new],film[new+1],2)/max(.02,mean([step(x,y,2) for x,y in zip(film,film[1:new])])))
     check('resizing keeps the picture',sorted(jumps)[1]<35,[round(j,1) for j in jumps])

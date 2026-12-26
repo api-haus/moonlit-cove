@@ -109,19 +109,19 @@ with sync_playwright() as pw:
         p.set_viewport_size(dict(width=w,height=h))
         p.wait_for_function('Math.abs(lagoon.width/lagoon.height-innerWidth/innerHeight)<.01')
         p.wait_for_timeout(350)
-        x,y,i=p.evaluate("""()=>{
-         const [scale,slope]=project,k=Math.min(innerWidth,innerHeight)/2;
-         let best=0,choice;
-         for(let j=0;j<poses.length;j+=5){
-          const r=poses[j+2],denom=1-poses[j+1]*slope;
-          const x=innerWidth/2+poses[j]*k*scale/denom;
-          const y=innerHeight/2+poses[j+1]*k*scale*Math.cos(.29)/denom-.9*slope*innerHeight**2/(4*k);
-          if(r>best&&y>90&&y<innerHeight-100){choice=[x,y,j/5];best=r}
+        # The largest under no button that is not gliding away.
+        x,y,i=p.evaluate("""async()=>{
+         const spots=()=>new Map(order.map(id=>[id,water.locate(id)]).filter(([,at])=>at));
+         for(let was=spots(),n=0;n<40;n++){
+          await new Promise(done=>setTimeout(done,150));
+          const now=spots(),calm=[...now].filter(([id,[x,y,r]])=>{const [u,v]=was.get(id)??[-99,0],on=document.elementFromPoint(x,y);return Math.hypot(x-u,y-v)<.2*r&&on&&!on.closest('.ui,#action')});
+          if(calm.length){const [id,[x,y]]=calm.sort((a,b)=>b[1][2]-a[1][2])[0];return [x,y,order.indexOf(id)]}
+          was=now
          }
-         return choice
         }""")
+        grabs=p.evaluate('stats.grabs.length')
         touch('Start',x,y)
-        assert p.evaluate("stats.grabs.at(-1)?.[0]===order[%d]"%i)
+        p.wait_for_function("([i,n])=>stats.grabs.length===n+1&&stats.grabs.at(-1)[0]===order[i]",arg=[i,grabs])
         tx=x+(.26*w if x<w/2 else -.26*w)
         for j in range(1,15):
             touch('Move',x+(tx-x)*j/14,y)
