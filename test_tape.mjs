@@ -1,6 +1,5 @@
 // CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh && node test_tape.mjs
-// Left in peace the tape sinks and rounds off what stands out, and keeps its fine
-// treble. A hand on the bowl brings it back.
+// Left in peace the sound sinks, with softer knocks, and keeps its fine treble. A hand on the bowl brings it back.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const bytes=readFileSync(process.argv[2]||'.scratch/3d-current/check.wasm'),rate=48000,part=960;
@@ -28,6 +27,6 @@ function lie(hand){
 const asleep=lie(false),roused=lie(true);
 console.table({asleep,roused});
 const back=roused.level-asleep.level;
-assert(back>2&&back<6,`a hand brings back ${back.toFixed(1)} dB`);
+assert(back>2&&back<7,`a hand brings back ${back.toFixed(1)} dB`);
 assert(asleep.fine>roused.fine-6,'keeps its treble');
 console.log('PASS tape');

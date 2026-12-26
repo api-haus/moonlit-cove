@@ -40,18 +40,18 @@ Only the pieces, the drops and 5% of the rest enter this space. A bed of water i
 
 ### The tape
 
-[`cassette.h`](../cassette.h) works like a worn cassette that softens as one falls asleep. It remembers how loud it has been over some ten seconds and presses down what stands out from that, a knock or a swell. It rounds off loud treble only, so fine detail stays. The whole sinks by some 5 dB in the end. Peace brings that on over some fifteen minutes, and so does going far out. A hand on the bowl undoes it in some seconds. There is no wow and no hiss. `test_tape.mjs` checks it.
+[`cassette.h`](../cassette.h) works like a worn cassette that softens as one falls asleep. Treble is rounded off by a fixed amount, a little more when drowsy. Knocks land softer then, and the whole sinks. Peace brings that on over some fifteen minutes. Going far out softens too. A hand on the bowl undoes it in some seconds. There is no wow and no hiss, and no gain follows the signal. `test_tape.mjs` checks it.
 
 ### How loud it is
 
-[`master.h`](../master.h) is the last stage. It makes Volume at 100 as loud as other music and video, so nobody has to turn the computer up for the cove.
+[`master.h`](../master.h) is the last stage: one fixed gain, near -20 LUFS (ITU-R BS.1770) at Volume 100. Nothing presses or levels the sound, so the sea does not pump with the knocks.
 
-| Part | What it holds | How |
-| --- | --- | --- |
-| Level | near -16 LUFS (ITU-R BS.1770), in the hand, at rest and far out; some -19 LUFS after long peace | eases the gain over half a minute, by at most 16 dB up and 8 dB down |
-| Peaks | no more than -1 dB, between the samples too | looks 7 ms ahead, comes down in steps of 1 dB, back over a quarter of a second |
+| Part | What it does |
+| --- | --- |
+| Gain | fixed, 3 dB less after long peace |
+| Stop | catches the rare peak above -1 dB, between the samples too |
 
-The swell of the waves stays. `test_loud.mjs` measures all four situations. A video service plays near -14 LUFS.
+`test_loud.mjs` measures at rest, in the hand, far out and left alone, and fails if the stop works more than 0.7% of the time. For more loudness, change the mix: knocks set the peaks.
 
 ### The 67 bird
 

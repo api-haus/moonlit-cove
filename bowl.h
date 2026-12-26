@@ -513,6 +513,7 @@ static void knock(int i,float v,float tangent,int wall,float aim){
  soft*=1-.8f*(1-single)*(1-single);
  // From far off, small touches run together into a growl. Only a meant one carries.
  soft*=1-.94f*remote()*(1-aim);
+ soft*=1-.5f*drowse*(1-aim);
  flurry+=.75f*aimed[i];if(clear>hush)hush=clear;
  b->slip=glance;
  b->film=soft*(.038f+.102f*slipSpeed+.035f*depth);
@@ -797,7 +798,7 @@ static void bowlFrame(float *sea){
   float hit=b->bodyGain*ring(&b->body,impact)
            +(.193f-.091f*b->softness)*b->edgeGain*ring(&b->edge,impact)
            +(.039f-.022f*b->softness)*(.68f+.4f*b->hardness+.27f*b->slip)*ring(&b->grain,impact);
-  hit*=woodGain;
+  hit*=.6f*woodGain;
   if(spatialMix)placeHit(hit,directPan[i],directDepth[i],&mono,&side,&far,&wide);
   else{mono+=hit;side+=hit*poses[i].x/halfX;}
  }

@@ -1,6 +1,6 @@
 // CHECK_OUT=.scratch/3d-current KERNEL_ONLY=1 bash build.sh && node test_loud.mjs
-// Volume at 100 is as loud as what else people play: near -16 LUFS by ITU-R
-// BS.1770, at rest, in the hand, far out and left alone, and no peak above -1 dB.
+// Volume at 100 plays near -20 LUFS by ITU-R BS.1770, at rest, in the hand, far out
+// and left alone, with no peak above -1 dB and nothing pressed to get there.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const bytes=readFileSync(process.argv[2]||'.scratch/3d-current/check.wasm'),rate=48000,part=960,db=p=>10*Math.log10(p+1e-20);
@@ -37,14 +37,15 @@ function play({skip=40,secs=40,far=0,hand,peace}){
    else if(beat===75)e.stir(0,0,0)
   }
   if(peace&&k===50*(skip-30))e.travel(peace);
-  e.render(part);if(k>=50*skip)ears.hear(new Float32Array(e.memory.buffer,e.buffer(),2*part))
+  e.render(part);if(k===50*skip)e.masterHeld();if(k>=50*skip)ears.hear(new Float32Array(e.memory.buffer,e.buffer(),2*part))
  }
- return ears.read()
+ return {...ears.read(),held:100*e.masterHeld()}
 }
-const heard={rest:play({}),hand:play({hand:1}),far:play({far:1}),alone:play({skip:70,peace:1500})};
+const heard={rest:play({}),hand:play({hand:1}),long:play({skip:180,secs:60,hand:1}),far:play({far:1}),alone:play({skip:70,peace:1500})};
 console.table(heard);
-for(const [name,{lufs,peak}] of Object.entries(heard)){
- assert(lufs>(name==='alone'?-21:-19)&&lufs<-13,`${name} is ${lufs.toFixed(1)} LUFS`);
- assert(peak<-1,`${name} peaks at ${peak.toFixed(1)} dB`)
+for(const [name,{lufs,peak,held}] of Object.entries(heard)){
+ assert(lufs>(name==='alone'?-29:-26)&&lufs<-15,`${name} is ${lufs.toFixed(1)} LUFS`);
+ assert(peak<-1,`${name} peaks at ${peak.toFixed(1)} dB`);
+ assert(held<.7,`${name} is pressed ${held.toFixed(1)}% of the time`)
 }
 console.log('PASS loud');
