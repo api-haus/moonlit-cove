@@ -111,7 +111,10 @@ with sync_playwright() as pw:
         p.wait_for_timeout(350)
         # The largest under no button that is not gliding away.
         x,y,i=p.evaluate("""async()=>{
-         const spots=()=>new Map(order.map(id=>[id,water.locate(id)]).filter(([,at])=>at));
+         const spots=()=>{
+          const [scale,slope]=project,k=Math.min(innerWidth,innerHeight)/2;
+          return new Map(order.map((id,i)=>{const [x,y,r]=poses.slice(5*i),far=1-y*slope;return [id,[innerWidth/2+x*k*scale/far,innerHeight/2+y*k*scale*Math.cos(.29)/far-.9*slope*innerHeight**2/(4*k),r*k*scale]]}))
+         };
          for(let was=spots(),n=0;n<40;n++){
           await new Promise(done=>setTimeout(done,150));
           const now=spots(),calm=[...now].filter(([id,[x,y,r]])=>{const [u,v]=was.get(id)??[-99,0],on=document.elementFromPoint(x,y);return Math.hypot(x-u,y-v)<.2*r&&on&&!on.closest('.ui,#action')});
