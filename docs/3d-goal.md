@@ -286,7 +286,16 @@ The packaged build ran in Chromium with ANGLE Metal. The active test held a stro
 
 ## Arriving without a loading screen
 
-Playback starts the shaders and bakes the grain in a worker while the cove stays on screen. The bowl appears once it has drawn the current poses. `test_switch.py` holds the worker's answer back and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
+Every shader is sent as soon as the page opens. A driver finishes a shader the first time it draws, once for each kind of target and blending, so each draws a single pixel in every state it will be used in.
+
+| Step | When | What |
+| --- | --- | --- |
+| Build | title page | three programs at a time, in the order below |
+| Rehearse | title page, dark screen | one step at a time: SCENE and TOOLS, kinds left in the saved bowl or likely in this season, other kinds, PICKING |
+| Open | after **Play** | what these pieces still lack, shown by six drops that fill up |
+| Show | then | after four frames in time, or 2.5 s |
+
+What this bowl does without waits until nobody is watching. `test_page.py` checks that nothing is drawn with for the first time once the bowl shows. `test_switch.py` holds back the grain worker and checks that sound keeps running, that nothing shows before the first draw, and that pausing and playing again builds nothing twice.
 
 ## Physical phone verification remaining
 

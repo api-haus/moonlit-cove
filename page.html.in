@@ -192,11 +192,9 @@ body:not(.playing) #tray{display:none}
 #ring button::before{content:"";display:block;width:22px;height:22px;margin:11px;border-radius:50%;background:var(--gold);border:3px solid #0a0f2c}
 #say,#wait{position:absolute;z-index:6;left:50%;bottom:112px;transform:translateX(-50%);margin:0;max-width:92vw;width:max-content;color:#fff8ea;font-size:16px;font-weight:550;text-align:center;text-shadow:0 1px 2px #050a1ce6,0 0 12px #050a1cb3;pointer-events:none}
 #say{opacity:0;transition:opacity .3s}[data-drawer] :is(#say,#wait){bottom:172px}[data-drawer=stickers] :is(#say,#wait){bottom:312px}
-/* Drops that bob while the bowl is made. Only transforms, so they move while the page works. */
+/* Drops that fill one after another while the bowl is made. */
 #wait{display:none;justify-items:center;gap:12px}.opening #wait{display:grid}
-#wait i{display:flex;gap:9px}#wait b{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 1px 3px #050a1ccc;animation:drop 1.2s ease-in-out infinite}
-#wait b:nth-child(2){animation-delay:.16s}#wait b:nth-child(3){animation-delay:.32s}
-@keyframes drop{0%,60%,100%{transform:none}30%{transform:translateY(-11px)}}
+#wait i{display:flex;gap:9px}#wait b{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 1px 3px #050a1ccc;--in:clamp(0,var(--full,0)*6 - var(--i),1);opacity:calc(.28 + .72*var(--in));transform:scale(calc(.7 + .5*var(--in)));transition:.25s ease-out}
 #say.on{opacity:1!important}
 .playing #action{left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:58px;height:58px;transform:none;--mark:78px;opacity:1;border-radius:20px;background:#0b1030f2;border:1px solid #8c9cff2e;z-index:3}
 .playing #action .glow{display:none}
@@ -256,7 +254,7 @@ body:not(.playing) #tray{display:none}
 <div id="ring" hidden><button class="ui" aria-label="Pull to resize"></button></div>
 <aside id="card" class="ui" hidden aria-label="This ball"></aside>
 <p id="say" role="status"></p>
-<p id="wait" role="status"><i aria-hidden="true"><b></b><b></b><b></b></i>Filling the bowl</p>
+<p id="wait" role="status"><i aria-hidden="true"><b style="--i:0"></b><b style="--i:1"></b><b style="--i:2"></b><b style="--i:3"></b><b style="--i:4"></b><b style="--i:5"></b></i>Filling the bowl</p>
 <p id="error" role="alert"></p>
 </main>
 <script id="instrument" type="application/octet-stream">%%KERNEL%%</script>

@@ -137,4 +137,16 @@ with sync_playwright() as pw:
     p.click('text=End playback')
     p.wait_for_function("mode==='idle' && panel.hidden")
     assert not errors,errors
+    # Nothing is drawn with for the first time once the bowl shows.
+    p=b.new_page(viewport=dict(width=1280,height=790))
+    p.add_init_script('''{const fresh=new Set(),late=window.lateOnes=[],P=WebGL2RenderingContext.prototype,{linkProgram,useProgram}=P;
+     P.linkProgram=function(one){fresh.add(one);return linkProgram.call(this,one)};
+     P.useProgram=function(one){if(fresh.delete(one)&&document.body.classList.contains('lagoon'))late.push(performance.now());return useProgram.call(this,one)}}''')
+    p.goto((Path(__file__).parent/'Moonlit Cove.html').resolve().as_uri())
+    p.click('#action')
+    p.wait_for_function("document.body.classList.contains('lagoon')",timeout=60000)
+    p.wait_for_timeout(2500)
+    assert p.evaluate("lateOnes.length")==0,p.evaluate("lateOnes")
+    assert p.evaluate("+getComputedStyle(id('wait')).getPropertyValue('--full')")==1
+    print('Everything the bowl draws with was ready before it showed.')
     b.close()

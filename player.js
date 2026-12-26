@@ -424,9 +424,20 @@ function lost(error){
  window.dispatchEvent(new Event('cove-layer'));
  report('The bowl cannot be drawn right now. The sound keeps playing.')
 }
+// The kinds the next bowl is made of: those of the one that was left, or else
+// wood, beads and what the season brings, the commonest first.
+function likely(){
+ const left=recall()?.pieces;
+ if(left)return left.map(p=>p.kind);
+ const felt=season(),many=new Map();
+ for(let look=0;look<997;look++){const name=guise(look,felt);if(name)many.set(name,(many.get(name)??0)+1)}
+ const kindOf=name=>beadKinds.findIndex(k=>k.name===name);
+ return ['Maple','Jade',...[...many].sort((a,b)=>b[1]-a[1]).map(([name])=>name),'Marble','Diamond'].map(kindOf)
+}
+const waiting=document.getElementById('wait');
 function prepareScene(){
  if(scene||preparing)return;
- const request=preparing=createBowlView(lagoon);
+ const request=preparing=createBowlView(lagoon,{likely:likely(),unwatched:()=>mode==='idle'||document.hidden||document.body.classList.contains('dark')});
  request.then(ready=>{
   if(preparing!==request)return;
   preparing=null;report('');
@@ -451,11 +462,18 @@ function drawBowl(now){
  const bowl=toys.frame();
  if(!bowl.surface)return;
  try{
+  const unseen=document.body.classList.contains('opening');
+  if(unseen){
+   const free=scene.opening.free(now,bowl.pieces);
+   waiting.style.setProperty('--full',scene.opening.full);
+   if(!free){wakeBowl();return}
+  }
   const lacks=scene.render(now,bowl,session,bowlLight(),{still:calm.matches,grabbed:sandbox.grabbed,strike:(...hit)=>send({nudge:hit}),orbit:(...way)=>send({satellite:way}),ascent:ascent.state,fire:sandbox.fire,fed:grownBy,gone:ascended1().length});
   if(!calm.matches)ascent.follow();
   const show=()=>{scene?.wake();wakeBowl()};
-  // The first picture waits until it is whole.
-  if(lacks&&document.body.classList.contains('opening')){lacks.then(show,lost);return}
+  // It is shown once it is whole and runs smoothly.
+  if(unseen&&lacks){lacks.then(show,lost);return}
+  if(unseen&&!scene.opening.steady(now)){wakeBowl();return}
   sandbox.follow();
   document.body.classList.remove('opening');
   if(!document.body.classList.contains('lagoon')){

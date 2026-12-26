@@ -1086,9 +1086,13 @@ function bowlShaders(g){
  float ridge=0.;
  // Where a face looks out through whatever is stuck on.
  float faced=0.;
- // Where on it, and on which part, this pixel lies. Asked for that, it answers
- // instead of being lit: see spot.
+ // Where on it, and on which part, this pixel lies. A program built as FELT
+ // tells that, or the outline, instead of being lit: see lay.
+#ifdef FELT
  uniform float asked;
+#else
+ const float asked=0.;
+#endif
  vec3 spotted=vec3(0);
  int spottedOn=1;
  // The way the surface looks, for shapes that are no ball, and what it wears.
@@ -1115,11 +1119,14 @@ function bowlShaders(g){
   return plainly(snowy(c,n,amount,vec2(dot(own1,east),dot(own1,cross(crown,east)))));
  }
  vec4 shown(vec3 c,float cover){
+#ifndef FELT
+  vec3 c1=stored(c);return vec4(c1,cover*whole);
+#else
   // Asked for its outline, only how high it stands. See stand.
   if(asked>1.5)return vec4(vec2(b.z+b.w*(sqrt(max(.2,1.-.8*dot(at,at)))+max(0.,-at.y))),0.,1.)*cover;
-  if(asked<=0.){vec3 c1=stored(c);return vec4(c1,cover*whole);}
   vec3 l=normalize(spotted+vec3(0.,0.,1e-6));
   return vec4(atan(l.x,l.z)/3.1416,asin(clamp(l.y,-1.,1.))/1.5708,dot(spotted,spotted)>0.?float(bead)+1.+.25*float(spottedOn):0.,step(.5,cover));
+#endif
  }
  // The colours it wears at L, on a ball of radius one in its own block, y up,
  // and how much of the spot they cover.
@@ -1208,21 +1215,30 @@ function bowlShaders(g){
   return vec3(1,inside1(.7*(cloud.r-.55),.5*px),inside1(.7*(cloud.g-.58),.5*px));
  }
  vec4 over(vec4 below,vec3 c,float a){float all=a+below.a*(1.-a);return vec4((c*a+below.rgb*below.a*(1.-a))/max(all,1e-4),all);}
- // Every layer that lies on this part, from the lowest up.
- vec4 layered(vec4 w,vec3 L0){
+ // What covers L on a part of it, from the lowest up: the colours it wears,
+ // if asked for, then every layer that lies there.
+ vec4 layered(vec3 L0,bool flown){
+  vec4 w=vec4(0);
   glued=vec4(0);ridge=0.;
   float wide=max(fwidth(at.x),1e-4)*1.2;
-  for(int j=0;j<int(livery.w);j++){
-   vec4 inks=texelFetch(layers,ivec2(bead,2*j),0),set1=texelFetch(layers,ivec2(bead,2*j+1),0);
-   int code=int(inks.w),part=code/${partBit}&3,which=code%${partBit};
+  for(int j=flown&&livery.x>=0.?-1:0;j<int(livery.w);j++){
+   vec4 inks=vec4(0),set1=vec4(0);
+   int code=0,part=0,past=int(mixed.y);
+   bool borne1=mixed.w>0.&&(past&4)>0;
+   past=mixed.w>0.?(past&3)|((past&8)>>1):0;
+   if(j>=0){
+    inks=texelFetch(layers,ivec2(bead,2*j),0);set1=texelFetch(layers,ivec2(bead,2*j+1),0);
+    code=int(inks.w);part=code/${partBit}&3;past=code/${pastBit}&7;borne1=(code&${borneBit})>0;
+   }
+   int which=code%${partBit};
    if(part!=0&&part!=zone)continue;
    // What came with the other goes no further than the body.
-   bool borne1=(code&${borneBit})>0;
    if(borne1&&zone!=1)continue;
    // Its own number, whichever others come and go.
    float own1=float(code/${ownBit});
    vec3 L=L0;float keep=1.;
-   if((code/${pastBit}&7)>0&&zone==1){keep=since(L,code/${pastBit}&7,borne1,wide);if(keep<=0.)continue;}
+   if(past>0&&zone==1){keep=since(L,past,borne1,wide);if(keep<=0.)continue;}
+   if(j<0){w=pennant(keep<1.?L:L0);w.a*=keep;continue;}
    float c1=cos(set1.y),s1=sin(set1.y),by=1.;
    vec3 mask;float back=0.,round1=0.;
    if(which<${firstEmblem}){
@@ -1266,17 +1282,13 @@ function bowlShaders(g){
   }
   return w;
  }
- vec4 worn2(vec3 L){
-  spotted=L;spottedOn=zone;
-  vec3 l=L;float keep=mixed.w>0.&&mixed.y>0.&&zone==1&&livery.x>=0.?since(l,(int(mixed.y)&3)|((int(mixed.y)&8)>>1),(int(mixed.y)&4)>0,fwidth(at.x)):zone!=1&&mixed.w>0.&&(int(mixed.y)&4)>0?0.:1.;
-  vec4 w=pennant(keep<1.?l:L);w.a*=keep;
-  if(livery.w>0.)w=layered(w,L);dressed=w;return w;}
+ vec4 worn2(vec3 L){spotted=L;spottedOn=zone;dressed=layered(L,true);return dressed;}
  vec3 hued(vec3 L){vec4 w=worn2(L);return mix(shade.rgb,w.rgb,w.a);}
  // Another part of a piece, whose own colour is c.
  vec3 dyed(vec3 c,vec3 L,int part){
   spotted=L;spottedOn=part;
   if(livery.w<1.)return c;
-  zone=part;vec4 w=layered(vec4(0),L);zone=1;
+  zone=part;vec4 w=layered(L,false);zone=1;
   return mix(c,w.rgb,w.a);
  }
  // Into the piece's own block.

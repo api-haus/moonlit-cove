@@ -19,13 +19,13 @@ PAGE = r"""
 const waterSize=()=>{const r=Math.min(innerWidth,innerHeight);return [innerWidth/r,innerHeight/r]};
 const light={night:NIGHT,hue:0,relief:.32,thickness:1,brightness:1,ultra:1,mist:1,snow:1,fairy:1,season:almanac(new Date(),'SEASON'),sparkle:1,hour:HOUR,zoom:ZOOM};
 const names=new Map(),spans=new Map(),live=[],spare=[];
-let gl,timer,timing='',each=[];
+let gl,made,timer,timing='',each=[];
 function label(fn){return (...a)=>{const o=fn(...a);for(const k in o)if(typeof o[k]==='function'){const make=o[k];o[k]=()=>{const made=make();names.set(made,k);return made}}else names.set(o[k],k);return o}}
 bowlShaders=label(bowlShaders);radiancePrograms=label(radiancePrograms);
 if(typeof framePrograms!=='undefined')framePrograms=label(framePrograms);
 const plainGL=bowlGL;
 bowlGL=(make=>context=>{
- const g=make(gl=context),draw=g.draw;
+ const g=made=make(gl=context),draw=g.draw;
  timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
  g.draw=(shader,dest,...rest)=>{
   if(timing!=='passes'||!timer)return draw(shader,dest,...rest);
@@ -53,7 +53,7 @@ function place(t){
  }
 }
 let view,index=0;
-async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed;
+async function start(){view=await createBowlView(document.querySelector('canvas'));await view.dressed;await made.ready();
  const g=plainGL(gl);
  filler={g,pass:g.pass(`void main(){float x=uv.x;for(int i=0;i<400;i++)x=sin(x*1.7+uv.y);color=vec4(x);}`),dest:g.target(1024,1024,'RGBA8')};
  await g.ready()

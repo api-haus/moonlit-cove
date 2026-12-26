@@ -27,7 +27,8 @@ function createMeter(gl,first){
 }
 // Small WebGL2 forward renderer. Light and colour stay in half floats until
 // the last pass encodes them for the display.
-function bowlGL(gl){
+// spare: whether there is time now for programs that nothing asks for yet.
+function bowlGL(gl,spare=()=>true){
  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))
   throw Error('Half-float render targets unavailable');
  const shaders=new Map(),proven=new Set();
@@ -40,17 +41,19 @@ function bowlGL(gl){
  // The same, behind everything that writes depth.
  const behind=vertex.replace('0.,1.)','.9999,1.)');
  const header='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
- // Programs are built one after another in the background. What a frame lacks
- // goes first.
- const waiting=[],lacking=new Set();
- let building=0;
+ // Programs are built side by side in the background, sent a few at a time so
+ // that the page goes on moving. What a frame lacks goes first.
+ const waiting=[],lacking=new Set(),wanted=new Set();
+ let building=false,sending=0,due=false,drawn=()=>true;
  function pass(body,vs=vertex){
   if(shaders.has(body))return shaders.get(body);
   const shader={body,vs,program:null,uniforms:null};
   shader.done=new Promise((built,failed)=>Object.assign(shader,{built,failed}));
-  shader.done.catch(()=>{});
+  shader.done.catch(()=>{shader.lost=true});
   shaders.set(body,shader);waiting.push(shader);return shader
  }
+ // The same shape with nothing but where it is, for what asks for no more.
+ const felt=shader=>pass('#define FELT\n'+shader.body,shader.vs);
  function submit(shader){
   const program=shader.program=gl.createProgram();
   for(const [type,src] of [[gl.VERTEX_SHADER,shader.vs],[gl.FRAGMENT_SHADER,'in vec2 uv; layout(location=0) out vec4 color;\n'+shader.body]]){
@@ -73,28 +76,40 @@ function bowlGL(gl){
   }
   shader.uniforms=uniforms
  }
- // Asking about a program stops the page until the driver gets to it, so a
- // fence tells first when it has.
- async function lane(){
+ async function build(){
   const ext=gl.getExtension('KHR_parallel_shader_compile');
-  building++;
-  for(let shader;shader=waiting.shift();)try{
-   submit(shader);
-   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-   gl.flush();
-   do{
-    await new Promise(resolve=>setTimeout(resolve));
-    if(gl.isContextLost())throw Error('WebGL context lost')
-   }while(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED||ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR));
-   gl.deleteSync(fence);reflect(shader);shader.built()
-  }catch(error){shader.failed(error)}
-  building--
+  let sent=[],taken=()=>true;building=true;
+  while(waiting.length||sent.length){
+   if(taken()){
+    due=false;
+    // Asking about a program holds the page until all that was sent is done.
+    sent=sent.filter(shader=>{
+     try{
+      if(gl.isContextLost())throw Error('WebGL context lost');
+      if(ext&&!gl.getProgramParameter(shader.program,ext.COMPLETION_STATUS_KHR))return true;
+      if(!drawn())return due=true;
+      reflect(shader);shader.built()
+     }catch(error){shader.failed(error)}
+     wanted.delete(shader)
+    });
+    const some=waiting.splice(0,spare()?3:waiting.slice(0,3).filter(shader=>wanted.has(shader)).length);
+    if(some.length){some.forEach(submit);sent.push(...some);taken=fenced()}
+    sending=sent.length
+   }
+   await new Promise(resolve=>setTimeout(resolve,sending?4:100))
+  }
+  building=false
+ }
+ // These before all others that wait, as they are listed.
+ function order(list){
+  const first=[...new Set(list)].filter(s=>waiting.includes(s));
+  waiting.splice(0,waiting.length,...first,...waiting.filter(s=>!first.includes(s)))
  }
  // Settles once all of these are built, which come before all others.
  function ready(list=[...shaders.values()]){
-  const first=waiting.filter(s=>list.includes(s)),rest=waiting.filter(s=>!list.includes(s));
-  waiting.splice(0,waiting.length,...first,...rest);
-  while(building<4&&waiting.length)lane();
+  for(const shader of list)if(!shader.uniforms)wanted.add(shader);
+  order(list);
+  if(!building&&waiting.length)build();
   return Promise.all(list.map(s=>s.done))
  }
  // What was asked to draw since the last call and could not, once it can.
@@ -180,5 +195,23 @@ function bowlGL(gl){
   else if(instances!==undefined)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,instances);
   else gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return {pass,behind,layers,target,texture,sheet,draw,release,ready,lacked,building:()=>building>0}
+ // A driver finishes a program the first time it draws, for the kind of target
+ // and the blending it draws with. So it draws nothing much, once, beforehand.
+ function warm(shader,dest,blend,mask,equation=gl.FUNC_ADD){
+  if(!shader?.uniforms)return;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,dest?.fb??null);gl.viewport(0,0,1,1);gl.useProgram(shader.program);
+  if(blend){gl.enable(gl.BLEND);gl.blendFunc(...blend);gl.blendEquation(equation)}
+  if(mask)gl.colorMask(...mask);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.colorMask(true,true,true,true)
+ }
+ // Whether all that was sent up to a mark is drawn. idle: whether all is, and
+ // no program waits for that.
+ function fenced(){
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+  return ()=>gl.isContextLost()||gl.getSyncParameter(fence,gl.SYNC_STATUS)===gl.SIGNALED
+ }
+ const mark=()=>drawn=fenced();
+ const idle=()=>!due&&drawn();
+ return {pass,felt,behind,layers,target,texture,sheet,draw,warm,mark,idle,release,ready,order,lacked,building:()=>sending>0}
 }

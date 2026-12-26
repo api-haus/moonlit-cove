@@ -70,11 +70,19 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   float cover=smoothstep(px,0.,low-.2*px);
   if(cover<=0.){color=vec4(0);return;}
   vec3 p=o+ahead*near1;
-  const vec2 e=vec2(.006,-.006);
-  vec3 n=normalize(e.xyy*body(p+e.xyy).x+e.yyx*body(p+e.yyx).x+e.yxy*body(p+e.yxy).x+e.xxx*body(p+e.xxx).x);
-  float is=body(p).y,own=wish.x;
-  vec3 N=B*n,E=cross(U,V),home=b.xyz+b.w*(B*p),room=mix(vec3(.3,.36,.4),vec3(.05,.045,.16),night)*skylight,c=vec3(0);
-  float open=clamp(.15+.45*body(p+n*.09).x/.09+.4*body(p+n*.26).x/.26,0.,1.);`;
+  // How it falls off four ways gives its normal, then what is there, then two
+  // steps out how open it is. One loop, for each place that calls body is a
+  // copy of it for the driver to build.
+  vec3 n=vec3(0),to1=vec3(.006,-.006,-.006);
+  float is=0.,open=.15,own=wish.x;
+  for(int i=min(0,bead);i<7;i++){
+   vec2 felt=body(p+to1);
+   if(i<4){n+=to1*felt.x;to1=i==0?vec3(-.006,-.006,.006):i==1?vec3(-.006,.006,-.006):i==2?vec3(.006):vec3(0);if(i==3)n=normalize(n);}
+   else if(i==4){is=felt.y;to1=n*.09;}
+   else if(i==5){open+=.45*felt.x/.09;to1=n*.26;}
+   else open=clamp(open+.4*felt.x/.26,0.,1.);
+  }
+  vec3 N=B*n,E=cross(U,V),home=b.xyz+b.w*(B*p),room=mix(vec3(.3,.36,.4),vec3(.05,.045,.16),night)*skylight,c=vec3(0);`;
  // Light on something rough: the lamp, what glows round about from the side
  // it faces, what the water sends up from below, and the air.
  const rough1=cutouts+`
@@ -433,20 +441,29 @@ function festiveShaders(g,{common,lighting,surface,outline}){
   vec4 a1=texture(grain,vec2(a*.4,p.y*.5)+own*.21),b1=texture(grain,vec2(a*1.3,p.y*1.6)+own*.11);
   vec3 light=fall1(n,N,home,room,open),out1=reflect(-E,N),near=diffuse(home.xy+N.xy*b.w*.5);
   float turned=max(0.,dot(E,N)),fresnel=.04+.8*pow(1.-turned,4.);
-  bool glass=k<3.||k>=7.;
+  bool glass=k<3.||k>=7.,over=n.y>.6;
+  float level=.4+.02*sin(clock*1.7+own)+.05*candle.x*p.x;
+  vec3 q=p;
+  if(over)q=p+ahead*max(0.,(p.y-level)/max(.15,-ahead.y));
+  bool in1=glass&&is==1.&&(over?length(q.xz)<wide(level)-.04:p.y<level),cup=!glass&&(k<5.||k>=6.)&&n.y>.7&&p.y>.0&&length(p.xz)<wide(p.y)-.05&&is==1.;
+  // What colours the drink, and what colours the thing it is in.
+  vec4 livery1=vec4(0),vessel=vec4(0);
+  if(is==1.||is==5.)for(int i=min(0,bead);i<2;i++){
+   bool drink=(i==0)==glass;
+   if(drink&&!in1&&!cup)continue;
+   zone=spottedOn=drink?1:2;spotted=!drink?p:glass?vec3(.3,q.y*1.5+.25,0.):vec3(p.x,-p.z,.6);
+   vec4 on1=layered(spotted,drink);
+   if(drink)livery1=dressed=on1;else vessel=on1;
+  }
+  zone=1;
   if(is==1.&&glass){
    // Through the glass: from the top down onto the drink, or in at the side.
-   float level=.4+.02*sin(clock*1.7+own)+.05*candle.x*p.x,R=wide(p.y);
-   vec3 q=p;
-   bool over=n.y>.6;
-   if(over)q=p+ahead*max(0.,(p.y-level)/max(.15,-ahead.y));
-   bool in1=over?length(q.xz)<wide(level)-.04:p.y<level;
+   float R=wide(p.y);
    vec3 through=refract(ahead,n,.75),behind=B*through;
    vec3 clear=diffuse(home.xy+behind.xy*b.w*1.2)*.9+room*.5+sky(behind,.2)*.12;
    if(in1){
     float swirl1=texture(grain,q.xy*.35+vec2(0.,clock*.012)+own).r,far1=over?.5:2.*R*max(.15,-dot(through,vec3(n.x,0.,n.z)));
     // Flags are poured in layers.
-    vec4 livery1=worn2(vec3(.3,q.y*1.5+.25,0.));
     vec3 hue=mix(poured(q.y,swirl1),livery1.rgb,livery1.a),thick1=exp(-(1.-hue)*far1*3.2);
     c=thick1*clear+hue*(light*.55+near*.35+key.rgb*.3*pow(max(0.,dot(ahead,-lampward)*.5+.5),3.))*(1.-thick1*.6);
     // Ice, bubbles on their way up, and leaves of mint.
@@ -471,21 +488,20 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c+=brim*.25*(near+room+key.rgb*.3);
    c=c*(1.-fresnel)+sky(out1,.05)*fresnel+window(out1,.03)*.12;
    c+=near*.5*pow(1.-turned,3.);
-   c*=dyed(vec3(1.),p,2);
+   c*=mix(vec3(1.),vessel.rgb,vessel.a);
   }else if(is==1.||is==5.){
    vec3 metal=k>=4.&&k<5.?vec3(.98,.3,.1):vec3(.72,.75,.8);
-   metal=dyed(metal,p,2);
-   bool cup=n.y>.7&&p.y>.0&&length(p.xz)<wide(p.y)-.05&&is==1.;
+   metal=mix(metal,vessel.rgb,vessel.a);
    if(k>=3.&&k<4.){
     // Staves held by two iron hoops.
     float stave=abs(fract(a*2.2282)-.5),hoop=smoothstep(.008,-.008,abs(abs(p.y+.06)-.4)-.055)*step(is,1.5);
-    vec3 wood=dyed(vec3(.33,.16,.06),p,2)*(.6+.7*texture(grain,vec2(a*2.,p.y*.18)+floor(a*2.2282)*.37).r)*(.35+.65*smoothstep(.5,.45,stave));
+    vec3 wood=mix(vec3(.33,.16,.06),vessel.rgb,vessel.a)*(.6+.7*texture(grain,vec2(a*2.,p.y*.18)+floor(a*2.2282)*.37).r)*(.35+.65*smoothstep(.5,.45,stave));
     c=wood*light+.03*sky(out1,.2);
     c=mix(c,vec3(.13,.13,.14)*light+.35*vec3(.5,.52,.56)*sky(out1,.18),hoop);
    }else if(k>=5.&&k<6.){
     // Half a coconut: fibre outside, white within, milk in it.
     float rind1=length(p.xz)/wide(p.y);
-    c=dyed(vec3(.13,.065,.03),p,2)*(.5+1.1*texture(grain,vec2(a*3.,p.y*.5)).r)*light;
+    c=mix(vec3(.13,.065,.03),vessel.rgb,vessel.a)*(.5+1.1*texture(grain,vec2(a*3.,p.y*.5)).r)*light;
     if(n.y>.6)c=rind1>.84?vec3(.9,.88,.82)*light:mix(vec3(.92,.86,.74),vec3(1.,.62,.3),.5*a1.r)*(light+near*.3)+.05*sky(out1,.03);
    }else{
     // Beaten metal.
@@ -495,8 +511,7 @@ function festiveShaders(g,{common,lighting,surface,outline}){
     c=metal*(polished(out1,.09)+diffuse(home.xy+out1.xy*b.w*1.3)*.8+near*.3+light*.1);
     if(k>=6.)c*=1.-.5*smoothstep(.02,.0,abs(abs(p.y-.18)-.12));
    }
-   if(cup&&!(k>=5.&&k<6.)){
-    vec4 livery1=worn2(vec3(p.x,-p.z,.6));
+   if(cup){
     vec3 hue=mix(k<5.?vec3(.85,.8,.45):vec3(.35,.01,.04),livery1.rgb,livery1.a);
     c=hue*(light*.8+near*.4)+sky(vec3(0.,.2,1.),.05)*.05;
     vec2 f=fract(p.xz*3.2+own)-.5;
@@ -716,7 +731,11 @@ function festiveShaders(g,{common,lighting,surface,outline}){
    c/=max(.12,a+.1);
   }
   a*=mix(1.,.55,smoothstep(.03,-.05,home.z))*smoothstep(0.,.14,frozen);
-  color=asked>1.5?shown(c,cover):vec4(stored(c),a*cover);
+#ifdef FELT
+  color=shown(c,cover);
+#else
+  color=vec4(stored(c),a*cover);
+#endif
  }`,outline(upright.replaceAll('IO','out')+`
  flat out float frozen;`,`
   frozen=iced(bead);
